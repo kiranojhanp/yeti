@@ -14,6 +14,7 @@ import {
   Field,
   Attribute,
   Location,
+  Nullability,
   YetiError,
   ParseResult,
 } from "./types";
@@ -74,11 +75,15 @@ export const Null = createToken({
 export const Colon = createToken({ name: "Colon", pattern: /:/ });
 export const LParen = createToken({ name: "LParen", pattern: /\(/ });
 export const RParen = createToken({ name: "RParen", pattern: /\)/ });
+export const LBracket = createToken({ name: "LBracket", pattern: /\[/ });
+export const RBracket = createToken({ name: "RBracket", pattern: /\]/ });
 export const Comma = createToken({ name: "Comma", pattern: /,/ });
 export const At = createToken({ name: "At", pattern: /@/ });
 export const GreaterThan = createToken({ name: "GreaterThan", pattern: />/ });
 export const Dot = createToken({ name: "Dot", pattern: /\./ });
 export const Slash = createToken({ name: "Slash", pattern: /\// }); // New Token
+export const Question = createToken({ name: "Question", pattern: /\?/ });
+export const Bang = createToken({ name: "Bang", pattern: /!/ });
 
 // Literals
 export const StringLiteral = createToken({
@@ -120,11 +125,15 @@ export const allTokens = [
   Colon,
   LParen,
   RParen,
+  LBracket,
+  RBracket,
   Comma,
   At,
   GreaterThan,
   Dot,
   Slash,
+  Question,
+  Bang,
   StringLiteral,
   NumberLiteral,
   UrlLiteral,
@@ -170,8 +179,11 @@ export class YetiCstParser extends CstParser {
   public parsedEntity = this.RULE("parsedEntity", () => {
     this.CONSUME(EntityKeyword);
     this.CONSUME(Identifier); // entity name
-    this.CONSUME(Colon);
     this.MANY(() => {
+      this.SUBRULE(this.parsedAttribute); // entity-level attributes
+    });
+    this.CONSUME(Colon);
+    this.MANY2(() => {
       this.SUBRULE(this.parsedField);
     });
   });
@@ -189,14 +201,44 @@ export class YetiCstParser extends CstParser {
     this.CONSUME(Identifier); // field name
     this.CONSUME(Colon);
     this.CONSUME2(Identifier); // type name
+    this.OPTION(() => {
+      this.CONSUME(LParen);
+      this.MANY_SEP({
+        SEP: Comma,
+        DEF: () => this.SUBRULE(this.parsedTypeArg),
+      });
+      this.CONSUME(RParen);
+    });
+    this.OPTION2(() => {
+      this.CONSUME(LBracket);
+      this.CONSUME(RBracket);
+    });
+    this.OPTION3(() => {
+      this.OR([
+        { ALT: () => this.CONSUME(Question) },
+        { ALT: () => this.CONSUME(Bang) },
+      ]);
+    });
     this.MANY(() => {
       this.SUBRULE(this.parsedAttribute);
     });
   });
 
+  public parsedTypeArg = this.RULE("parsedTypeArg", () => {
+    this.OR([
+      { ALT: () => this.CONSUME(NumberLiteral) },
+      { ALT: () => this.CONSUME(Identifier) },
+    ]);
+  });
+
   public parsedAttribute = this.RULE("parsedAttribute", () => {
     this.CONSUME(At);
-    this.CONSUME(Identifier); // attribute name
+    this.OR([
+      { ALT: () => this.CONSUME(Identifier) },
+      { ALT: () => this.CONSUME(Null) },
+      { ALT: () => this.CONSUME(True) },
+      { ALT: () => this.CONSUME(False) },
+    ]);
     this.OPTION(() => {
       this.CONSUME(LParen);
       this.MANY_SEP({
@@ -374,8 +416,16 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedEntity(ctx: any): Entity {
+    const attributes: Attribute[] =
+      ctx.parsedAttribute?.map((node: CstNode) => {
+        const attr = this.visit(node);
+        attr.loc = toLocation(node.location);
+        return attr;
+      }) || [];
+
     return {
       name: tokenText(ctx.Identifier?.[0]),
+      attributes,
       fields:
         ctx.parsedField?.map((node: CstNode) => {
           const f = this.visit(node);
@@ -393,7 +443,7 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedField(ctx: any): Field {
-    const attributes =
+    const attributes: Attribute[] =
       ctx.parsedAttribute?.map((node: CstNode) => {
         const attr = this.visit(node);
         attr.loc = toLocation(node.location);
@@ -415,16 +465,50 @@ class YetiAstVisitor extends BaseYetiVisitor {
 
     const fieldName = tokenText(ctx.Identifier?.[0]);
     const fieldType = tokenText(ctx.Identifier?.[1]);
+    const typeArgs =
+      ctx.parsedTypeArg?.map((node: CstNode) => this.visit(node)) || [];
+    const nullability: Nullability | undefined = ctx.Question
+      ? "nullable"
+      : ctx.Bang
+        ? "not_null"
+        : undefined;
 
-    return {
+    const field: Field = {
       name: fieldName,
       type: fieldType,
+      typeArgs: typeArgs.length > 0 ? typeArgs : undefined,
+      isArray: Boolean(ctx.LBracket),
+      nullability,
       attributes,
     };
+
+    if (!field.nullability) {
+      if (attributes.some((attr) => attr.name.toLowerCase() === "not_null")) {
+        field.nullability = "not_null";
+      } else if (attributes.some((attr) => attr.name.toLowerCase() === "null")) {
+        field.nullability = "nullable";
+      }
+    }
+
+    return field;
+  }
+
+  parsedTypeArg(ctx: any): string {
+    if (ctx.NumberLiteral?.[0]) return ctx.NumberLiteral[0].image;
+    if (ctx.Identifier?.[0]) return tokenText(ctx.Identifier[0]);
+    return "";
   }
 
   parsedAttribute(ctx: any): Attribute {
-    const name = tokenText(ctx.Identifier?.[0]);
+    const name = ctx.Identifier?.[0]
+      ? tokenText(ctx.Identifier[0])
+      : ctx.Null
+        ? "null"
+        : ctx.True
+          ? "true"
+          : ctx.False
+            ? "false"
+            : "";
     const params =
       ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
     return { name, params };
