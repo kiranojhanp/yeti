@@ -6,11 +6,19 @@ Command-line interface for Yeti schemas.
 # PostgreSQL DDL to stdout
 yeti generate schema.yeti
 
-# SQLite DDL to a file
+# SQLite, MySQL, or SQL Server DDL to a file
 yeti generate schema.yeti --dialect sqlite -o schema.sql
+yeti generate schema.yeti --dialect mysql -o schema.sql
+yeti generate schema.yeti --dialect mssql -o schema.sql
 
 # Validate and print diagnostics
 yeti validate schema.yeti
+
+# Introspect an existing database into a .yeti schema
+yeti pull --dialect postgres --url postgres://user:pass@localhost/app
+yeti pull --dialect sqlite --path app.sqlite
+yeti pull --dialect mysql --url mysql://user:pass@localhost:3306/app
+yeti pull --dialect mssql --url 'sqlserver://user:pass@localhost:1433/app?encrypt=false'
 
 # Print the parsed AST
 yeti parse schema.yeti

@@ -134,10 +134,20 @@ program
 program
   .command("pull")
   .description("Introspect a database into a .yeti schema")
-  .option("-d, --dialect <dialect>", "postgres or sqlite", "postgres")
-  .option("--url <connection-string>", "PostgreSQL connection string")
+  .option(
+    "-d, --dialect <dialect>",
+    "postgres, sqlite, mysql, or mssql",
+    "postgres"
+  )
+  .option(
+    "--url <connection-string>",
+    "PostgreSQL, MySQL, or SQL Server connection string"
+  )
   .option("--path <file>", "SQLite database file")
-  .option("--schema <name>", "PostgreSQL schema to include")
+  .option(
+    "--schema <name>",
+    "PostgreSQL, MySQL, or SQL Server schema to include"
+  )
   .option("--namespace <name>", "namespace for SQLite tables", "main")
   .option("-o, --out-file <path>", "write the schema to a file")
   .option("--no-header", "omit the generated-by header")

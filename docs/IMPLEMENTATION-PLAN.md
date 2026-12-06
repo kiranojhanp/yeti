@@ -16,15 +16,15 @@ shippable, includes tests, and leaves the repo in a working state.
   complete with tests. Phase 4 (semantic validator, CLI integration, VS Code
   diagnostics) complete with tests. Phase 5 core language features (type
   arguments, arrays, nullability, composite constraints, `@map`, `@note`)
-  complete with tests; typed attribute params remain deferred. Phase 6
-  (PostgreSQL schema diff, CLI `diff`, destructive gating, PGlite integration)
-  complete with tests; SQLite diff is deferred. Phase 7 started with
-  TypeScript/Zod generation (`@yeti/ts`, `yeti types`), database introspection
+  complete with tests. Phase 6 (PostgreSQL schema diff, CLI `diff`,
+  destructive gating, PGlite integration) complete with tests; SQLite diff is
+  deferred. Phase 7 includes TypeScript/Zod generation (`@yeti/ts`, `yeti
+  types`), database introspection for PostgreSQL, SQLite, MySQL, and SQL Server
   (`@yeti/introspect`, `yeti pull`), multi-file imports (`@yeti/project`), the
   formatter (`@yeti/format`, `yeti format`), the language server
   (`@yeti/lsp`, `yeti lsp`), MySQL/SQL Server generators, typed attribute
-  params, and the plugin API (`@yeti/plugins`, `--plugin`); SQLite diffing,
-  MySQL/MSSQL introspection, and VS Code LSP-client adoption remain.
+  params, and the plugin API (`@yeti/plugins`, `--plugin`); SQLite diffing and
+  VS Code LSP-client adoption remain.
 
 ---
 
@@ -261,18 +261,21 @@ dependency.
 
 ## Phase 7 — Ecosystem (XL, ongoing)
 
-- [ ] **Multi-file imports:** `use * from './base'` and selective imports
+- [x] **Multi-file imports:** `use * from './base'` and selective imports
       (modeled on DBML's module system); cycle detection.
-- [ ] **Introspection:** `yeti pull postgres://...` and SQLite → `.yeti`
-      (modeled on DBML `db2dbml` and Prisma `db pull`).
-- [ ] **Formatter:** needs comment/trivia preservation first; align types and
-      attributes (modeled on ZenStack's formatter).
-- [ ] **LSP:** extract language features into a `vscode-languageserver` package;
-      keep the VS Code client thin.
-- [ ] **TypeScript/Zod generation:** `@yeti/ts` / `@yeti/zod` from the AST.
-- [ ] **More dialects:** MySQL, MSSQL generators (DBML has exporters for both).
-- [ ] **Plugin API:** generator/validator plugin interface (ZenStack-style).
+- [x] **Introspection:** `yeti pull postgres://...`, SQLite, MySQL, and SQL
+      Server → `.yeti` (modeled on DBML `db2dbml` and Prisma `db pull`).
+- [x] **Formatter:** comment-preserving canonical output (modeled on ZenStack's
+      formatter).
+- [x] **LSP:** language features in `@yeti/lsp`; the VS Code client still needs
+      to adopt the LSP client.
+- [x] **TypeScript/Zod generation:** `@yeti/ts` / `yeti types` from the AST.
+- [x] **More dialects:** MySQL, MSSQL generators and introspectors (DBML has
+      exporters for both).
+- [x] **Plugin API:** generator/validator plugin interface (ZenStack-style).
 - [ ] **JSON/AST export + Monaco tokens** for editor/playground consumers.
+- [ ] **SQLite diff** support.
+- [ ] **VS Code LSP-client adoption.**
 
 ---
 

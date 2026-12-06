@@ -163,6 +163,8 @@ yeti types schema.yeti --zod -o schemas.ts
 # Introspect an existing database into a .yeti schema
 yeti pull --dialect sqlite --path app.sqlite -o schema.yeti
 yeti pull --dialect postgres --url postgres://user:pass@localhost/app --schema public -o schema.yeti
+yeti pull --dialect mysql --url mysql://user:pass@localhost:3306/app -o schema.yeti
+yeti pull --dialect mssql --url 'sqlserver://user:pass@localhost:1433/app?encrypt=false' -o schema.yeti
 
 # Produce a migration script between two schemas
 yeti diff old.yeti new.yeti -o 002_change.sql

@@ -461,6 +461,20 @@ describe("yeti pull", () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("requires --path");
   });
+
+  it("requires a MySQL url", () => {
+    const result = run(["pull", "--dialect", "mysql"]);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("requires --url");
+  });
+
+  it("requires a SQL Server url", () => {
+    const result = run(["pull", "--dialect", "mssql"]);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("requires --url");
+  });
 });
 
 describe("yeti diff", () => {
