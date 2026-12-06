@@ -36,13 +36,25 @@ jobs:
         run: bun install
 
       - name: Lint
-        run: bunx turbo run lint --filter=web
+        run: bunx turbo run lint
+
+      - name: Check types
+        run: bunx turbo run check-types
 
       - name: Test
-        run: bunx turbo run test --filter=web
+        run: bunx turbo run test --concurrency 1
 
       - name: Build
-        run: bunx turbo run build --filter=web
+        run: bunx turbo run build
+
+      - name: Verify package contents
+        run: |
+          for pkg in parse generator pg-generator; do
+            (cd "packages/$pkg" && npm pack --dry-run 2>&1 | grep -q "dist/index") || {
+              echo "::error::packages/$pkg is missing dist/ in its npm tarball"
+              exit 1
+            }
+          done
 
       - name: Setup Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

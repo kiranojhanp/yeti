@@ -4,6 +4,7 @@
   "version": "0.0.4",
   "publisher": "kiranojhanp",
   "description": "A lightweight and expressive database markup language",
+  "license": "MIT",
   "categories": [
     "Programming Languages"
   ],
@@ -16,10 +17,13 @@
     "onLanguage:yeti"
   ],
   "scripts": {
-    "vscode:prepublish": "npm run package",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
-    "package": "tsc -p ./"
+    "vscode:prepublish": "npm run build",
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "compile": "tsup",
+    "watch": "tsup --watch",
+    "package": "tsup",
+    "check-types": "tsc -p ./ --noEmit"
   },
   "contributes": {
     "commands": [
@@ -74,6 +78,7 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.96.0",
+    "tsup": "^8.3.6",
     "typescript": "^5.5.4"
   },
   "vsce": {

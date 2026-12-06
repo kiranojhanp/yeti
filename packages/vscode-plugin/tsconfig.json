@@ -1,15 +1,16 @@
 {
   "compilerOptions": {
-    "module": "node16",
+    "module": "ESNext",
     "target": "es2020",
     "outDir": "dist",
     "lib": ["es2020"],
     "sourceMap": true,
     "rootDir": "src",
     "strict": true,
-    "moduleResolution": "node16",
+    "moduleResolution": "bundler",
     "skipLibCheck": true,
     "types": ["node", "vscode"]
   },
+  "include": ["src"],
   "exclude": ["node_modules", ".vscode-test"]
 }
