@@ -1,4 +1,4 @@
-import type { Attribute } from "@yeti/parse";
+import type { Attribute, AttributeParamKind } from "@yeti/parse";
 import type { SQLDialect } from "@yeti/generator";
 
 export class MSSQLDialect implements SQLDialect {
@@ -44,17 +44,52 @@ export class MSSQLDialect implements SQLDialect {
       case "unique":
         return "UNIQUE";
       case "default":
-        return this.generateDefaultConstraint(attr.params?.[0]);
+        return this.generateDefaultConstraint(
+          attr.params?.[0],
+          attr.paramKinds?.[0]
+        );
       default:
         return null;
     }
   }
 
-  generateDefaultConstraint(value: string | undefined): string | null {
+  generateDefaultConstraint(
+    value: string | undefined,
+    kind?: AttributeParamKind
+  ): string | null {
     if (value === undefined || value === null) return null;
 
     const trimmed = value.trim();
     const lower = trimmed.toLowerCase();
+
+    if (kind === "string") {
+      return `DEFAULT '${trimmed.replace(/'/g, "''")}'`;
+    }
+    if (kind === "number") return `DEFAULT ${trimmed}`;
+    if (kind === "boolean") return `DEFAULT ${lower === "true" ? 1 : 0}`;
+    if (kind === "null") return "DEFAULT NULL";
+    if (kind === "expression") {
+      if (lower === "now()") return "DEFAULT GETDATE()";
+      if (lower === "uuid()") return "DEFAULT NEWID()";
+      if (lower === "current_date") {
+        return "DEFAULT (CAST(GETDATE() AS DATE))";
+      }
+      if (lower === "current_time") {
+        return "DEFAULT (CAST(GETDATE() AS TIME))";
+      }
+      return `DEFAULT ${trimmed}`;
+    }
+    if (kind === "identifier") {
+      const upper = trimmed.toUpperCase();
+      if (upper === "CURRENT_TIMESTAMP") return "DEFAULT GETDATE()";
+      if (upper === "CURRENT_DATE") {
+        return "DEFAULT (CAST(GETDATE() AS DATE))";
+      }
+      if (upper === "CURRENT_TIME") {
+        return "DEFAULT (CAST(GETDATE() AS TIME))";
+      }
+      return `DEFAULT '${trimmed.replace(/'/g, "''")}'`;
+    }
 
     if (lower === "null") return "DEFAULT NULL";
     if (lower === "now()" || lower === "current_timestamp") {

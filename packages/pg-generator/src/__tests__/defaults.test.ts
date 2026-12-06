@@ -7,6 +7,25 @@ describe("PostgreSQL default constraints", () => {
   const dialect = new PostgresDialect();
 
   it.each([
+    ["null", "string", "DEFAULT 'null'"],
+    ["42", "string", "DEFAULT '42'"],
+    ["true", "string", "DEFAULT 'true'"],
+    ["null", "null", "DEFAULT NULL"],
+    ["42", "number", "DEFAULT 42"],
+    ["true", "boolean", "DEFAULT true"],
+    ["uuid()", "expression", "DEFAULT uuid()"],
+    [
+      "CURRENT_TIMESTAMP",
+      "identifier",
+      "DEFAULT CURRENT_TIMESTAMP",
+    ],
+  ])("honors param kind for %s (%s)", (value, kind, expected) => {
+    expect(
+      dialect.generateDefaultConstraint(value, kind as any)
+    ).toBe(expected);
+  });
+
+  it.each([
     ["null", "DEFAULT NULL"],
     ["CURRENT_TIMESTAMP", "DEFAULT CURRENT_TIMESTAMP"],
     ["current_date", "DEFAULT CURRENT_DATE"],
@@ -27,6 +46,24 @@ describe("PostgreSQL default constraints", () => {
     ],
   ])("maps %s", (input, expected) => {
     expect(dialect.generateDefaultConstraint(input)).toBe(expected);
+  });
+
+  it("keeps string defaults that look like keywords or numbers", () => {
+    const input = `
+namespace app:
+  entity t:
+    a: text @default('null')
+    b: text @default('42')
+    c: text @default('true')
+`.trim();
+
+    const { ast, errors } = new YetiParser(input).parse();
+    expect(errors).toEqual([]);
+
+    const sql = new PostgresGenerator().generateSQL(ast);
+    expect(sql).toContain(`"a" TEXT DEFAULT 'null'`);
+    expect(sql).toContain(`"b" TEXT DEFAULT '42'`);
+    expect(sql).toContain(`"c" TEXT DEFAULT 'true'`);
   });
 
   it("generates defaults from parsed schemas end to end", () => {

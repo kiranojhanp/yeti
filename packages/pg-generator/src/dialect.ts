@@ -1,4 +1,4 @@
-import type { Attribute } from "@yeti/parse";
+import type { Attribute, AttributeParamKind } from "@yeti/parse";
 import type { SQLDialect } from "@yeti/generator";
 
 /**
@@ -43,20 +43,49 @@ export class PostgresDialect implements SQLDialect {
         return "PRIMARY KEY";
       case "unique":
         return "UNIQUE";
-      case "default":
+      case "default": {
         const value = attr.params?.[0];
-        if (!value) return null;
-        return this.generateDefaultConstraint(value);
+        if (value === undefined) return null;
+        return this.generateDefaultConstraint(
+          value,
+          attr.paramKinds?.[0]
+        );
+      }
       default:
         return null;
     }
   }
 
-  generateDefaultConstraint(value: string | undefined): string | null {
+  generateDefaultConstraint(
+    value: string | undefined,
+    kind?: AttributeParamKind
+  ): string | null {
     if (value === undefined || value === null) return null;
 
     const trimmed = value.trim();
     const lower = trimmed.toLowerCase();
+
+    if (kind === "string") {
+      return `DEFAULT '${trimmed.replace(/'/g, "''")}'`;
+    }
+    if (kind === "number") return `DEFAULT ${trimmed}`;
+    if (kind === "boolean") return `DEFAULT ${lower === "true"}`;
+    if (kind === "null") return "DEFAULT NULL";
+    if (kind === "expression") {
+      if (lower === "now()") return "DEFAULT CURRENT_TIMESTAMP";
+      return `DEFAULT ${trimmed}`;
+    }
+    if (kind === "identifier") {
+      const upper = trimmed.toUpperCase();
+      if (
+        upper === "CURRENT_TIMESTAMP" ||
+        upper === "CURRENT_DATE" ||
+        upper === "CURRENT_TIME"
+      ) {
+        return `DEFAULT ${upper}`;
+      }
+      return `DEFAULT '${trimmed.replace(/'/g, "''")}'`;
+    }
 
     if (lower === "null") return "DEFAULT NULL";
     if (lower === "now()") return "DEFAULT CURRENT_TIMESTAMP";

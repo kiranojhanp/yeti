@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { YetiParser } from "@yeti/parse";
-import { MSSQLGenerator } from "../index";
+import { MSSQLDialect, MSSQLGenerator } from "../index";
 
 const schema = `namespace app:
   entity users @note('Application users'):
@@ -60,6 +60,20 @@ describe("MSSQL generator", () => {
     expect(sql).toContain("EXEC sp_addextendedproperty");
     expect(sql).toContain("@value = N'Application users'");
     expect(sql).toContain("@value = N'Login email'");
+  });
+
+  it("honors typed default params", () => {
+    const dialect = new MSSQLDialect();
+
+    expect(dialect.generateDefaultConstraint("true", "string")).toBe(
+      "DEFAULT 'true'"
+    );
+    expect(dialect.generateDefaultConstraint("true", "boolean")).toBe(
+      "DEFAULT 1"
+    );
+    expect(dialect.generateDefaultConstraint("uuid()", "expression")).toBe(
+      "DEFAULT NEWID()"
+    );
   });
 
   it("rejects arrays", () => {

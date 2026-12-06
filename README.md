@@ -82,6 +82,8 @@ namespace billing:
 - `@primary_key`, `@unique`, `@index`, `@check` on an entity — composite constraints
 - `@map` — physical table/column names
 - `@note` — emits `COMMENT ON` for PostgreSQL
+- Typed defaults — `@default('42')` stays a string, `@default(42)` is numeric,
+  and `@default(null)` is SQL `NULL`
 
 ## Multi-file schemas
 

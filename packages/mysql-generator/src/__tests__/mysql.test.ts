@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { YetiParser } from "@yeti/parse";
-import { MySQLGenerator } from "../index";
+import { MySQLDialect, MySQLGenerator } from "../index";
 
 const schema = `namespace app:
   entity users @note('Application users'):
@@ -53,6 +53,20 @@ describe("MySQL generator", () => {
   it("emits table and column comments", () => {
     expect(sql).toContain("COMMENT = 'Application users'");
     expect(sql).toContain("COMMENT 'Login email'");
+  });
+
+  it("honors typed default params", () => {
+    const dialect = new MySQLDialect();
+
+    expect(dialect.generateDefaultConstraint("42", "string")).toBe(
+      "DEFAULT '42'"
+    );
+    expect(dialect.generateDefaultConstraint("true", "boolean")).toBe(
+      "DEFAULT 1"
+    );
+    expect(dialect.generateDefaultConstraint("uuid()", "expression")).toBe(
+      "DEFAULT (uuid())"
+    );
   });
 
   it("rejects arrays", () => {

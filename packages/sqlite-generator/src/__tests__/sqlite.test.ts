@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import Database from "better-sqlite3";
 import { YetiParser } from "@yeti/parse";
-import { SQLiteGenerator } from "../index";
+import { SQLiteDialect, SQLiteGenerator } from "../index";
 
 const schema = `namespace app:
   entity users:
@@ -56,6 +56,20 @@ describe("SQLite generator", () => {
     expect(indexes.length).toBeGreaterThan(0);
 
     db.close();
+  });
+
+  it("honors typed default params", () => {
+    const dialect = new SQLiteDialect();
+
+    expect(dialect.generateDefaultConstraint("null", "string")).toBe(
+      "DEFAULT 'null'"
+    );
+    expect(dialect.generateDefaultConstraint("true", "boolean")).toBe(
+      "DEFAULT 1"
+    );
+    expect(dialect.generateDefaultConstraint("uuid()", "expression")).toBe(
+      "DEFAULT (uuid())"
+    );
   });
 
   it("rejects empty enums", () => {
