@@ -17,12 +17,18 @@ namespace app:
     name: text @length(2, 10)
     handle: text @startsWith('@')
     email: text @email
+    age: integer @min(0) @max(120)
+    status: text @in('a', 'b')
+    lowerCode: text @lowercase
 `);
 
     expect(output).toContain(
       'CHECK (LENGTH("name") >= 2 AND LENGTH("name") <= 10)'
     );
     expect(output).toContain("CHECK (INSTR(\"handle\", '@') = 1)");
+    expect(output).toContain('CHECK ("age" >= 0)');
+    expect(output).toContain("CHECK (\"status\" IN ('a', 'b'))");
+    expect(output).toContain('CHECK ("lowerCode" = LOWER("lowerCode"))');
     expect(output).not.toContain('"email" ~');
     expect(output).not.toContain("REGEXP");
   });

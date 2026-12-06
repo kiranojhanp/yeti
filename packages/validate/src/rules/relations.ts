@@ -12,6 +12,7 @@ const COLUMN_ONLY_ATTRIBUTES = new Set([
   "index",
   "default",
   "fk",
+  "check",
   "not_null",
   "null",
   "length",

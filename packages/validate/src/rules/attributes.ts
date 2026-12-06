@@ -37,8 +37,66 @@ const FIELD_ONLY = new Set([
   "time",
   "datetime",
   "phone",
+  "min",
+  "max",
+  "between",
+  "positive",
+  "negative",
+  "nonnegative",
+  "nonpositive",
+  "int",
+  "multipleof",
+  "multiple_of",
+  "in",
+  "notin",
+  "not_in",
+  "notblank",
+  "not_blank",
+  "nowhitespace",
+  "no_whitespace",
+  "equals",
+  "minitems",
+  "min_items",
+  "maxitems",
+  "max_items",
+  "nonempty",
+  "non_empty",
+  "past",
+  "future",
+  "pastorpresent",
+  "past_or_present",
+  "futureorpresent",
+  "future_or_present",
+  "beforedate",
+  "before_date",
+  "afterdate",
+  "after_date",
+  "slug",
+  "hostname",
+  "ipv4",
+  "ipv6",
+  "json",
+  "base64",
+  "hex",
+  "semver",
+  "lowercase",
+  "uppercase",
+  "equalsfield",
+  "equals_field",
+  "comparefield",
+  "compare_field",
+  "afterfield",
+  "after_field",
+  "beforefield",
+  "before_field",
+  "requiredif",
+  "required_if",
+  "exactlyoneof",
+  "exactly_one_of",
+  "atleastoneof",
+  "at_least_one_of",
 ]);
-const ENTITY_ONLY = new Set(["primary_key", "check"]);
+const ENTITY_ONLY = new Set(["primary_key"]);
 const CONSTRAINT_OPTIONS = new Set(["name", "map"]);
 const FK_OPTIONS = new Set(["name", "map", "ondelete", "onupdate"]);
 const RELATION_OPTIONS = new Set([
@@ -347,6 +405,26 @@ function validateFieldAttributes(
       validateConstraintOptions(
         attr,
         FK_OPTIONS,
+        `field "${entity.name}.${field.name}"`,
+        diagnostics
+      );
+    }
+
+    if (name === "check") {
+      const { positional } = splitAttributeParams(attr);
+      if (!positional[0]) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.MISSING_CHECK_EXPRESSION",
+            `@check on "${entity.name}.${field.name}" requires an expression`,
+            "error",
+            attr.loc
+          )
+        );
+      }
+      validateConstraintOptions(
+        attr,
+        CONSTRAINT_OPTIONS,
         `field "${entity.name}.${field.name}"`,
         diagnostics
       );

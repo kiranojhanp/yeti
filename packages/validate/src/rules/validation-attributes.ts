@@ -1,4 +1,4 @@
-import type { Attribute, Field, Namespace } from "@yeti/parse";
+import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
 import { analyzeRelations } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
@@ -51,6 +51,18 @@ const STRING_VALIDATORS = new Set([
   "time",
   "datetime",
   "phone",
+  "json",
+  "slug",
+  "hostname",
+  "ipv4",
+  "ipv6",
+  "base64",
+  "hex",
+  "semver",
+  "notblank",
+  "nowhitespace",
+  "lowercase",
+  "uppercase",
 ]);
 
 const TEXT_ARG_VALIDATORS = new Set([
@@ -62,6 +74,29 @@ const TEXT_ARG_VALIDATORS = new Set([
 
 const NUMBER_ARG_VALIDATORS = new Set(["gt", "gte", "lt", "lte"]);
 const NO_ARG_VALIDATORS = new Set(["trim", "lower", "upper"]);
+const NUMERIC_LIMIT_VALIDATORS = new Set(["min", "max", "between"]);
+const NUMERIC_SIMPLE_VALIDATORS = new Set([
+  "positive",
+  "negative",
+  "nonnegative",
+  "nonpositive",
+  "int",
+]);
+const IN_VALIDATORS = new Set(["in", "notin"]);
+const ARRAY_VALIDATORS = new Set(["minitems", "maxitems", "nonempty"]);
+const DATE_NOARG_VALIDATORS = new Set([
+  "past",
+  "future",
+  "pastorpresent",
+  "futureorpresent",
+]);
+const DATE_ARG_VALIDATORS = new Set(["beforedate", "afterdate"]);
+const CROSS_FIELD_VALIDATORS = new Set([
+  "equalsfield",
+  "afterfield",
+  "beforefield",
+]);
+const DATE_TYPES = new Set(["date", "timestamp", "datetime", "timestamptz"]);
 
 function normalizeName(name: string): string {
   return name.toLowerCase().replace(/_/g, "");
@@ -93,7 +128,7 @@ export function validateValidationAttributes(ast: Namespace[]): Diagnostic[] {
         if (relations.has(field)) continue;
 
         for (const attr of field.attributes) {
-          validateAttribute(entity.name, field, attr, diagnostics);
+          validateAttribute(entity, field, attr, diagnostics);
         }
       }
     }
@@ -103,13 +138,13 @@ export function validateValidationAttributes(ast: Namespace[]): Diagnostic[] {
 }
 
 function validateAttribute(
-  entityName: string,
+  entity: Entity,
   field: Field,
   attr: Attribute,
   diagnostics: Diagnostic[]
 ): void {
   const name = normalizeName(attr.name);
-  const context = `${entityName}.${field.name}`;
+  const context = `${entity.name}.${field.name}`;
 
   if (name === "length") {
     validateLength(context, field, attr, diagnostics);
@@ -133,6 +168,66 @@ function validateAttribute(
 
   if (NO_ARG_VALIDATORS.has(name)) {
     validateNoArgValidator(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (NUMERIC_LIMIT_VALIDATORS.has(name)) {
+    validateNumericLimit(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (NUMERIC_SIMPLE_VALIDATORS.has(name)) {
+    validateNumericSimple(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (name === "multipleof") {
+    validateMultipleOf(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (IN_VALIDATORS.has(name)) {
+    validateIn(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (name === "equals") {
+    validateEquals(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (ARRAY_VALIDATORS.has(name)) {
+    validateArraySize(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (DATE_NOARG_VALIDATORS.has(name)) {
+    validateDateNoArg(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (DATE_ARG_VALIDATORS.has(name)) {
+    validateDateArg(context, field, attr, diagnostics);
+    return;
+  }
+
+  if (CROSS_FIELD_VALIDATORS.has(name)) {
+    validateCrossField(context, entity, field, attr, diagnostics);
+    return;
+  }
+
+  if (name === "comparefield") {
+    validateCompareField(context, entity, field, attr, diagnostics);
+    return;
+  }
+
+  if (name === "requiredif") {
+    validateRequiredIf(context, entity, field, attr, diagnostics);
+    return;
+  }
+
+  if (name === "exactlyoneof" || name === "atleastoneof") {
+    validateFieldSet(context, entity, field, attr, diagnostics);
   }
 }
 
@@ -420,4 +515,574 @@ function validateNoArgValidator(
       )
     );
   }
+}
+
+function validateNumericLimit(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray || !NUMBER_TYPES.has(field.type.toLowerCase())) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} requires a number field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  const expected = normalizeName(attr.name) === "between" ? 2 : 1;
+  if (attr.params.length < expected || attr.params.length > expected + 1) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts ${expected} numeric value${expected === 1 ? "" : "s"} and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  for (let index = 0; index < expected; index += 1) {
+    if (kindOf(attr, index) !== "number") {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_VALIDATION_PARAM",
+          `@${attr.name} value ${index + 1} on "${context}" must be a number`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+  }
+
+  if (
+    attr.params.length === expected + 1 &&
+    kindOf(attr, expected) !== "string"
+  ) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (
+    normalizeName(attr.name) === "between" &&
+    Number(attr.params[0]) > Number(attr.params[1])
+  ) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} min cannot be greater than max on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateNumericSimple(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray || !NUMBER_TYPES.has(field.type.toLowerCase())) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} requires a number field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length > 1) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS",
+        `@${attr.name} on "${context}" accepts at most one message`,
+        "warning",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length === 1 && kindOf(attr, 0) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateMultipleOf(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray || !NUMBER_TYPES.has(field.type.toLowerCase())) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} requires a number field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length === 0 || attr.params.length > 2) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts a number and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (kindOf(attr, 0) !== "number") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} value on "${context}" must be a number`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params[1] !== undefined && kindOf(attr, 1) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateIn(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} cannot be used on a list field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length === 0) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.MISSING_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" requires at least one value`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateEquals(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} cannot be used on a list field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length === 0 || attr.params.length > 2) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts a value and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  const expected = expectedKind(field);
+  if (kindOf(attr, 0) !== expected) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} value on "${context}" must be a ${expected}`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params[1] !== undefined && kindOf(attr, 1) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateArraySize(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (!field.isArray) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} requires a list field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  const name = normalizeName(attr.name);
+  const expected = name === "nonempty" ? 0 : 1;
+  if (attr.params.length < expected || attr.params.length > expected + 1) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts ${expected === 0 ? "no values" : "one number"}${expected === 0 ? "" : " and an optional message"}`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (expected === 1 && kindOf(attr, 0) !== "number") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} value on "${context}" must be a number`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (
+    attr.params[expected] !== undefined &&
+    kindOf(attr, expected) !== "string"
+  ) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateDateNoArg(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray || !DATE_TYPES.has(field.type.toLowerCase())) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} requires a date, datetime, or timestamp field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length > 1) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS",
+        `@${attr.name} on "${context}" accepts at most one message`,
+        "warning",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length === 1 && kindOf(attr, 0) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateDateArg(
+  context: string,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (field.isArray || !DATE_TYPES.has(field.type.toLowerCase())) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} requires a date, datetime, or timestamp field on "${context}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params.length === 0 || attr.params.length > 2) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts a date and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (kindOf(attr, 0) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} date on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params[1] !== undefined && kindOf(attr, 1) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateCrossField(
+  context: string,
+  entity: Entity,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (attr.params.length === 0 || attr.params.length > 2) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts a field name and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  const target = entity.fields.find(
+    (candidate) => candidate.name === attr.params[0]
+  );
+  if (!target) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.UNKNOWN_COMPARISON_FIELD",
+        `@${attr.name} on "${context}" references unknown field "${attr.params[0]}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  const name = normalizeName(attr.name);
+  if (
+    target &&
+    (name === "afterfield" || name === "beforefield") &&
+    (!DATE_TYPES.has(field.type.toLowerCase()) ||
+      !DATE_TYPES.has(target.type.toLowerCase()))
+  ) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_TARGET",
+        `@${attr.name} on "${context}" requires date, datetime, or timestamp fields`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (attr.params[1] !== undefined && kindOf(attr, 1) !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} message on "${context}" must be a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateCompareField(
+  context: string,
+  entity: Entity,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (attr.params.length < 2 || attr.params.length > 3) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts a field name, an operator, and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (!entity.fields.some((candidate) => candidate.name === attr.params[0])) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.UNKNOWN_COMPARISON_FIELD",
+        `@${attr.name} on "${context}" references unknown field "${attr.params[0]}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  if (![">", ">=", "<", "<=", "=", "<>"].includes(attr.params[1] ?? "")) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} operator on "${context}" must be one of >, >=, <, <=, =, <>`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateRequiredIf(
+  context: string,
+  entity: Entity,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (attr.params.length < 2 || attr.params.length > 3) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" accepts a field, a value, and an optional message`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (!entity.fields.some((candidate) => candidate.name === attr.params[0])) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.UNKNOWN_COMPARISON_FIELD",
+        `@${attr.name} on "${context}" references unknown field "${attr.params[0]}"`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+}
+
+function validateFieldSet(
+  context: string,
+  entity: Entity,
+  field: Field,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  if (attr.params.length < 2) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} on "${context}" requires at least two field names`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  for (const name of attr.params) {
+    if (!entity.fields.some((candidate) => candidate.name === name)) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.UNKNOWN_COMPARISON_FIELD",
+          `@${attr.name} on "${context}" references unknown field "${name}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+  }
+}
+
+function expectedKind(field: Field): string {
+  const type = field.type.toLowerCase();
+  if (NUMBER_TYPES.has(type)) return "number";
+  if (type === "boolean" || type === "bool") return "boolean";
+  return "string";
 }

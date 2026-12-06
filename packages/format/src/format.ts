@@ -40,6 +40,7 @@ const FIELD_ATTRIBUTE_ORDER = [
   "unique",
   "index",
   "fk",
+  "check",
   "default",
   "note",
   "map",

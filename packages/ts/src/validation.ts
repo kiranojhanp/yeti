@@ -1,4 +1,4 @@
-import type { Attribute, Field } from "@yeti/parse";
+import type { Attribute, Entity, Field } from "@yeti/parse";
 
 function normalizeName(name: string): string {
   return name.toLowerCase().replace(/_/g, "");
@@ -10,6 +10,20 @@ function call(method: string, args: string[], message?: string): string {
     parts.push(`{ message: ${JSON.stringify(message)} }`);
   }
   return `.${method}(${parts.join(", ")})`;
+}
+
+function literal(value: string, kind?: string): string {
+  if (kind === "number" || kind === "boolean" || kind === "null") return value;
+  return JSON.stringify(value);
+}
+
+function attrLiteral(attr: Attribute, index: number): string {
+  return literal(attr.params[index] ?? "", attr.paramKinds?.[index]);
+}
+
+function refine(expression: string, message?: string): string {
+  const options = message ? `, { message: ${JSON.stringify(message)} }` : "";
+  return `.refine((value) => ${expression}${options})`;
 }
 
 export function applyValidation(field: Field, base: string): string {
@@ -35,6 +49,100 @@ function applyAttribute(attr: Attribute): string {
       if (max === undefined) return call("min", [min], message);
       return call("min", [min], message) + call("max", [max], message);
     }
+    case "min":
+      return params[0] === undefined ? "" : call("min", [params[0]], params[1]);
+    case "max":
+      return params[0] === undefined ? "" : call("max", [params[0]], params[1]);
+    case "between": {
+      const min = params[0];
+      const max = params[1];
+      if (min === undefined || max === undefined) return "";
+      return call("min", [min], params[2]) + call("max", [max], params[2]);
+    }
+    case "positive":
+      return call("positive", [], params[0]);
+    case "negative":
+      return call("negative", [], params[0]);
+    case "nonnegative":
+      return call("nonnegative", [], params[0]);
+    case "nonpositive":
+      return call("nonpositive", [], params[0]);
+    case "int":
+      return call("int", [], params[0]);
+    case "multipleof":
+      return params[0] === undefined
+        ? ""
+        : call("multipleOf", [params[0]], params[1]);
+    case "in": {
+      const values = params.map((_, index) => attrLiteral(attr, index));
+      return refine(`[${values.join(", ")}].includes(value)`);
+    }
+    case "notin": {
+      const values = params.map((_, index) => attrLiteral(attr, index));
+      return refine(`![${values.join(", ")}].includes(value)`);
+    }
+    case "notblank":
+      return refine("value.trim().length > 0", params[0]);
+    case "nowhitespace":
+      return refine("!/\\s/.test(value)", params[0]);
+    case "equals":
+      return params[0] === undefined
+        ? ""
+        : refine(
+            `value === ${attrLiteral(attr, 0)}`,
+            attr.paramKinds?.[1] === "string" ? params[1] : undefined
+          );
+    case "minitems":
+      return params[0] === undefined ? "" : call("min", [params[0]], params[1]);
+    case "maxitems":
+      return params[0] === undefined ? "" : call("max", [params[0]], params[1]);
+    case "nonempty":
+      return call("min", ["1"], params[0]);
+    case "past":
+      return refine("new Date(value) < new Date()", params[0]);
+    case "future":
+      return refine("new Date(value) > new Date()", params[0]);
+    case "pastorpresent":
+      return refine("new Date(value) <= new Date()", params[0]);
+    case "futureorpresent":
+      return refine("new Date(value) >= new Date()", params[0]);
+    case "beforedate":
+      return params[0] === undefined
+        ? ""
+        : refine(
+            `new Date(value) < new Date(${JSON.stringify(params[0])})`,
+            attr.paramKinds?.[1] === "string" ? params[1] : undefined
+          );
+    case "afterdate":
+      return params[0] === undefined
+        ? ""
+        : refine(
+            `new Date(value) > new Date(${JSON.stringify(params[0])})`,
+            attr.paramKinds?.[1] === "string" ? params[1] : undefined
+          );
+    case "slug":
+      return call("regex", [regexPattern(SLUG_PATTERN)], params[0]);
+    case "hostname":
+      return call("regex", [regexPattern(HOSTNAME_PATTERN)], params[0]);
+    case "ipv4":
+      return call("regex", [regexPattern(IPV4_PATTERN)], params[0]);
+    case "ipv6":
+      return call("regex", [regexPattern(IPV6_PATTERN)], params[0]);
+    case "base64":
+      return call("regex", [regexPattern(BASE64_PATTERN)], params[0]);
+    case "hex":
+      return call("regex", [regexPattern(HEX_PATTERN)], params[0]);
+    case "semver":
+      return call("regex", [regexPattern(SEMVER_PATTERN)], params[0]);
+    case "json":
+      return refine(
+        "(() => { try { JSON.parse(value); return true; } catch { return false; } })()",
+        params[0]
+      );
+    case "lowercase":
+      return refine("value === value.toLowerCase()", params[0]);
+    case "uppercase":
+      return refine("value === value.toUpperCase()", params[0]);
     case "email":
       return call("email", [], params[0]);
     case "url":
@@ -48,21 +156,12 @@ function applyAttribute(attr: Attribute): string {
     case "datetime":
       return call("datetime", [], params[0]);
     case "phone": {
-      const pattern = "^\\+?[1-9]\\d{1,14}$";
-      return call(
-        "regex",
-        [`new RegExp(${JSON.stringify(pattern)})`],
-        params[0]
-      );
+      return call("regex", [regexPattern("^\\+?[1-9]\\d{1,14}$")], params[0]);
     }
     case "regex": {
       const pattern = params[0];
       if (pattern === undefined) return "";
-      return call(
-        "regex",
-        [`new RegExp(${JSON.stringify(pattern)})`],
-        params[1]
-      );
+      return call("regex", [regexPattern(pattern)], params[1]);
     }
     case "startswith": {
       const value = params[0];
@@ -96,4 +195,100 @@ function applyAttribute(attr: Attribute): string {
     default:
       return "";
   }
+}
+
+function regexPattern(pattern: string): string {
+  return `new RegExp(${JSON.stringify(pattern)})`;
+}
+
+const SLUG_PATTERN = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
+const HOSTNAME_PATTERN =
+  "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$";
+const IPV4_PATTERN =
+  "^(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$";
+const IPV6_PATTERN = "^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$";
+const BASE64_PATTERN = "^[A-Za-z0-9+/]*={0,2}$";
+const HEX_PATTERN = "^[0-9a-fA-F]*$";
+const SEMVER_PATTERN =
+  "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$";
+
+export interface ObjectRefinement {
+  expression: string;
+  message: string;
+  path: string;
+}
+
+export function objectRefinements(entity: Entity): ObjectRefinement[] {
+  const refinements: ObjectRefinement[] = [];
+
+  for (const field of entity.fields) {
+    for (const attr of field.attributes) {
+      const name = normalizeName(attr.name);
+      const target = attr.params[0];
+      if (!target) continue;
+
+      const left = prop(field.name);
+      const right = prop(target);
+
+      if (name === "equalsfield") {
+        refinements.push({
+          expression: `${left} === ${right}`,
+          message: attr.params[1] ?? `${field.name} must match ${target}`,
+          path: field.name,
+        });
+      } else if (name === "comparefield") {
+        const operator = attr.params[1];
+        if (!operator) continue;
+        refinements.push({
+          expression: `${left} ${operator} ${right}`,
+          message:
+            attr.params[2] ?? `${field.name} must be ${operator} ${target}`,
+          path: field.name,
+        });
+      } else if (name === "afterfield") {
+        refinements.push({
+          expression: `${left} > ${right}`,
+          message: attr.params[1] ?? `${field.name} must be after ${target}`,
+          path: field.name,
+        });
+      } else if (name === "beforefield") {
+        refinements.push({
+          expression: `${left} < ${right}`,
+          message: attr.params[1] ?? `${field.name} must be before ${target}`,
+          path: field.name,
+        });
+      } else if (name === "requiredif") {
+        const value = literal(attr.params[1] ?? "", attr.paramKinds?.[1]);
+        refinements.push({
+          expression: `!(${right} === ${value}) || ${left} != null`,
+          message:
+            attr.params[2] ??
+            `${field.name} is required when ${target} is ${attr.params[1]}`,
+          path: field.name,
+        });
+      } else if (name === "exactlyoneof") {
+        const fields = attr.params.map(prop);
+        refinements.push({
+          expression: `[${fields.join(", ")}].filter((value) => value != null).length === 1`,
+          message: `Exactly one of ${attr.params.join(", ")} is required`,
+          path: field.name,
+        });
+      } else if (name === "atleastoneof") {
+        const fields = attr.params.map(prop);
+        refinements.push({
+          expression: `[${fields.join(", ")}].some((value) => value != null)`,
+          message: `At least one of ${attr.params.join(", ")} is required`,
+          path: field.name,
+        });
+      }
+    }
+  }
+
+  return refinements;
+}
+
+function prop(name: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)
+    ? `data.${name}`
+    : `data[${JSON.stringify(name)}]`;
 }

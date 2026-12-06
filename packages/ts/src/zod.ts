@@ -1,5 +1,6 @@
 import type { Namespace } from "@yeti/parse";
 import { analyzeRelations, expandPartials } from "@yeti/parse";
+import { objectRefinements } from "./validation";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,
@@ -159,7 +160,20 @@ export function generateZod(
         }
       }
 
-      lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
+      const refinements = objectRefinements(entity);
+      if (refinements.length > 0) {
+        lines.push("}).superRefine((data, ctx) => {");
+        for (const refinement of refinements) {
+          lines.push(`  if (!(${refinement.expression})) {`);
+          lines.push(
+            `    ctx.addIssue({ code: z.ZodIssueCode.custom, message: ${JSON.stringify(refinement.message)}, path: [${JSON.stringify(refinement.path)}] });`
+          );
+          lines.push("  }");
+        }
+        lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
+      } else {
+        lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
+      }
     }
   }
 

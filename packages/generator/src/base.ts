@@ -375,6 +375,23 @@ export abstract class BaseSQLGenerator {
       );
     }
 
+    for (const field of entity.fields) {
+      for (const attr of field.attributes) {
+        if (attr.name.toLowerCase() !== "check") continue;
+        const { positional, options } = splitAttributeParams(attr);
+        if (!positional[0]) continue;
+
+        const constraintName =
+          options.map ??
+          options.name ??
+          `${this.physicalTableName(entity)}_${this.physicalFieldName(field)}_check`;
+
+        constraints.push(
+          `CONSTRAINT ${this.dialect.quoteIdentifier(constraintName)} CHECK (${positional[0]})`
+        );
+      }
+    }
+
     return constraints;
   }
 

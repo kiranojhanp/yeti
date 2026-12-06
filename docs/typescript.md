@@ -362,6 +362,8 @@ create/update input schemas yet.
 
 Validation attributes add Zod constraints. They do not change TypeScript types.
 SQL generators also emit `CHECK` constraints where the dialect supports them.
+Cross-field checks such as `@equalsField`, `@requiredIf`, and `@exactlyOneOf`
+become `.superRefine()` on the entity schema.
 
 ```yeti
 entity users:

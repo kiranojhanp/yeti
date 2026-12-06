@@ -358,3 +358,84 @@ namespace app:
     expect(output).toContain("posts: z.lazy(() => z.array(Posts)).optional(),");
   });
 });
+
+describe("extended validation attributes", () => {
+  const schema = `
+namespace app:
+  entity users:
+    id: serial @pk
+    age: integer @min(0) @max(120)
+    score: integer @between(1, 10)
+    count: integer @positive @int @multipleOf(2)
+    status: text @in('a', 'b')
+    code: text @notBlank @noWhitespace @equals('X')
+    tags: text[] @minItems(1) @maxItems(5) @nonEmpty
+    birthday: date @past
+    expires: date @future
+    start: date @beforeDate('2030-01-01')
+    handle: text @slug
+    host: text @hostname
+    ip: text @ipv4
+    ip6: text @ipv6
+    b64: text @base64
+    hexValue: text @hex
+    version: text @semver
+    lowerCode: text @lowercase
+    upperCode: text @uppercase
+    jsonText: text @json
+    password: text @equalsField('confirm')
+    confirm: text
+    finish: date @afterField('birthday')
+    role: text @requiredIf('status', 'active')
+    phone: text @exactlyOneOf('phone', 'email')
+    email: text
+`;
+
+  it("generates new field validators", () => {
+    const output = generateZod(ast(schema));
+
+    expect(output).toContain(
+      "age: z.number().int().min(0).max(120).nullable(),"
+    );
+    expect(output).toContain(
+      "score: z.number().int().min(1).max(10).nullable(),"
+    );
+    expect(output).toContain(
+      "count: z.number().int().positive().int().multipleOf(2).nullable(),"
+    );
+    expect(output).toContain(
+      'status: z.string().refine((value) => ["a", "b"].includes(value)).nullable(),'
+    );
+    expect(output).toContain(".refine((value) => value.trim().length > 0)");
+    expect(output).toContain('.refine((value) => value === "X")');
+    expect(output).toContain(
+      "tags: z.array(z.string()).min(1).max(5).min(1).nullable(),"
+    );
+    expect(output).toContain(
+      ".refine((value) => new Date(value) < new Date())"
+    );
+    expect(output).toContain(
+      '.refine((value) => new Date(value) < new Date("2030-01-01"))'
+    );
+    expect(output).toContain(
+      ".refine((value) => new Date(value) > new Date())"
+    );
+    expect(output).toContain(
+      ".refine((value) => value === value.toLowerCase())"
+    );
+  });
+
+  it("generates cross-field refinements", () => {
+    const output = generateZod(ast(schema));
+
+    expect(output).toContain("}).superRefine((data, ctx) => {");
+    expect(output).toContain("if (!(data.password === data.confirm))");
+    expect(output).toContain("if (!(data.finish > data.birthday))");
+    expect(output).toContain(
+      'if (!(!(data.status === "active") || data.role != null))'
+    );
+    expect(output).toContain(
+      "if (!([data.phone, data.email].filter((value) => value != null).length === 1))"
+    );
+  });
+});

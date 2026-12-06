@@ -79,6 +79,41 @@ namespace app:
     carrier: varchar(80)!
     @fk((region_code, warehouse_code), > warehouses.(region_code, code), onDelete: restrict)
 
+  /// Additional validation checks.
+  entity validations:
+    id: integer @pk @default(autoincrement())
+    status: text @in('active', 'disabled')
+    legacy_status: text @notIn('banned', 'deleted')
+    rank: integer @between(1, 10)
+    min_score: integer @min(0) @max(100)
+    score: integer @positive @int @multipleOf(5)
+    labels: text[] @minItems(1) @maxItems(10) @nonEmpty
+    birthday: date @past
+    starts_on: date @beforeDate('2030-01-01')
+    ends_on: date @afterDate('2020-01-01')
+    active_on: date @pastOrPresent
+    expires_on: date @futureOrPresent
+    finish: date @afterField('birthday')
+    started: date @beforeField('finish')
+    slug: text @slug
+    host: text @hostname
+    ip: text @ipv4
+    ip6: text @ipv6
+    token: text @base64
+    hex_value: text @hex
+    version: text @semver
+    json_text: text @json
+    nickname: text @notBlank @noWhitespace @lowercase
+    code: text @equals('X') @uppercase
+    password: text
+    confirm_password: text @equalsField('password')
+    reason: text @requiredIf('status', 'disabled')
+    phone: text @exactlyOneOf('phone', 'email')
+    email: text
+    backup: text @atLeastOneOf('phone', 'email')
+    compare_rank: integer @compareField('rank', '>=')
+    price: integer @check('price >= 0')
+
   /// Published posts, exposed as a read-only view.
   view published_posts:
     sql('''

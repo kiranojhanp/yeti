@@ -192,6 +192,9 @@ entity users:
 - DDL: emit `CHECK` constraints for length, comparisons, and string-position
   validators on every dialect; emit regex checks on PostgreSQL and MySQL. Keep
   transformations (`@trim`, `@lower`, `@upper`) application-only. (done)
+- Extended checks: `@min`/`@max`/`@between`, numeric sign/`@int`/`@multipleOf`,
+  `@in`/`@notIn`, string-form and format checks, array size checks, date
+  comparisons, cross-field checks, and field-level `@check`. (done)
 - LSP/Monaco: completion and hover. (completion done; hover remaining)
 
 ## Phase 2 — Reuse and views (done)

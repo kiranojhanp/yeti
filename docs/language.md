@@ -546,6 +546,27 @@ entity users:
 | `@gt(n)`, `@gte(n)`, `@lt(n)`, `@lte(n)`               | Number         | `.gt`, `.gte`, `.lt`, `.lte`                  | Comparison operator                         |
 | `@trim`, `@lower`, `@upper`                            | String         | `.trim()`, `.toLowerCase()`, `.toUpperCase()` | None; transformations stay application-only |
 
+Additional checks:
+
+| Attribute group | Attributes                                                                                                      | SQL check                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Numeric limits  | `@min`, `@max`, `@between`, `@positive`, `@negative`, `@nonnegative`, `@nonpositive`, `@int`, `@multipleOf`     | Comparison, `BETWEEN`, `FLOOR`, `MOD`          |
+| Membership      | `@in(...)`, `@notIn(...)`                                                                                       | `IN (...)`, `NOT IN (...)`                     |
+| String form     | `@notBlank`, `@noWhitespace`, `@equals`, `@lowercase`, `@uppercase`                                             | Length/trim, regex, equality, `LOWER`/`UPPER`  |
+| String formats  | `@slug`, `@hostname`, `@ipv4`, `@ipv6`, `@base64`, `@hex`, `@semver`, `@json`                                   | Regex on PostgreSQL/MySQL; `@json` is Zod-only |
+| Array size      | `@minItems`, `@maxItems`, `@nonEmpty`                                                                           | PostgreSQL `CARDINALITY`; Zod elsewhere        |
+| Dates           | `@past`, `@future`, `@pastOrPresent`, `@futureOrPresent`, `@beforeDate`, `@afterDate`                           | Date comparisons                               |
+| Cross-field     | `@equalsField`, `@compareField`, `@afterField`, `@beforeField`, `@requiredIf`, `@exactlyOneOf`, `@atLeastOneOf` | Multi-column `CHECK` expressions               |
+
+Field-level checks are also supported:
+
+```yeti
+price: decimal(10, 2) @check('price >= 0')
+status: text @check("status IN ('draft', 'published')", name: 'users_status_check')
+```
+
+`@check` is raw SQL and does not affect Zod.
+
 Each validator accepts an optional message as the last quoted parameter:
 
 ```yeti

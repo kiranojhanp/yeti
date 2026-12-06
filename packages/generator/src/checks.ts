@@ -24,12 +24,20 @@ export function validationChecks(
 ): ValidationCheck[] {
   const checks: ValidationCheck[] = [];
   const usedNames = new Set<string>();
+  const columns = new Map(
+    entity.fields.map((field) => [
+      field.name,
+      context.dialect.quoteIdentifier(context.columnName(field)),
+    ])
+  );
 
   for (const field of entity.fields) {
     const column = context.dialect.quoteIdentifier(context.columnName(field));
 
     for (const attr of field.attributes) {
-      const expression = checkExpression(attr, field, column, context.dialect);
+      const expression =
+        crossFieldExpression(attr, field, columns, context.dialect) ??
+        checkExpression(attr, field, column, context.dialect);
       if (!expression) continue;
 
       const base = `${context.tableName}_${context.columnName(field)}_${normalize(attr.name)}_check`;
@@ -84,6 +92,101 @@ function checkExpression(
       );
     case "phone":
       return regexCheck(column, "^[+]?[1-9][0-9]{1,14}$", dialect);
+    case "min":
+      return attr.params[0] === undefined
+        ? undefined
+        : `${column} >= ${attr.params[0]}`;
+    case "max":
+      return attr.params[0] === undefined
+        ? undefined
+        : `${column} <= ${attr.params[0]}`;
+    case "between":
+      return attr.params[0] === undefined || attr.params[1] === undefined
+        ? undefined
+        : `${column} BETWEEN ${attr.params[0]} AND ${attr.params[1]}`;
+    case "positive":
+      return `${column} > 0`;
+    case "negative":
+      return `${column} < 0`;
+    case "nonnegative":
+      return `${column} >= 0`;
+    case "nonpositive":
+      return `${column} <= 0`;
+    case "int":
+      return `${column} = FLOOR(${column})`;
+    case "multipleof": {
+      const value = attr.params[0];
+      if (value === undefined) return undefined;
+      return dialect.name === "SQL Server" || dialect.name === "SQLite"
+        ? `${column} % ${value} = 0`
+        : `MOD(${column}, ${value}) = 0`;
+    }
+    case "in":
+      return attr.params.length > 0
+        ? `${column} IN (${attr.params
+            .map((_, index) => literalParam(attr, index, dialect))
+            .join(", ")})`
+        : undefined;
+    case "notin":
+      return attr.params.length > 0
+        ? `${column} NOT IN (${attr.params
+            .map((_, index) => literalParam(attr, index, dialect))
+            .join(", ")})`
+        : undefined;
+    case "notblank":
+      return `${stringLength(`TRIM(${column})`, dialect)} > 0`;
+    case "nowhitespace":
+      return regexCheck(column, "[ \\t\\r\\n]", dialect, true);
+    case "equals":
+      return attr.params[0] === undefined
+        ? undefined
+        : `${column} = ${literalParam(attr, 0, dialect)}`;
+    case "minitems":
+      return arrayLengthCheck(field, column, attr, dialect, ">=");
+    case "maxitems":
+      return arrayLengthCheck(field, column, attr, dialect, "<=");
+    case "nonempty":
+      return arrayLengthCheck(
+        field,
+        column,
+        { ...attr, params: ["1"] },
+        dialect,
+        ">="
+      );
+    case "past":
+      return `${column} < CURRENT_TIMESTAMP`;
+    case "future":
+      return `${column} > CURRENT_TIMESTAMP`;
+    case "pastorpresent":
+      return `${column} <= CURRENT_TIMESTAMP`;
+    case "futureorpresent":
+      return `${column} >= CURRENT_TIMESTAMP`;
+    case "beforedate":
+      return attr.params[0] === undefined
+        ? undefined
+        : `${column} < ${quoteString(attr.params[0])}`;
+    case "afterdate":
+      return attr.params[0] === undefined
+        ? undefined
+        : `${column} > ${quoteString(attr.params[0])}`;
+    case "slug":
+      return regexCheck(column, SLUG_PATTERN, dialect);
+    case "hostname":
+      return regexCheck(column, HOSTNAME_PATTERN, dialect);
+    case "ipv4":
+      return regexCheck(column, IPV4_PATTERN, dialect);
+    case "ipv6":
+      return regexCheck(column, IPV6_PATTERN, dialect);
+    case "base64":
+      return regexCheck(column, BASE64_PATTERN, dialect);
+    case "hex":
+      return regexCheck(column, HEX_PATTERN, dialect);
+    case "semver":
+      return regexCheck(column, SEMVER_PATTERN, dialect);
+    case "lowercase":
+      return `${column} = LOWER(${column})`;
+    case "uppercase":
+      return `${column} = UPPER(${column})`;
     default:
       return undefined;
   }
@@ -185,23 +288,120 @@ function stringLength(value: string, dialect: SQLDialect): string {
   }
 }
 
-function regexCheck(
-  column: string,
-  pattern: string | undefined,
-  dialect: SQLDialect
-): string | undefined {
-  if (pattern === undefined) return undefined;
-  const quoted = quoteString(pattern);
-
-  if (dialect.name === "PostgreSQL") return `${column} ~ ${quoted}`;
-  if (dialect.name === "MySQL") return `${column} REGEXP ${quoted}`;
-  return undefined;
-}
-
 function quoteString(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
 function normalize(name: string): string {
   return name.toLowerCase().replace(/_/g, "");
+}
+
+function literalParam(
+  attr: Attribute,
+  index: number,
+  dialect: SQLDialect
+): string {
+  const kind = attr.paramKinds?.[index];
+  const value = attr.params[index] ?? "";
+
+  if (kind === "boolean" && dialect.name === "SQL Server") {
+    return value === "true" ? "1" : "0";
+  }
+  if (kind === "number" || kind === "boolean" || kind === "null") {
+    return value;
+  }
+  return quoteString(value);
+}
+
+function arrayLengthCheck(
+  field: Field,
+  column: string,
+  attr: Attribute,
+  dialect: SQLDialect,
+  operator: string
+): string | undefined {
+  if (!field.isArray || dialect.name !== "PostgreSQL") return undefined;
+  const value = attr.params[0];
+  if (value === undefined) return undefined;
+  return `CARDINALITY(${column}) ${operator} ${value}`;
+}
+
+function regexCheck(
+  column: string,
+  pattern: string | undefined,
+  dialect: SQLDialect,
+  negate = false
+): string | undefined {
+  if (pattern === undefined) return undefined;
+  const quoted = quoteString(pattern);
+
+  if (dialect.name === "PostgreSQL") {
+    return negate ? `NOT (${column} ~ ${quoted})` : `${column} ~ ${quoted}`;
+  }
+  if (dialect.name === "MySQL") {
+    return negate
+      ? `NOT (${column} REGEXP ${quoted})`
+      : `${column} REGEXP ${quoted}`;
+  }
+  return undefined;
+}
+
+const SLUG_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$";
+const HOSTNAME_PATTERN =
+  "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?([.][A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$";
+const IPV4_PATTERN =
+  "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])([.](25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$";
+const IPV6_PATTERN = "^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$";
+const BASE64_PATTERN = "^[A-Za-z0-9+/]*={0,2}$";
+const HEX_PATTERN = "^[0-9a-fA-F]*$";
+const SEMVER_PATTERN =
+  "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?([+][0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?$";
+
+function crossFieldExpression(
+  attr: Attribute,
+  field: Field,
+  columns: Map<string, string>,
+  _dialect: SQLDialect
+): string | undefined {
+  const name = normalize(attr.name);
+  const target = attr.params[0];
+  const left = columns.get(field.name);
+  if (!left) return undefined;
+
+  if (name === "exactlyoneof" || name === "atleastoneof") {
+    const names = attr.params;
+    const parts = names
+      .map((fieldName) => columns.get(fieldName))
+      .filter((column): column is string => Boolean(column));
+    if (parts.length === 0) return undefined;
+
+    if (name === "atleastoneof") {
+      return `(${parts.map((column) => `${column} IS NOT NULL`).join(" OR ")})`;
+    }
+
+    return `(${parts
+      .map((column) => `CASE WHEN ${column} IS NOT NULL THEN 1 ELSE 0 END`)
+      .join(" + ")}) = 1`;
+  }
+
+  if (!target) return undefined;
+  const right = columns.get(target);
+  if (!right) return undefined;
+
+  switch (name) {
+    case "equalsfield":
+      return `${left} = ${right}`;
+    case "comparefield": {
+      const operator = attr.params[1];
+      return operator ? `${left} ${operator} ${right}` : undefined;
+    }
+    case "afterfield":
+      return `${left} > ${right}`;
+    case "beforefield":
+      return `${left} < ${right}`;
+    case "requiredif":
+      return `NOT (${right} = ${literalParam(attr, 1, _dialect)}) OR ${left} IS NOT NULL`;
+    default:
+      return undefined;
+  }
 }

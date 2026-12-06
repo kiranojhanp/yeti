@@ -1348,3 +1348,111 @@ namespace app:
     expect(result).toContain("VALIDATE.DUPLICATE_REF_FK");
   });
 });
+
+describe("extended validation attributes", () => {
+  it("accepts the new field and cross-field checks", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    age: integer @min(0) @max(120)
+    score: integer @between(1, 10)
+    count: integer @positive @int @multipleOf(2)
+    status: text @in('a', 'b')
+    code: text @notBlank @noWhitespace @equals('X')
+    tags: text[] @minItems(1) @maxItems(5) @nonEmpty
+    birthday: date @past
+    start: date @beforeDate('2030-01-01')
+    handle: text @slug
+    ip: text @ipv4
+    password: text @equalsField('confirm')
+    confirm: text
+    finish: date @afterField('birthday')
+    role: text @requiredIf('status', 'active')
+    phone: text @exactlyOneOf('phone', 'email')
+    email: text
+    backup: text @atLeastOneOf('phone', 'email')
+    price: decimal(10, 2) @check('price >= 0')
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("rejects numeric checks on strings", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @min(0)
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_TARGET");
+  });
+
+  it("requires values for in", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    status: text @in
+`);
+
+    expect(result).toContain("VALIDATE.MISSING_VALIDATION_PARAM");
+  });
+
+  it("rejects array checks on scalar fields", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @minItems(1)
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_TARGET");
+  });
+
+  it("reports unknown cross-field references", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    password: text @equalsField('missing')
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_COMPARISON_FIELD");
+  });
+
+  it("rejects invalid compare operators", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    a: integer
+    b: integer @compareField('a', '==')
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("requires two fields for exactlyOneOf", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    phone: text @exactlyOneOf('phone')
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("requires an expression for field-level check", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    price: integer @check
+`);
+
+    expect(result).toContain("VALIDATE.MISSING_CHECK_EXPRESSION");
+  });
+});

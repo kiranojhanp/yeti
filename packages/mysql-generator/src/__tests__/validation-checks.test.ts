@@ -18,6 +18,9 @@ namespace app:
     handle: text @startsWith('@')
     email: text @email
     code: text @regex('^[a-z]+$')
+    age: integer @min(0) @max(120)
+    status: text @in('a', 'b')
+    lowerCode: text @lowercase
 `);
 
     expect(output).toContain(
