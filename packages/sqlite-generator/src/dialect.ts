@@ -11,6 +11,7 @@ import type { SQLDialect } from "@yeti/generator";
 export class SQLiteDialect implements SQLDialect {
   readonly name = "SQLite";
   readonly serialType = "INTEGER";
+  readonly supportsArrays = false;
 
   readonly typeMap = new Map([
     ["integer", "INTEGER"],

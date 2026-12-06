@@ -10,4 +10,8 @@ export class PostgresGenerator extends BaseSQLGenerator {
   protected supportsEnums(): boolean {
     return true;
   }
+
+  protected supportsComments(): boolean {
+    return true;
+  }
 }

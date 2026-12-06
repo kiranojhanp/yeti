@@ -18,8 +18,8 @@ export class PostgresTemplates implements TemplateProvider {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }
 
-  index(namespace: string, tableName: string, fieldName: string): string {
-    return `CREATE INDEX ON ${namespace}.${tableName} (${fieldName});`;
+  index(namespace: string, tableName: string, columns: string[]): string {
+    return `CREATE INDEX ON ${namespace}.${tableName} (${columns.join(", ")});`;
   }
 
   uniqueIndex(namespace: string, tableName: string, fieldName: string): string {

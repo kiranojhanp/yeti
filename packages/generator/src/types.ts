@@ -5,6 +5,7 @@ export interface SQLDialect {
   readonly typeMap: Map<string, string>;
   readonly quoteIdentifier: (id: string) => string;
   readonly serialType: string;
+  readonly supportsArrays: boolean;
 
   // method to let dialects handle their own constraints
   generateConstraint(attr: Attribute, fieldType: string): string | null;
@@ -14,7 +15,11 @@ export interface TemplateProvider {
   schema: (namespace: string) => string;
   enum: (namespace: string, name: string, values: string) => string;
   table: (namespace: string, name: string, columns: string) => string;
-  index: (namespace: string, tableName: string, fieldName: string) => string;
+  index: (
+    namespace: string,
+    tableName: string,
+    columns: string[]
+  ) => string;
   uniqueIndex: (
     namespace: string,
     tableName: string,

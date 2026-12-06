@@ -1,5 +1,11 @@
 import type { SQLDialect, TemplateProvider } from "./types";
-import type { Entity, Enum, Field, Namespace } from "@yeti/parse";
+import type {
+  Attribute,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+} from "@yeti/parse";
 
 /**
  * Abstract base class for SQL generators
@@ -8,6 +14,7 @@ import type { Entity, Enum, Field, Namespace } from "@yeti/parse";
 export abstract class BaseSQLGenerator {
   protected namespace: string = "";
   protected enums: Map<string, Enum> = new Map();
+  protected entityIndex: Map<string, Map<string, Entity>> = new Map();
 
   constructor(
     protected readonly dialect: SQLDialect,
@@ -16,9 +23,16 @@ export abstract class BaseSQLGenerator {
 
   // --- Public API ---
   public generateSQL(ast: Namespace[]): string {
+    this.entityIndex = new Map(
+      ast.map((namespace) => [
+        namespace.name,
+        new Map(namespace.entities.map((entity) => [entity.name, entity])),
+      ])
+    );
+
     const sqlParts: string[] = [];
 
-    // First pass: schemas, enums, tables, and indexes.
+    // First pass: schemas, enums, tables, indexes, and comments.
     for (const namespace of ast) {
       sqlParts.push(...this.generateNamespaceStructureSQL(namespace));
     }
@@ -46,24 +60,44 @@ export abstract class BaseSQLGenerator {
   }
 
   protected createTable(entity: Entity): string {
-    const columns = entity.fields
-      .map((field) => this.generateColumnDefinition(field))
-      .join(",\n  ");
+    const columns = entity.fields.map((field) =>
+      this.generateColumnDefinition(field)
+    );
+
+    columns.push(...this.entityConstraintStatements(entity));
 
     const qNamespace = this.dialect.quoteIdentifier(this.namespace);
-    const qName = this.dialect.quoteIdentifier(entity.name);
-    return this.templates.table(qNamespace, qName, columns);
+    const qName = this.dialect.quoteIdentifier(this.physicalTableName(entity));
+    return this.templates.table(qNamespace, qName, columns.join(",\n  "));
   }
 
   protected createIndexes(entity: Entity): string[] {
-    return entity.fields.flatMap((field) =>
-      this.generateFieldIndexes(entity.name, field)
+    const fieldIndexes = entity.fields.flatMap((field) =>
+      this.generateFieldIndexes(entity, field)
     );
+
+    const entityIndexes = (entity.attributes ?? [])
+      .filter(
+        (attr) => attr.name.toLowerCase() === "index" && attr.params.length > 0
+      )
+      .map((attr) =>
+        this.templates.index(
+          this.dialect.quoteIdentifier(this.namespace),
+          this.dialect.quoteIdentifier(this.physicalTableName(entity)),
+          attr.params.map((column) =>
+            this.dialect.quoteIdentifier(
+              this.resolvePhysicalFieldName(entity, column)
+            )
+          )
+        )
+      );
+
+    return [...fieldIndexes, ...entityIndexes];
   }
 
   protected createForeignKeys(entity: Entity): string[] {
     return entity.fields.flatMap((field) =>
-      this.generateFieldForeignKeys(entity.name, field)
+      this.generateFieldForeignKeys(entity, field)
     );
   }
 
@@ -76,6 +110,7 @@ export abstract class BaseSQLGenerator {
       "",
       ...this.generateEnumStatements(namespace.enums),
       ...this.generateTableStatements(namespace.entities),
+      ...this.generateCommentStatements(namespace),
     ];
   }
 
@@ -86,8 +121,8 @@ export abstract class BaseSQLGenerator {
 
   protected generateColumnDefinition(field: Field): string {
     const parts = [
-      this.dialect.quoteIdentifier(field.name),
-      this.resolveFieldType(field.type),
+      this.dialect.quoteIdentifier(this.physicalFieldName(field)),
+      this.resolveFieldType(field),
     ];
 
     field.attributes.forEach((attr) => {
@@ -95,11 +130,90 @@ export abstract class BaseSQLGenerator {
       if (constraint) parts.push(constraint);
     });
 
+    if (field.nullability === "not_null") {
+      parts.push("NOT NULL");
+    }
+
     return parts.join(" ");
   }
 
   // --- Abstract Methods for Dialect-Specific Behavior ---
   protected abstract supportsEnums(): boolean;
+
+  protected supportsComments(): boolean {
+    return false;
+  }
+
+  // --- Name helpers ---
+  protected physicalTableName(entity: Entity): string {
+    return this.getAttributeParam(entity.attributes, "map") ?? entity.name;
+  }
+
+  protected physicalFieldName(field: Field): string {
+    return this.getAttributeParam(field.attributes, "map") ?? field.name;
+  }
+
+  protected resolvePhysicalFieldName(entity: Entity, name: string): string {
+    const field = entity.fields.find((candidate) => candidate.name === name);
+    return field ? this.physicalFieldName(field) : name;
+  }
+
+  protected resolvePhysicalReference(
+    targetNamespace: string,
+    targetTable: string,
+    targetColumn: string
+  ): { table: string; column: string } {
+    const targetEntity = this.entityIndex
+      .get(targetNamespace)
+      ?.get(targetTable);
+
+    if (!targetEntity) {
+      return { table: targetTable, column: targetColumn };
+    }
+
+    const targetField = targetEntity.fields.find(
+      (candidate) => candidate.name === targetColumn
+    );
+
+    return {
+      table: this.physicalTableName(targetEntity),
+      column: targetField ? this.physicalFieldName(targetField) : targetColumn,
+    };
+  }
+
+  private getAttributeParam(
+    attributes: Attribute[] | undefined,
+    name: string
+  ): string | undefined {
+    const attr = attributes?.find(
+      (candidate) => candidate.name.toLowerCase() === name
+    );
+    return attr?.params?.[0];
+  }
+
+  protected entityConstraintStatements(entity: Entity): string[] {
+    const constraints: string[] = [];
+
+    for (const attr of entity.attributes ?? []) {
+      const name = attr.name.toLowerCase();
+
+      if (name === "primary_key" && attr.params.length > 0) {
+        constraints.push(`PRIMARY KEY (${this.quoteColumns(attr.params)})`);
+      } else if (name === "unique" && attr.params.length > 0) {
+        constraints.push(`UNIQUE (${this.quoteColumns(attr.params)})`);
+      } else if (name === "check" && attr.params[0]) {
+        constraints.push(`CHECK (${attr.params[0]})`);
+      }
+    }
+
+    return constraints;
+  }
+
+  private quoteColumns(columns: string[]): string {
+    return columns
+      .map((column) => this.dialect.quoteIdentifier(column))
+      .join(", ");
+  }
 
   // --- Private Helper Methods ---
   private initializeNamespace(namespace: Namespace): void {
@@ -144,24 +258,65 @@ export abstract class BaseSQLGenerator {
     });
   }
 
-  private generateFieldIndexes(tableName: string, field: Field): string[] {
+  private generateCommentStatements(namespace: Namespace): string[] {
+    if (!this.supportsComments()) return [];
+
+    const statements: string[] = [];
+    const qNamespace = this.dialect.quoteIdentifier(namespace.name);
+
+    for (const entity of namespace.entities) {
+      const qTable = this.dialect.quoteIdentifier(
+        this.physicalTableName(entity)
+      );
+      const tableNote = this.getAttributeParam(entity.attributes, "note");
+
+      if (tableNote) {
+        statements.push(
+          `COMMENT ON TABLE ${qNamespace}.${qTable} IS ${this.quoteString(tableNote)};`
+        );
+      }
+
+      for (const field of entity.fields) {
+        const fieldNote = this.getAttributeParam(field.attributes, "note");
+        if (!fieldNote) continue;
+
+        const qField = this.dialect.quoteIdentifier(
+          this.physicalFieldName(field)
+        );
+        statements.push(
+          `COMMENT ON COLUMN ${qNamespace}.${qTable}.${qField} IS ${this.quoteString(fieldNote)};`
+        );
+      }
+    }
+
+    return statements.length > 0 ? [...statements, ""] : [];
+  }
+
+  private quoteString(value: string): string {
+    return `'${value.replace(/'/g, "''")}'`;
+  }
+
+  private generateFieldIndexes(entity: Entity, field: Field): string[] {
     // @unique is handled inline by dialect.generateConstraint().
     // @index emits a standalone CREATE INDEX statement.
     return field.attributes
-      .filter((attr) => attr.name === "index")
+      .filter((attr) => attr.name.toLowerCase() === "index")
       .map(() =>
         this.templates.index(
           this.dialect.quoteIdentifier(this.namespace),
-          this.dialect.quoteIdentifier(tableName),
-          this.dialect.quoteIdentifier(field.name)
+          this.dialect.quoteIdentifier(this.physicalTableName(entity)),
+          [this.dialect.quoteIdentifier(this.physicalFieldName(field))]
         )
       );
   }
 
-  private generateFieldForeignKeys(tableName: string, field: Field): string[] {
+  private generateFieldForeignKeys(entity: Entity, field: Field): string[] {
     return field.attributes
       .filter(
-        (attr) => attr.name === "fk" && attr.params && attr.params.length > 0
+        (attr) =>
+          attr.name.toLowerCase() === "fk" &&
+          attr.params &&
+          attr.params.length > 0
       )
       .map((attr) => {
         const params = attr.params ?? [];
@@ -169,33 +324,41 @@ export abstract class BaseSQLGenerator {
 
         if (!reference) {
           throw new Error(
-            `Foreign key on "${tableName}.${field.name}" is missing a reference (expected @fk(> table.column))`
+            `Foreign key on "${entity.name}.${field.name}" is missing a reference (expected @fk(> table.column))`
           );
         }
 
-        return this.parseForeignKey(tableName, field.name, reference, params);
+        return this.parseForeignKey(entity, field, reference, params);
       });
   }
 
   private parseForeignKey(
-    tableName: string,
-    fieldName: string,
+    entity: Entity,
+    field: Field,
     reference: string,
     params: string[] = []
   ): string {
     const { targetNamespace, targetTable, targetColumn } =
-      this.parseForeignKeyReference(reference, `${tableName}.${fieldName}`);
+      this.parseForeignKeyReference(
+        reference,
+        `${entity.name}.${field.name}`
+      );
+    const target = this.resolvePhysicalReference(
+      targetNamespace,
+      targetTable,
+      targetColumn
+    );
 
     const options = this.parseAttributeOptions(params);
 
     // Pre-quote all identifiers before passing to the template.
     return this.templates.foreignKey({
       namespace: this.dialect.quoteIdentifier(this.namespace),
-      tableName: this.dialect.quoteIdentifier(tableName),
-      fieldName: this.dialect.quoteIdentifier(fieldName),
+      tableName: this.dialect.quoteIdentifier(this.physicalTableName(entity)),
+      fieldName: this.dialect.quoteIdentifier(this.physicalFieldName(field)),
       targetNamespace: this.dialect.quoteIdentifier(targetNamespace),
-      targetTable: this.dialect.quoteIdentifier(targetTable),
-      targetColumn: this.dialect.quoteIdentifier(targetColumn),
+      targetTable: this.dialect.quoteIdentifier(target.table),
+      targetColumn: this.dialect.quoteIdentifier(target.column),
       onDelete: this.normalizeReferentialAction(
         options.get("ondelete"),
         "onDelete"
@@ -272,21 +435,39 @@ export abstract class BaseSQLGenerator {
     return action;
   }
 
-  private resolveFieldType(type: string): string {
-    const normalized = type.toLowerCase();
+  private resolveFieldType(field: Field): string {
+    const normalized = field.type.toLowerCase();
+    let resolved: string;
 
     if (normalized === "serial") {
-      return this.dialect.serialType;
+      resolved = this.dialect.serialType;
+    } else {
+      const enumDef = this.enums.get(normalized);
+      if (enumDef) {
+        resolved = this.supportsEnums()
+          ? `${this.dialect.quoteIdentifier(this.namespace)}.${this.dialect.quoteIdentifier(enumDef.name)}`
+          : this.dialect.typeMap.get("enum") || "VARCHAR(255)";
+      } else {
+        resolved =
+          this.dialect.typeMap.get(normalized) || field.type.toUpperCase();
+      }
     }
 
-    const enumDef = this.enums.get(normalized);
-    if (enumDef) {
-      return this.supportsEnums()
-        ? `${this.dialect.quoteIdentifier(this.namespace)}.${this.dialect.quoteIdentifier(enumDef.name)}`
-        : this.dialect.typeMap.get("enum") || "VARCHAR(255)";
+    if (field.typeArgs && field.typeArgs.length > 0) {
+      // Replace any default parameter list from the type map (e.g. VARCHAR(255))
+      // with the explicit arguments from the schema.
+      resolved = resolved.replace(/\([^)]*\)$/, "");
+      resolved += `(${field.typeArgs.join(", ")})`;
     }
 
-    return this.dialect.typeMap.get(normalized) || type.toUpperCase();
+    if (field.isArray) {
+      if (!this.dialect.supportsArrays) {
+        throw new Error(`Arrays are not supported by ${this.dialect.name}`);
+      }
+      resolved += "[]";
+    }
+
+    return resolved;
   }
 
   private formatEnumValues(values: string[]): string {

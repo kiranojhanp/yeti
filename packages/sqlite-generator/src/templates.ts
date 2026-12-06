@@ -20,9 +20,9 @@ export class SQLiteTemplates implements TemplateProvider {
     return `CREATE TABLE ${name} (\n  ${columns}\n);`;
   }
 
-  index(_namespace: string, tableName: string, fieldName: string): string {
+  index(_namespace: string, tableName: string, columns: string[]): string {
     // SQLite requires an explicit index name, unlike PostgreSQL.
-    return `CREATE INDEX ${this.indexName(tableName, fieldName)} ON ${tableName} (${fieldName});`;
+    return `CREATE INDEX ${this.indexName(tableName, columns)} ON ${tableName} (${columns.join(", ")});`;
   }
 
   uniqueIndex(
@@ -30,15 +30,15 @@ export class SQLiteTemplates implements TemplateProvider {
     tableName: string,
     fieldName: string
   ): string {
-    return `CREATE UNIQUE INDEX ${this.indexName(tableName, fieldName, "unique")} ON ${tableName} (${fieldName});`;
+    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [fieldName], "unique")} ON ${tableName} (${fieldName});`;
   }
 
   private indexName(
     tableName: string,
-    fieldName: string,
+    columns: string[],
     suffix = "idx"
   ): string {
-    const base = `${tableName}_${fieldName}`
+    const base = `${tableName}_${columns.join("_")}`
       .replace(/"/g, "")
       .replace(/[^A-Za-z0-9_]/g, "_");
     return `${base}_${suffix}`;

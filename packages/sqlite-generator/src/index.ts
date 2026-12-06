@@ -30,7 +30,7 @@ export class SQLiteGenerator extends BaseSQLGenerator {
       .map((value) => `'${value.replace(/'/g, "''")}'`)
       .join(", ");
 
-    return `${definition} CHECK (${this.dialect.quoteIdentifier(field.name)} IN (${values}))`;
+    return `${definition} CHECK (${this.dialect.quoteIdentifier(this.physicalFieldName(field))} IN (${values}))`;
   }
 
   protected createTable(entity: Entity): string {
@@ -53,9 +53,15 @@ export class SQLiteGenerator extends BaseSQLGenerator {
         );
       }
 
-      const { targetTable, targetColumn } = this.parseForeignKeyReference(
-        reference,
-        `${entity.name}.${field.name}`
+      const { targetNamespace, targetTable, targetColumn } =
+        this.parseForeignKeyReference(
+          reference,
+          `${entity.name}.${field.name}`
+        );
+      const target = this.resolvePhysicalReference(
+        targetNamespace,
+        targetTable,
+        targetColumn
       );
       const options = this.parseAttributeOptions(params);
       const onDelete =
@@ -67,17 +73,19 @@ export class SQLiteGenerator extends BaseSQLGenerator {
       );
 
       columns.push(
-        `FOREIGN KEY (${this.dialect.quoteIdentifier(field.name)}) ` +
-          `REFERENCES ${this.dialect.quoteIdentifier(targetTable)} ` +
-          `(${this.dialect.quoteIdentifier(targetColumn)}) ` +
+        `FOREIGN KEY (${this.dialect.quoteIdentifier(this.physicalFieldName(field))}) ` +
+          `REFERENCES ${this.dialect.quoteIdentifier(target.table)} ` +
+          `(${this.dialect.quoteIdentifier(target.column)}) ` +
           `ON DELETE ${onDelete}` +
           (onUpdate ? ` ON UPDATE ${onUpdate}` : "")
       );
     }
 
+    columns.push(...this.entityConstraintStatements(entity));
+
     return this.templates.table(
       this.dialect.quoteIdentifier(this.namespace),
-      this.dialect.quoteIdentifier(entity.name),
+      this.dialect.quoteIdentifier(this.physicalTableName(entity)),
       columns.join(",\n  ")
     );
   }

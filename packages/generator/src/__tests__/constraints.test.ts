@@ -12,6 +12,7 @@ const testDialect: SQLDialect = {
     ["serial", "SERIAL"],
   ]),
   serialType: "SERIAL",
+  supportsArrays: true,
   quoteIdentifier: (id: string) => `"${id}"`,
   generateConstraint(attr: Attribute, _fieldType: string): string | null {
     switch (attr.name) {
@@ -31,8 +32,8 @@ const testTemplates: TemplateProvider = {
     `CREATE TYPE ${ns}.${name} AS ENUM (${values});`,
   table: (ns: string, name: string, columns: string) =>
     `CREATE TABLE ${ns}.${name} (\n  ${columns}\n);`,
-  index: (ns: string, table: string, field: string) =>
-    `CREATE INDEX ON ${ns}.${table} (${field});`,
+  index: (ns: string, table: string, columns: string[]) =>
+    `CREATE INDEX ON ${ns}.${table} (${columns.join(", ")});`,
   uniqueIndex: (ns: string, table: string, field: string) =>
     `CREATE UNIQUE INDEX "${table}_${field}_unique_idx" ON ${ns}.${table} ("${field}");`,
   // Templates expect pre-quoted identifiers from base.ts

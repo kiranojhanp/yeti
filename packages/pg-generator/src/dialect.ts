@@ -7,6 +7,7 @@ import type { SQLDialect } from "@yeti/generator";
 export class PostgresDialect implements SQLDialect {
   readonly name = "PostgreSQL";
   readonly serialType = "SERIAL";
+  readonly supportsArrays = true;
 
   readonly typeMap = new Map([
     ["integer", "INTEGER"],
