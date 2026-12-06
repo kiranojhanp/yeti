@@ -1,0 +1,134 @@
+import { describe, it, expect } from "vitest";
+import { YetiParser } from "@yeti/parse";
+import { generateTypes, generateZod } from "../index";
+
+function ast(source: string) {
+  const { ast: result, errors } = new YetiParser(source).parse();
+  expect(errors).toEqual([]);
+  return result;
+}
+
+const schema = `
+namespace app:
+  entity users @note('Application users'):
+    id: serial @pk
+    username: varchar @note('Login name')
+    email: varchar!
+    status: status
+    tags: text[]
+    metadata: json
+    created_at: timestamp! @default(now())
+
+  enum status:
+    active
+    inactive
+`;
+
+describe("TypeScript generation", () => {
+  it("generates interfaces, enums, nullability, arrays, and notes", () => {
+    const output = generateTypes(ast(schema));
+
+    expect(output).toContain(
+      'export type Status = "active" | "inactive";'
+    );
+    expect(output).toContain("/** Application users */");
+    expect(output).toContain("export interface Users {");
+    expect(output).toContain("/** Login name */");
+    expect(output).toContain("id: number;");
+    expect(output).toContain("username: string | null;");
+    expect(output).toContain("email: string;");
+    expect(output).toContain("status: Status | null;");
+    expect(output).toContain("tags: string[] | null;");
+    expect(output).toContain("metadata: unknown;");
+    expect(output).toContain("created_at: string;");
+  });
+
+  it("marks composite primary-key fields as not null", () => {
+    const output = generateTypes(
+      ast(`
+namespace app:
+  entity bookings @primary_key(id, country):
+    id: integer
+    country: varchar
+    note: text
+`)
+    );
+
+    expect(output).toContain("id: number;");
+    expect(output).toContain("country: string;");
+    expect(output).toContain("note: string | null;");
+  });
+
+  it("prefixes type names when multiple namespaces are present", () => {
+    const output = generateTypes(
+      ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+namespace auth:
+  entity users:
+    id: serial @pk
+`)
+    );
+
+    expect(output).toContain("export interface AppUsers {");
+    expect(output).toContain("export interface AuthUsers {");
+  });
+
+  it("uses logical names even when @map is present", () => {
+    const output = generateTypes(
+      ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar @map('email_address')
+`)
+    );
+
+    expect(output).toContain("email: string | null;");
+    expect(output).not.toContain("email_address");
+  });
+});
+
+describe("Zod generation", () => {
+  it("generates schemas and inferred types", () => {
+    const output = generateZod(ast(schema));
+
+    expect(output).toContain('import { z } from "zod";');
+    expect(output).toContain(
+      'export const Status = z.enum(["active", "inactive"]);'
+    );
+    expect(output).toContain("export const Users = z.object({");
+    expect(output).toContain("id: z.number().int(),");
+    expect(output).toContain("username: z.string().nullable(),");
+    expect(output).toContain("email: z.string(),");
+    expect(output).toContain("status: Status.nullable(),");
+    expect(output).toContain("tags: z.array(z.string()).nullable(),");
+    expect(output).toContain("metadata: z.unknown().nullable(),");
+    expect(output).toContain("created_at: z.string(),");
+    expect(output).toContain(
+      "export type Users = z.infer<typeof Users>;"
+    );
+  });
+
+  it("uses namespace-prefixed enum references", () => {
+    const output = generateZod(
+      ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    status: status
+  enum status:
+    active
+namespace auth:
+  entity sessions:
+    id: serial @pk
+`)
+    );
+
+    expect(output).toContain(
+      'export const AppStatus = z.enum(["active"]);'
+    );
+    expect(output).toContain("status: AppStatus.nullable(),");
+  });
+});

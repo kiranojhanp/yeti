@@ -50,6 +50,7 @@
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
         "@yeti/sqlite-generator": "*",
+        "@yeti/ts": "*",
         "@yeti/validate": "*",
         "commander": "^12.1.0",
       },
@@ -142,6 +143,20 @@
       },
       "peerDependencies": {
         "typescript": "^5.0.0",
+      },
+    },
+    "packages/ts": {
+      "name": "@yeti/ts",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/parse": "*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
       },
     },
     "packages/typescript-config": {
@@ -795,6 +810,8 @@
     "@yeti/pg-generator": ["@yeti/pg-generator@workspace:packages/pg-generator"],
 
     "@yeti/sqlite-generator": ["@yeti/sqlite-generator@workspace:packages/sqlite-generator"],
+
+    "@yeti/ts": ["@yeti/ts@workspace:packages/ts"],
 
     "@yeti/typescript-config": ["@yeti/typescript-config@workspace:packages/typescript-config"],
 
