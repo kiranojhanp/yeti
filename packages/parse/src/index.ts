@@ -70,6 +70,20 @@ export { expandManyToMany } from "./many-to-many";
 export { expandRefs } from "./refs";
 export { analyzeRelations, findEntity } from "./relations-analysis";
 export {
+  EMAIL_PATTERN,
+  URL_PATTERN,
+  UUID_PATTERN,
+  PHONE_PATTERN,
+  SLUG_PATTERN,
+  HOSTNAME_PATTERN,
+  IPV4_PATTERN,
+  IPV6_PATTERN,
+  BASE64_PATTERN,
+  HEX_PATTERN,
+  SEMVER_PATTERN,
+  WHITESPACE_PATTERN,
+} from "./patterns";
+export {
   getRelation,
   getRelationForField,
   getEntityAttributes,

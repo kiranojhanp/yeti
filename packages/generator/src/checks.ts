@@ -1,4 +1,18 @@
 import type { Attribute, Entity, Field } from "@yeti/parse";
+import {
+  BASE64_PATTERN,
+  EMAIL_PATTERN,
+  HEX_PATTERN,
+  HOSTNAME_PATTERN,
+  IPV4_PATTERN,
+  IPV6_PATTERN,
+  PHONE_PATTERN,
+  SEMVER_PATTERN,
+  SLUG_PATTERN,
+  URL_PATTERN,
+  UUID_PATTERN,
+  WHITESPACE_PATTERN,
+} from "@yeti/parse";
 import type { SQLDialect } from "./types";
 
 export interface ValidationCheck {
@@ -85,13 +99,9 @@ function checkExpression(
     case "url":
       return regexCheck(column, "^[A-Za-z][A-Za-z0-9+.-]*://.+$", dialect);
     case "uuid":
-      return regexCheck(
-        column,
-        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-        dialect
-      );
+      return regexCheck(column, UUID_PATTERN, dialect);
     case "phone":
-      return regexCheck(column, "^[+]?[1-9][0-9]{1,14}$", dialect);
+      return regexCheck(column, PHONE_PATTERN, dialect);
     case "min":
       return attr.params[0] === undefined
         ? undefined
@@ -136,7 +146,7 @@ function checkExpression(
     case "notblank":
       return `${stringLength(`TRIM(${column})`, dialect)} > 0`;
     case "nowhitespace":
-      return regexCheck(column, "[ \\t\\r\\n]", dialect, true);
+      return regexCheck(column, WHITESPACE_PATTERN, dialect, true);
     case "equals":
       return attr.params[0] === undefined
         ? undefined
@@ -345,17 +355,6 @@ function regexCheck(
   }
   return undefined;
 }
-
-const SLUG_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$";
-const HOSTNAME_PATTERN =
-  "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?([.][A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$";
-const IPV4_PATTERN =
-  "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])([.](25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$";
-const IPV6_PATTERN = "^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$";
-const BASE64_PATTERN = "^[A-Za-z0-9+/]*={0,2}$";
-const HEX_PATTERN = "^[0-9a-fA-F]*$";
-const SEMVER_PATTERN =
-  "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?([+][0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?$";
 
 function crossFieldExpression(
   attr: Attribute,

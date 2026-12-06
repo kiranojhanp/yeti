@@ -39,7 +39,8 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "chevrotain": "^11.1.1"
+    "chevrotain": "^11.1.1",
+    "ip-regex": "4.3.0"
   },
   "devDependencies": {
     "@types/bun": "latest",

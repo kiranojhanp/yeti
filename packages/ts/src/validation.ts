@@ -1,4 +1,15 @@
 import type { Attribute, Entity, Field } from "@yeti/parse";
+import {
+  BASE64_PATTERN,
+  HEX_PATTERN,
+  HOSTNAME_PATTERN,
+  IPV4_PATTERN,
+  IPV6_PATTERN,
+  PHONE_PATTERN,
+  SEMVER_PATTERN,
+  SLUG_PATTERN,
+  WHITESPACE_PATTERN,
+} from "@yeti/parse";
 
 function normalizeName(name: string): string {
   return name.toLowerCase().replace(/_/g, "");
@@ -84,7 +95,10 @@ function applyAttribute(attr: Attribute): string {
     case "notblank":
       return refine("value.trim().length > 0", params[0]);
     case "nowhitespace":
-      return refine("!/\\s/.test(value)", params[0]);
+      return refine(
+        `!new RegExp(${JSON.stringify(WHITESPACE_PATTERN)}).test(value)`,
+        params[0]
+      );
     case "equals":
       return params[0] === undefined
         ? ""
@@ -156,7 +170,7 @@ function applyAttribute(attr: Attribute): string {
     case "datetime":
       return call("datetime", [], params[0]);
     case "phone": {
-      return call("regex", [regexPattern("^\\+?[1-9]\\d{1,14}$")], params[0]);
+      return call("regex", [regexPattern(PHONE_PATTERN)], params[0]);
     }
     case "regex": {
       const pattern = params[0];
@@ -200,17 +214,6 @@ function applyAttribute(attr: Attribute): string {
 function regexPattern(pattern: string): string {
   return `new RegExp(${JSON.stringify(pattern)})`;
 }
-
-const SLUG_PATTERN = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
-const HOSTNAME_PATTERN =
-  "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$";
-const IPV4_PATTERN =
-  "^(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$";
-const IPV6_PATTERN = "^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$";
-const BASE64_PATTERN = "^[A-Za-z0-9+/]*={0,2}$";
-const HEX_PATTERN = "^[0-9a-fA-F]*$";
-const SEMVER_PATTERN =
-  "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$";
 
 export interface ObjectRefinement {
   expression: string;
