@@ -59,11 +59,22 @@ export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
 export { expandPartials } from "./partials";
 export {
   getRelation,
+  getEntityAttributes,
   isRelationField,
   isManyToManyField,
   isPersistedField,
 } from "./relations";
 export type { RelationInfo, RelationKind } from "./relations";
+export {
+  getCompositeForeignKeys,
+  hasCompositeForeignKey,
+  parseColumnTuple,
+  parseCompositeReference,
+} from "./foreign-keys";
+export type {
+  CompositeForeignKey,
+  ParsedCompositeReference,
+} from "./foreign-keys";
 export {
   resolveTypeAliases,
   collectAliases,

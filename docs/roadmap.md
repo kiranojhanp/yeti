@@ -305,20 +305,28 @@ entity users:
 - Diff: ignore relation fields. (done)
 - Introspection: add back-relations from foreign keys. (done)
 
-### 3.2 Composite foreign keys
+### 3.2 Composite foreign keys (done)
+
+Status: entity-level `@fk((local, cols), > table.(target, cols))` parses,
+validates column counts/types, and emits composite FKs on PostgreSQL, MySQL, and
+SQL Server. SQLite skips the ALTER because it cannot add foreign keys. Diff
+compares and recreates composite signatures. PostgreSQL, MySQL, MSSQL, and
+SQLite introspection emit composite FK attributes.
 
 ```yeti
 entity order_items:
   order_id: integer!
-  product_id: integer!
-  @fk(> orders.(id, region))
+  region: varchar!
+  @primary_key(order_id, region)
+  @fk((order_id, region), > orders.(id, region), onDelete: cascade)
 ```
 
-- Parser: allow tuple targets after `>`.
-- Validation: column count and types must match.
-- Generators: emit composite foreign keys.
-- Diff: compare composite FK signatures.
+- Parser: allow tuple targets after `>`. (done)
+- Validation: column count and types must match. (done)
+- Generators: emit composite foreign keys. (done)
+- Diff: compare composite FK signatures. (done)
 - Introspection: PostgreSQL, MySQL, and SQL Server already expose composite FKs.
+  (done; SQLite too)
 
 ### 3.3 Implicit many-to-many
 

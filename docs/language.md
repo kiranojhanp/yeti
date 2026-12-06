@@ -626,6 +626,37 @@ entity posts:
 A relation field cannot also use column attributes such as `@pk`, `@unique`,
 `@default`, `@fk`, or validation attributes. The scalar FK remains separate.
 
+### Composite foreign keys
+
+Write a composite `@fk` on its own line inside the entity:
+
+```yeti
+entity orders:
+  id: integer!
+  region: varchar!
+  @primary_key(id, region)
+
+entity order_items:
+  order_id: integer!
+  region: varchar!
+  @primary_key(order_id, region)
+  @fk((order_id, region), > orders.(id, region), onDelete: cascade)
+```
+
+The first tuple names the local columns. The reference after `>` names the target
+table and its columns. You can qualify the target namespace:
+`> auth.orders.(id, region)`. If the local tuple is omitted, the target column
+names are used:
+
+```yeti
+@fk(> orders.(id, region))
+```
+
+`name:` or `map:` sets the physical constraint name. The validator checks that
+both tuples have the same length, that every column exists, and that the paired
+columns have compatible types. SQLite cannot add foreign keys with `ALTER TABLE`,
+so composite FK DDL is skipped there.
+
 ## Enums
 
 An enum lists values. Reference it by name from a field:

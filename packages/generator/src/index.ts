@@ -11,5 +11,6 @@ export type {
   SQLDialect,
   TemplateProvider,
   FKParams,
+  CompositeFKParams,
   IndexOptions,
 } from "./types";

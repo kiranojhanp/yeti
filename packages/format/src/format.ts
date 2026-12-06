@@ -50,6 +50,7 @@ const ENTITY_ATTRIBUTE_ORDER = [
   "unique",
   "index",
   "check",
+  "fk",
   "note",
   "map",
 ];
@@ -192,6 +193,13 @@ function renderEntity(entity: Entity): string {
 
   for (const include of entity.includes ?? []) {
     lines.push(`    ~${renderIdentifier(include.name)}`);
+  }
+
+  for (const attribute of sortAttributes(
+    entity.bodyAttributes ?? [],
+    ENTITY_ATTRIBUTE_ORDER
+  )) {
+    lines.push(`    ${renderAttribute(attribute, 4)}`);
   }
 
   if (entity.trailingComments?.length) {

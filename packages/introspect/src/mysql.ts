@@ -74,6 +74,7 @@ interface ForeignKeyRow {
   foreign_table_schema: string;
   foreign_table_name: string;
   foreign_column_name: string;
+  ordinal_position: number;
 }
 
 interface ReferentialRow {
@@ -154,7 +155,8 @@ const FOREIGN_KEYS_SQL = `
          column_name,
          referenced_table_schema AS foreign_table_schema,
          referenced_table_name AS foreign_table_name,
-         referenced_column_name AS foreign_column_name
+         referenced_column_name AS foreign_column_name,
+         ordinal_position
     FROM information_schema.key_column_usage
    WHERE referenced_table_name IS NOT NULL
    ORDER BY table_schema, table_name, constraint_name, ordinal_position
@@ -314,9 +316,49 @@ export async function introspectMySQL(
     string,
     { column: string; reference: string; options: string[] }[]
   >();
+  const compositeForeignKeysByTable = new Map<string, Attribute[]>();
 
   for (const rows of foreignKeyGroups.values()) {
-    if (rows.length !== 1) continue;
+    if (rows.length !== 1) {
+      const first = rows[0];
+      if (!first) continue;
+
+      const ordered = rows
+        .slice()
+        .sort((a, b) => a.ordinal_position - b.ordinal_position);
+      const localColumns = ordered.map((row) => row.column_name);
+      const targetColumns = ordered.map((row) => row.foreign_column_name);
+      const target =
+        first.foreign_table_schema === first.table_schema
+          ? first.foreign_table_name
+          : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+      const rule = referentialRules.get(
+        `${first.table_schema}\u0000${first.constraint_name}`
+      );
+      const options: string[] = [];
+
+      if (rule?.delete_rule && rule.delete_rule !== "SET NULL") {
+        options.push(`onDelete: ${normalizeRule(rule.delete_rule)}`);
+      }
+      if (rule?.update_rule && rule.update_rule !== "NO ACTION") {
+        options.push(`onUpdate: ${normalizeRule(rule.update_rule)}`);
+      }
+      options.push(`name: ${first.constraint_name}`);
+
+      const key = tableKey(first.table_schema, first.table_name);
+      const list = compositeForeignKeysByTable.get(key) ?? [];
+      list.push({
+        name: "fk",
+        params: [
+          `(${localColumns.join(", ")})`,
+          `> ${target}.(${targetColumns.join(", ")})`,
+          ...options,
+        ],
+      });
+      compositeForeignKeysByTable.set(key, list);
+      continue;
+    }
+
     const row = rows[0];
     if (!row) continue;
 
@@ -384,6 +426,18 @@ export async function introspectMySQL(
           columnNotes,
         })
       );
+    }
+
+    for (const [key, attributes] of compositeForeignKeysByTable) {
+      const [sourceSchema, sourceTable] = splitTableKey(key);
+      if (sourceSchema !== schemaName) continue;
+
+      const entity = entities.find(
+        (candidate) => candidate.name === sourceTable
+      );
+      if (!entity) continue;
+
+      entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
     const backRelations: ForeignKeyRelation[] = [];

@@ -75,6 +75,7 @@ interface ForeignKeyRow {
   foreign_column_name: string;
   delete_rule: string;
   update_rule: string;
+  ordinal_position: number;
 }
 
 const SCHEMAS_SQL = `
@@ -169,7 +170,8 @@ const FOREIGN_KEYS_SQL = `
          rt.name AS foreign_table_name,
          rc.name AS foreign_column_name,
          fk.delete_referential_action_desc AS delete_rule,
-         fk.update_referential_action_desc AS update_rule
+         fk.update_referential_action_desc AS update_rule,
+         fkc.constraint_column_id AS ordinal_position
     FROM sys.foreign_keys AS fk
     JOIN sys.foreign_key_columns AS fkc
       ON fkc.constraint_object_id = fk.object_id
@@ -277,9 +279,46 @@ export async function introspectMSSQL(
     string,
     { column: string; reference: string; options: string[] }[]
   >();
+  const compositeForeignKeysByTable = new Map<string, Attribute[]>();
 
   for (const rows of foreignKeyGroups.values()) {
-    if (rows.length !== 1) continue;
+    if (rows.length !== 1) {
+      const first = rows[0];
+      if (!first) continue;
+
+      const ordered = rows
+        .slice()
+        .sort((a, b) => a.ordinal_position - b.ordinal_position);
+      const localColumns = ordered.map((row) => row.column_name);
+      const targetColumns = ordered.map((row) => row.foreign_column_name);
+      const target =
+        first.foreign_table_schema === first.table_schema
+          ? first.foreign_table_name
+          : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+      const options: string[] = [];
+
+      if (first.delete_rule && first.delete_rule !== "SET_NULL") {
+        options.push(`onDelete: ${normalizeRule(first.delete_rule)}`);
+      }
+      if (first.update_rule && first.update_rule !== "NO_ACTION") {
+        options.push(`onUpdate: ${normalizeRule(first.update_rule)}`);
+      }
+      options.push(`name: ${first.constraint_name}`);
+
+      const key = tableKey(first.table_schema, first.table_name);
+      const list = compositeForeignKeysByTable.get(key) ?? [];
+      list.push({
+        name: "fk",
+        params: [
+          `(${localColumns.join(", ")})`,
+          `> ${target}.(${targetColumns.join(", ")})`,
+          ...options,
+        ],
+      });
+      compositeForeignKeysByTable.set(key, list);
+      continue;
+    }
+
     const row = rows[0];
     if (!row) continue;
 
@@ -342,6 +381,18 @@ export async function introspectMSSQL(
           columnNotes,
         })
       );
+    }
+
+    for (const [key, attributes] of compositeForeignKeysByTable) {
+      const [sourceSchema, sourceTable] = splitTableKey(key);
+      if (sourceSchema !== schemaName) continue;
+
+      const entity = entities.find(
+        (candidate) => candidate.name === sourceTable
+      );
+      if (!entity) continue;
+
+      entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
     const backRelations: ForeignKeyRelation[] = [];

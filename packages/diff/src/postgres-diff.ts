@@ -1,5 +1,6 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
+  getCompositeForeignKeys,
   getEnumPhysicalValues,
   isPersistedField,
   splitAttributeParams,
@@ -81,6 +82,11 @@ function withoutRelations(ast: Namespace[]): Namespace[] {
     ...namespace,
     entities: namespace.entities.map((entity) => ({
       ...entity,
+      attributes: [
+        ...(entity.attributes ?? []),
+        ...(entity.bodyAttributes ?? []),
+      ],
+      bodyAttributes: [],
       fields: entity.fields.filter(isPersistedField),
     })),
   }));
@@ -282,10 +288,11 @@ interface FkDefinition {
   key: string;
   namespace: string;
   sourceTablePhysical: string;
-  sourceFieldPhysical: string;
+  sourceColumnsPhysical: string[];
+  constraintName: string;
   targetNamespace: string;
   targetTablePhysical: string;
-  targetColumnPhysical: string;
+  targetColumnsPhysical: string[];
   onDelete: string;
   onUpdate?: string;
 }
@@ -333,12 +340,54 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
           key,
           namespace: namespace.name,
           sourceTablePhysical: physicalTable(entity),
-          sourceFieldPhysical: physicalField(field),
+          sourceColumnsPhysical: [physicalField(field)],
+          constraintName: physicalField(field),
           targetNamespace: targetNamespaceName,
           targetTablePhysical: physicalTable(targetEntity),
-          targetColumnPhysical: physicalField(targetField),
+          targetColumnsPhysical: [physicalField(targetField)],
           onDelete: normalizeAction(options.get("ondelete")) ?? "SET NULL",
           onUpdate: normalizeAction(options.get("onupdate")),
+        });
+      }
+
+      for (const composite of getCompositeForeignKeys(entity)) {
+        const targetNamespaceName = composite.targetNamespace ?? namespace.name;
+        const targetNamespace = namespaces.get(targetNamespaceName);
+        if (!targetNamespace) continue;
+
+        const targetEntity = targetNamespace.entities.find(
+          (candidate) => candidate.name === composite.targetTable
+        );
+        if (!targetEntity) continue;
+
+        const sourceColumnsPhysical = composite.localColumns.map((column) => {
+          const field = entity.fields.find(
+            (candidate) => candidate.name === column
+          );
+          return field ? physicalField(field) : column;
+        });
+        const targetColumnsPhysical = composite.targetColumns.map((column) => {
+          const field = targetEntity.fields.find(
+            (candidate) => candidate.name === column
+          );
+          return field ? physicalField(field) : column;
+        });
+        const constraintName =
+          composite.name ??
+          `${physicalTable(entity)}_${sourceColumnsPhysical.join("_")}_fkey`;
+        const key = `${namespace.name}.${entity.name}.${constraintName}`;
+
+        definitions.set(key, {
+          key,
+          namespace: namespace.name,
+          sourceTablePhysical: physicalTable(entity),
+          sourceColumnsPhysical,
+          constraintName,
+          targetNamespace: targetNamespaceName,
+          targetTablePhysical: physicalTable(targetEntity),
+          targetColumnsPhysical,
+          onDelete: normalizeAction(composite.onDelete) ?? "SET NULL",
+          onUpdate: normalizeAction(composite.onUpdate),
         });
       }
     }
@@ -349,9 +398,10 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
 
 function fkSignature(definition: FkDefinition): string {
   return [
+    definition.sourceColumnsPhysical.join(","),
     definition.targetNamespace,
     definition.targetTablePhysical,
-    definition.targetColumnPhysical,
+    definition.targetColumnsPhysical.join(","),
     definition.onDelete,
     definition.onUpdate ?? "",
   ].join("|");
@@ -360,7 +410,7 @@ function fkSignature(definition: FkDefinition): string {
 function dropFkSql(definition: FkDefinition): string {
   return (
     `ALTER TABLE ${q(definition.namespace)}.${q(definition.sourceTablePhysical)} ` +
-    `DROP CONSTRAINT ${q(definition.sourceFieldPhysical)};`
+    `DROP CONSTRAINT ${q(definition.constraintName)};`
   );
 }
 
@@ -371,10 +421,10 @@ function addFkSql(definition: FkDefinition): string {
 
   return (
     `ALTER TABLE ${q(definition.namespace)}.${q(definition.sourceTablePhysical)} ` +
-    `ADD CONSTRAINT ${q(definition.sourceFieldPhysical)} ` +
-    `FOREIGN KEY (${q(definition.sourceFieldPhysical)}) ` +
+    `ADD CONSTRAINT ${q(definition.constraintName)} ` +
+    `FOREIGN KEY (${definition.sourceColumnsPhysical.map(q).join(", ")}) ` +
     `REFERENCES ${q(definition.targetNamespace)}.${q(definition.targetTablePhysical)} ` +
-    `(${q(definition.targetColumnPhysical)}) ` +
+    `(${definition.targetColumnsPhysical.map(q).join(", ")}) ` +
     `ON DELETE ${definition.onDelete}${onUpdate};`
   );
 }

@@ -1,4 +1,9 @@
-import type { TemplateProvider, FKParams, IndexOptions } from "@yeti/generator";
+import type {
+  TemplateProvider,
+  FKParams,
+  CompositeFKParams,
+  IndexOptions,
+} from "@yeti/generator";
 
 /**
  * SQLite SQL templates.
@@ -61,6 +66,11 @@ export class SQLiteTemplates implements TemplateProvider {
 
   foreignKey(_params: FKParams): string {
     // SQLite foreign keys are declared inside CREATE TABLE.
+    return "";
+  }
+
+  compositeForeignKey(_params: CompositeFKParams): string {
+    // SQLite cannot add foreign keys with ALTER TABLE.
     return "";
   }
 }

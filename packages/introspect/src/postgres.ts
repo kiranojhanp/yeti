@@ -74,6 +74,7 @@ interface ForeignKeyRow {
   foreign_column_name: string;
   delete_rule: string;
   update_rule: string;
+  ordinal_position: number;
 }
 
 interface TableCommentRow {
@@ -126,6 +127,7 @@ const COMPOSITE_TYPES_SQL = `
          a.attnum AS position
     FROM pg_type t
     JOIN pg_namespace n ON n.oid = t.typnamespace
+    JOIN pg_class c ON c.oid = t.typrelid AND c.relkind = 'c'
     JOIN pg_attribute a ON a.attrelid = t.typrelid
     JOIN pg_type at ON at.oid = a.atttypid
    WHERE t.typtype = 'c'
@@ -210,27 +212,40 @@ const INDEXES_SQL = `
 `;
 
 const FOREIGN_KEYS_SQL = `
-  SELECT tc.constraint_name,
-         tc.table_schema,
-         tc.table_name,
-         kcu.column_name,
-         ccu.table_schema AS foreign_table_schema,
-         ccu.table_name AS foreign_table_name,
-         ccu.column_name AS foreign_column_name,
-         rc.delete_rule,
-         rc.update_rule
-    FROM information_schema.table_constraints tc
-    JOIN information_schema.key_column_usage kcu
-      ON tc.constraint_name = kcu.constraint_name
-     AND tc.table_schema = kcu.table_schema
-    JOIN information_schema.constraint_column_usage ccu
-      ON ccu.constraint_name = tc.constraint_name
-     AND ccu.table_schema = tc.table_schema
-    JOIN information_schema.referential_constraints rc
-      ON rc.constraint_name = tc.constraint_name
-     AND rc.constraint_schema = tc.table_schema
-   WHERE tc.constraint_type = 'FOREIGN KEY'
-   ORDER BY tc.table_schema, tc.table_name, tc.constraint_name, kcu.ordinal_position
+  SELECT c.conname AS constraint_name,
+         n.nspname AS table_schema,
+         t.relname AS table_name,
+         a.attname AS column_name,
+         fn.nspname AS foreign_table_schema,
+         ft.relname AS foreign_table_name,
+         fa.attname AS foreign_column_name,
+         CASE c.confdeltype
+           WHEN 'c' THEN 'CASCADE'
+           WHEN 'r' THEN 'RESTRICT'
+           WHEN 'n' THEN 'SET NULL'
+           WHEN 'd' THEN 'SET DEFAULT'
+           ELSE 'NO ACTION'
+         END AS delete_rule,
+         CASE c.confupdtype
+           WHEN 'c' THEN 'CASCADE'
+           WHEN 'r' THEN 'RESTRICT'
+           WHEN 'n' THEN 'SET NULL'
+           WHEN 'd' THEN 'SET DEFAULT'
+           ELSE 'NO ACTION'
+         END AS update_rule,
+         k.ord AS ordinal_position
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    JOIN pg_class ft ON ft.oid = c.confrelid
+    JOIN pg_namespace fn ON fn.oid = ft.relnamespace
+    JOIN unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) ON true
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+    JOIN unnest(c.confkey) WITH ORDINALITY AS fk(attnum, ord)
+      ON fk.ord = k.ord
+    JOIN pg_attribute fa ON fa.attrelid = ft.oid AND fa.attnum = fk.attnum
+   WHERE c.contype = 'f'
+   ORDER BY n.nspname, t.relname, c.conname, k.ord
 `;
 
 const TABLE_COMMENTS_SQL = `
@@ -438,10 +453,43 @@ export async function introspectPostgres(
     string,
     { column: string; reference: string; options: string[] }[]
   >();
+  const compositeForeignKeysByTable = new Map<string, Attribute[]>();
 
   for (const rows of fkGroups.values()) {
     if (rows.length !== 1) {
-      // Composite foreign keys are not represented by Yeti yet.
+      const first = rows[0];
+      if (!first) continue;
+
+      const ordered = rows
+        .slice()
+        .sort((a, b) => a.ordinal_position - b.ordinal_position);
+      const localColumns = ordered.map((row) => row.column_name);
+      const targetColumns = ordered.map((row) => row.foreign_column_name);
+      const target =
+        first.foreign_table_schema === first.table_schema
+          ? first.foreign_table_name
+          : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+
+      const options: string[] = [];
+      if (first.delete_rule !== "SET NULL") {
+        options.push(`onDelete: ${normalizeRule(first.delete_rule)}`);
+      }
+      if (first.update_rule !== "NO ACTION") {
+        options.push(`onUpdate: ${normalizeRule(first.update_rule)}`);
+      }
+      options.push(`name: ${first.constraint_name}`);
+
+      const key = tableKey(first.table_schema, first.table_name);
+      const list = compositeForeignKeysByTable.get(key) ?? [];
+      list.push({
+        name: "fk",
+        params: [
+          `(${localColumns.join(", ")})`,
+          `> ${target}.(${targetColumns.join(", ")})`,
+          ...options,
+        ],
+      });
+      compositeForeignKeysByTable.set(key, list);
       continue;
     }
 
@@ -587,6 +635,18 @@ export async function introspectPostgres(
         fields,
         attributes: entityAttributes,
       });
+    }
+
+    for (const [key, attributes] of compositeForeignKeysByTable) {
+      const [sourceSchema, sourceTable] = splitTableKey(key);
+      if (sourceSchema !== schemaName) continue;
+
+      const entity = entities.find(
+        (candidate) => candidate.name === sourceTable
+      );
+      if (!entity) continue;
+
+      entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
     const backRelations: ForeignKeyRelation[] = [];

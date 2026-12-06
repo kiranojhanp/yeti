@@ -248,6 +248,37 @@ namespace app:
     expect(formatSource(once).code).toBe(once);
   });
 
+  it("preserves entity-body attributes", () => {
+    const source = `namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id,region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @fk((order_id,region),> orders.(id,region), onDelete: cascade)
+`;
+
+    const expected = `namespace app:
+
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @fk((order_id, region), > orders.(id, region), onDelete: cascade)
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
+
   it("preserves and formats partials", () => {
     const source = `namespace app:
   partial timestamps:

@@ -1,11 +1,10 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
-import { splitAttributeParams } from "@yeti/parse";
+import { getEntityAttributes, splitAttributeParams } from "@yeti/parse";
 import { diagnostic, KNOWN_ATTRIBUTES, type Diagnostic } from "../utils";
 
 const FIELD_ONLY = new Set([
   "pk",
   "default",
-  "fk",
   "not_null",
   "null",
   "updated_at",
@@ -42,6 +41,7 @@ const FIELD_ONLY = new Set([
 ]);
 const ENTITY_ONLY = new Set(["primary_key", "check"]);
 const CONSTRAINT_OPTIONS = new Set(["name", "map"]);
+const FK_OPTIONS = new Set(["name", "map", "ondelete", "onupdate"]);
 const RELATION_OPTIONS = new Set([
   "from",
   "references",
@@ -173,7 +173,7 @@ function validateEntityAttributes(
   entity: Entity,
   diagnostics: Diagnostic[]
 ): void {
-  for (const attr of entity.attributes ?? []) {
+  for (const attr of getEntityAttributes(entity)) {
     const name = attr.name.toLowerCase();
 
     if (!KNOWN_ATTRIBUTES.has(name)) {
@@ -238,6 +238,26 @@ function validateEntityAttributes(
       validateConstraintOptions(
         attr,
         CONSTRAINT_OPTIONS,
+        `entity "${entity.name}"`,
+        diagnostics
+      );
+    }
+
+    if (name === "fk") {
+      const { positional } = splitAttributeParams(attr);
+      if (!positional.some((param) => param.trim().startsWith(">"))) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.MISSING_FK_REFERENCE",
+            `@fk on "${entity.name}" requires a reference`,
+            "error",
+            attr.loc
+          )
+        );
+      }
+      validateConstraintOptions(
+        attr,
+        FK_OPTIONS,
         `entity "${entity.name}"`,
         diagnostics
       );
@@ -331,6 +351,12 @@ function validateFieldAttributes(
           )
         );
       }
+      validateConstraintOptions(
+        attr,
+        FK_OPTIONS,
+        `field "${entity.name}.${field.name}"`,
+        diagnostics
+      );
     }
 
     if (name === "relation" || name === "manytomany") {

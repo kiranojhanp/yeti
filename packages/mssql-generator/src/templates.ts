@@ -1,4 +1,9 @@
-import type { TemplateProvider, FKParams, IndexOptions } from "@yeti/generator";
+import type {
+  TemplateProvider,
+  FKParams,
+  CompositeFKParams,
+  IndexOptions,
+} from "@yeti/generator";
 
 export class MSSQLTemplates implements TemplateProvider {
   schema(namespace: string): string {
@@ -62,6 +67,20 @@ export class MSSQLTemplates implements TemplateProvider {
       `ADD CONSTRAINT ${params.fieldName} ` +
       `FOREIGN KEY (${params.fieldName}) ` +
       `REFERENCES ${params.targetNamespace}.${params.targetTable} (${params.targetColumn}) ` +
+      `ON DELETE ${onDelete}${onUpdate};`
+    );
+  }
+
+  compositeForeignKey(params: CompositeFKParams): string {
+    const onDelete = params.onDelete ?? "SET NULL";
+    const onUpdate = params.onUpdate ? ` ON UPDATE ${params.onUpdate}` : "";
+
+    return (
+      `ALTER TABLE ${params.namespace}.${params.tableName} ` +
+      `ADD CONSTRAINT ${params.constraintName} ` +
+      `FOREIGN KEY (${params.columns.join(", ")}) ` +
+      `REFERENCES ${params.targetNamespace}.${params.targetTable} ` +
+      `(${params.targetColumns.join(", ")}) ` +
       `ON DELETE ${onDelete}${onUpdate};`
     );
   }

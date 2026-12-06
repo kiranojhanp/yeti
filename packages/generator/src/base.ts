@@ -11,10 +11,13 @@ import type {
 import {
   collectCompositeTypes,
   expandPartials,
+  getCompositeForeignKeys,
+  getEntityAttributes,
   getEnumPhysicalValues,
   isRelationField,
   resolveTypeAliases,
   splitAttributeParams,
+  type CompositeForeignKey,
 } from "@yeti/parse";
 import { indexOptions, isAutoincrement } from "./constraint";
 
@@ -128,7 +131,7 @@ export abstract class BaseSQLGenerator {
       .filter((field) => !isRelationField(field))
       .flatMap((field) => this.generateFieldIndexes(entity, field));
 
-    const entityIndexes = (entity.attributes ?? [])
+    const entityIndexes = getEntityAttributes(entity)
       .filter((attr) => attr.name.toLowerCase() === "index")
       .flatMap((attr) => {
         const { positional } = splitAttributeParams(attr);
@@ -152,9 +155,72 @@ export abstract class BaseSQLGenerator {
   }
 
   protected createForeignKeys(entity: Entity): string[] {
-    return entity.fields
+    const fieldForeignKeys = entity.fields
       .filter((field) => !isRelationField(field))
       .flatMap((field) => this.generateFieldForeignKeys(entity, field));
+    const compositeForeignKeys = getCompositeForeignKeys(entity).map(
+      (foreignKey) => this.createCompositeForeignKey(entity, foreignKey)
+    );
+
+    return [...fieldForeignKeys, ...compositeForeignKeys];
+  }
+
+  private createCompositeForeignKey(
+    entity: Entity,
+    foreignKey: CompositeForeignKey
+  ): string {
+    if (!this.templates.compositeForeignKey) {
+      throw new Error(
+        `Composite foreign keys are not supported by ${this.dialect.name}`
+      );
+    }
+
+    const targetNamespace = foreignKey.targetNamespace ?? this.namespace;
+    const targetEntity = this.entityIndex
+      .get(targetNamespace)
+      ?.get(foreignKey.targetTable);
+
+    const localColumns = foreignKey.localColumns.map((column) => {
+      const field = entity.fields.find(
+        (candidate) => candidate.name === column
+      );
+      return field ? this.physicalFieldName(field) : column;
+    });
+    const targetColumns = foreignKey.targetColumns.map((column) => {
+      const field = targetEntity?.fields.find(
+        (candidate) => candidate.name === column
+      );
+      return field ? this.physicalFieldName(field) : column;
+    });
+    const constraintName =
+      foreignKey.name ??
+      `${this.physicalTableName(entity)}_${localColumns.join("_")}_fkey`;
+
+    return this.templates.compositeForeignKey({
+      namespace: this.dialect.quoteIdentifier(this.namespace),
+      tableName: this.dialect.quoteIdentifier(this.physicalTableName(entity)),
+      constraintName: this.dialect.quoteIdentifier(constraintName),
+      columns: localColumns.map((column) =>
+        this.dialect.quoteIdentifier(column)
+      ),
+      targetNamespace: this.dialect.quoteIdentifier(targetNamespace),
+      targetTable: this.dialect.quoteIdentifier(
+        targetEntity
+          ? this.physicalTableName(targetEntity)
+          : foreignKey.targetTable
+      ),
+      targetColumns: targetColumns.map((column) =>
+        this.dialect.quoteIdentifier(column)
+      ),
+      onDelete: this.normalizeReferentialAction(
+        foreignKey.onDelete,
+        "onDelete"
+      ),
+      onUpdate: this.normalizeReferentialAction(
+        foreignKey.onUpdate,
+        "onUpdate"
+      ),
+    });
   }
 
   // --- Protected Helper Methods ---
@@ -213,7 +279,9 @@ export abstract class BaseSQLGenerator {
 
   // --- Name helpers ---
   protected physicalTableName(entity: Entity): string {
-    return this.getAttributeParam(entity.attributes, "map") ?? entity.name;
+    return (
+      this.getAttributeParam(getEntityAttributes(entity), "map") ?? entity.name
+    );
   }
 
   protected physicalFieldName(field: Field): string {
@@ -261,7 +329,7 @@ export abstract class BaseSQLGenerator {
   protected entityConstraintStatements(entity: Entity): string[] {
     const constraints: string[] = [];
 
-    for (const attr of entity.attributes ?? []) {
+    for (const attr of getEntityAttributes(entity)) {
       const name = attr.name.toLowerCase();
       const { positional, options } = splitAttributeParams(attr);
       const constraintName = options.map ?? options.name;
@@ -374,7 +442,8 @@ export abstract class BaseSQLGenerator {
         this.physicalTableName(entity)
       );
       const tableNote =
-        this.getAttributeParam(entity.attributes, "note") ?? entity.docComment;
+        this.getAttributeParam(getEntityAttributes(entity), "note") ??
+        entity.docComment;
 
       if (tableNote) {
         statements.push(

@@ -19,7 +19,7 @@ close the gaps.
 | ---------------------------------------------------------------- | :---------------: | :-------------------: | :------------------: | :---------------------------: |
 | Back-relations / relation fields                                 | Yes (`@relation`) |          Yes          |         Yes          |              Yes              |
 | Implicit many-to-many                                            |        No         |          Yes          |         Yes          |              Yes              |
-| Composite foreign keys                                           |        No         |          Yes          |         Yes          |              Yes              |
+| Composite foreign keys                                           |    Yes (`@fk`)    |          Yes          |         Yes          |              Yes              |
 | Relation names / FK map                                          |      Partial      |          Yes          |         Yes          |              Yes              |
 | Reusable field bundles                                           |  Yes (`partial`)  |     Yes (`mixin`)     | Yes (`TablePartial`) |         Yes (`with`)          |
 | Type aliases / composite types                                   |   Yes (`type`)    | Yes (`types`, `type`) |          No          |         Yes (`type`)          |

@@ -167,11 +167,51 @@ export function introspectSQLite(
       .prepare(`PRAGMA foreign_key_list(${quoteSqliteIdentifier(table.name)})`)
       .all() as ForeignKeyRow[];
     const foreignKeyGroups = groupBy(foreignKeys, (row) => String(row.id));
+    const bodyAttributes: Attribute[] = [];
 
     for (const rows of foreignKeyGroups.values()) {
-      if (rows.length !== 1) continue;
+      if (rows.length !== 1) {
+        const first = rows[0];
+        if (!first) continue;
+
+        const ordered = rows.slice().sort((a, b) => a.seq - b.seq);
+        const localColumns = ordered.map((row) => row.from);
+        const targetColumns = ordered.map((row) => {
+          if (row.to) return row.to;
+          const columns = tableInfo.get(row.table) ?? [];
+          const primaryKeys = columns
+            .filter((column) => column.pk > 0)
+            .sort((a, b) => a.pk - b.pk)
+            .map((column) => column.name);
+          return primaryKeys[0] ?? row.from;
+        });
+
+        const options: string[] = [];
+        if (first.on_delete && first.on_delete !== "SET NULL") {
+          options.push(`onDelete: ${normalizeRule(first.on_delete)}`);
+        }
+        if (first.on_update && first.on_update !== "NO ACTION") {
+          options.push(`onUpdate: ${normalizeRule(first.on_update)}`);
+        }
+
+        bodyAttributes.push({
+          name: "fk",
+          params: [
+            `(${localColumns.join(", ")})`,
+            `> ${first.table}.(${targetColumns.join(", ")})`,
+            ...options,
+          ],
+        });
+        backRelations.push({
+          sourceTable: table.name,
+          sourceColumn: localColumns.join("_"),
+          targetTable: first.table,
+        });
+        continue;
+      }
 
       const foreignKey = rows[0];
+      if (!foreignKey) continue;
       const targetColumns = tableInfo.get(foreignKey.table) ?? [];
       const targetPrimaryKeys = targetColumns.filter((column) => column.pk > 0);
       const targetColumn =
@@ -210,6 +250,7 @@ export function introspectSQLite(
       name: table.name,
       fields,
       attributes: entityAttributes,
+      bodyAttributes,
     });
   }
 

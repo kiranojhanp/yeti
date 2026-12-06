@@ -41,6 +41,8 @@ export type Entity = {
   name: string;
   fields: Field[];
   attributes?: Attribute[];
+  /** Attributes written after the fields, such as entity-level @fk. */
+  bodyAttributes?: Attribute[];
   /** Reusable field bundles included with `~name`. */
   includes?: PartialRef[];
   docComment?: string;
@@ -73,6 +75,7 @@ export type AttributeParamKind =
   | "identifier"
   | "reference"
   | "expression"
+  | "tuple"
   | "keyValue";
 
 export type Attribute = {

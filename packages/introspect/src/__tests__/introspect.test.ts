@@ -39,6 +39,19 @@ describe("PostgreSQL introspection", () => {
             CONSTRAINT posts_user_fk FOREIGN KEY (user_id)
               REFERENCES app.users(id) ON DELETE CASCADE
           );
+          CREATE TABLE app.orders (
+            id INTEGER NOT NULL,
+            region VARCHAR(16) NOT NULL,
+            PRIMARY KEY (id, region)
+          );
+          CREATE TABLE app.order_items (
+            order_id INTEGER NOT NULL,
+            region VARCHAR(16) NOT NULL,
+            PRIMARY KEY (order_id, region),
+            CONSTRAINT order_items_order_fk
+              FOREIGN KEY (order_id, region)
+              REFERENCES app.orders(id, region) ON DELETE CASCADE
+          );
           CREATE INDEX posts_body_idx ON app.posts (body);
           CREATE VIEW app.active_users AS
             SELECT id, email FROM app.users;
@@ -69,6 +82,9 @@ describe("PostgreSQL introspection", () => {
       );
       expect(source).toContain("body: text @index");
       expect(source).toContain("posts: posts[] @relation");
+      expect(source).toContain(
+        "@fk((order_id, region), > orders.(id, region), onDelete: cascade, name: 'order_items_order_fk')"
+      );
       expect(source).toContain("view active_users @map('active_users'):");
       expect(source).toContain("email: varchar(255)");
 

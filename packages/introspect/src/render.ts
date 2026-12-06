@@ -35,6 +35,7 @@ const ENTITY_ATTRIBUTE_ORDER = [
   "unique",
   "index",
   "check",
+  "fk",
   "note",
   "map",
 ];
@@ -105,6 +106,13 @@ export function renderSchema(
 
       for (const field of entity.fields) {
         lines.push(`    ${renderField(entity, field)}`);
+      }
+
+      for (const attribute of sortAttributes(
+        entity.bodyAttributes ?? [],
+        ENTITY_ATTRIBUTE_ORDER
+      )) {
+        lines.push(`    ${renderAttribute(attribute)}`);
       }
 
       lines.push("");
@@ -195,6 +203,18 @@ function renderAttribute(attribute: Attribute): string {
 }
 
 function renderAttributeParam(attributeName: string, param: string): string {
+  const option = param.match(/^(name|map)\s*:\s*([\s\S]*)$/);
+  if (
+    option &&
+    (attributeName === "fk" ||
+      attributeName === "unique" ||
+      attributeName === "index" ||
+      attributeName === "primary_key" ||
+      attributeName === "check")
+  ) {
+    return `${option[1]}: ${quoteString(option[2]!.trim())}`;
+  }
+
   switch (attributeName) {
     case "note":
     case "check":

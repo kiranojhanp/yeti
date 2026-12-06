@@ -26,6 +26,7 @@ export interface TemplateProvider {
   compositeType?: (namespace: string, name: string, fields: string) => string;
   view?: (namespace: string, name: string, sql: string) => string;
   table: (namespace: string, name: string, columns: string) => string;
+  compositeForeignKey?: (params: CompositeFKParams) => string;
   index: (
     namespace: string,
     tableName: string,
@@ -47,6 +48,18 @@ export interface FKParams {
   targetNamespace: string;
   targetTable: string;
   targetColumn: string;
+  onDelete?: string;
+  onUpdate?: string;
+}
+
+export interface CompositeFKParams {
+  namespace: string;
+  tableName: string;
+  constraintName: string;
+  columns: string[];
+  targetNamespace: string;
+  targetTable: string;
+  targetColumns: string[];
   onDelete?: string;
   onUpdate?: string;
 }

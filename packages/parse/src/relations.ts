@@ -1,5 +1,5 @@
 import { splitAttributeParams } from "./attribute";
-import type { Field } from "./types";
+import type { Attribute, Entity, Field } from "./types";
 
 export type RelationKind = "relation" | "manyToMany";
 
@@ -72,4 +72,9 @@ export function isManyToManyField(field: Field): boolean {
 
 export function isPersistedField(field: Field): boolean {
   return !isRelationField(field);
+}
+
+/** Header attributes plus attributes written after the fields. */
+export function getEntityAttributes(entity: Entity): Attribute[] {
+  return [...(entity.attributes ?? []), ...(entity.bodyAttributes ?? [])];
 }

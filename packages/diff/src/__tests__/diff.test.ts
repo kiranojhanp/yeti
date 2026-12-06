@@ -514,3 +514,74 @@ namespace app:
     expect(result.statements).toEqual([]);
   });
 });
+
+describe("composite foreign keys", () => {
+  it("adds a composite foreign key", () => {
+    const oldAst = ast(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+`);
+    const newAst = ast(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+    @fk((order_id, region), > orders.(id, region), onDelete: cascade)
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const sqlText = sql(result);
+
+    expect(result.diagnostics).toEqual([]);
+    expect(sqlText).toContain(
+      'ADD CONSTRAINT "order_items_order_id_region_fkey" FOREIGN KEY ("order_id", "region") REFERENCES "app"."orders" ("id", "region") ON DELETE CASCADE;'
+    );
+  });
+
+  it("recreates a composite foreign key when its target changes", () => {
+    const oldAst = ast(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+    @fk((order_id, region), > orders.(id, region))
+`);
+    const newAst = ast(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+    @fk((order_id, region), > orders.(region, id))
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const sqlText = sql(result);
+
+    expect(sqlText).toContain(
+      'DROP CONSTRAINT "order_items_order_id_region_fkey";'
+    );
+    expect(sqlText).toContain('REFERENCES "app"."orders" ("region", "id")');
+  });
+});

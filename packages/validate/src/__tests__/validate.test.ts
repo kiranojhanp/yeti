@@ -1049,3 +1049,74 @@ namespace app:
     expect(result).toEqual([]);
   });
 });
+
+describe("composite foreign keys", () => {
+  it("accepts a valid composite foreign key", () => {
+    const result = codes(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+    @fk((order_id, region), > orders.(id, region), onDelete: cascade)
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("reports column count mismatches", () => {
+    const result = codes(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+
+  entity order_items:
+    order_id: integer!
+    @fk((order_id), > orders.(id, region))
+`);
+
+    expect(result).toContain("VALIDATE.FK_COLUMN_COUNT_MISMATCH");
+  });
+
+  it("reports unknown local and target columns", () => {
+    const result = codes(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @fk((missing, region), > orders.(id, nope))
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_FK_SOURCE_COLUMN");
+    expect(result).toContain("VALIDATE.UNKNOWN_FK_COLUMN");
+  });
+
+  it("warns about type mismatches", () => {
+    const result = codes(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+
+  entity order_items:
+    order_id: varchar!
+    region: varchar!
+    @fk((order_id, region), > orders.(id, region))
+`);
+
+    expect(result).toContain("VALIDATE.FK_TYPE_MISMATCH");
+  });
+});

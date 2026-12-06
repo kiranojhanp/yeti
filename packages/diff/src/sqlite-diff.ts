@@ -184,6 +184,11 @@ function flatten(ast: Namespace[]): Map<string, FlatEntity> {
         namespace,
         entity: {
           ...entity,
+          attributes: [
+            ...(entity.attributes ?? []),
+            ...(entity.bodyAttributes ?? []),
+          ],
+          bodyAttributes: [],
           fields: entity.fields.filter(isPersistedField),
         },
         physical,

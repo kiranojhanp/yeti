@@ -27,6 +27,7 @@ import {
   YetiError,
   ParseResult,
 } from "./types";
+import { parseCompositeReference } from "./foreign-keys";
 
 // -----------------
 // 1. Token Definitions
@@ -238,9 +239,17 @@ export class YetiCstParser extends CstParser {
       this.OR([
         { ALT: () => this.SUBRULE(this.parsedField) },
         { ALT: () => this.SUBRULE(this.parsedInclude) },
+        { ALT: () => this.SUBRULE(this.parsedEntityBodyAttribute) },
       ]);
     });
   });
+
+  public parsedEntityBodyAttribute = this.RULE(
+    "parsedEntityBodyAttribute",
+    () => {
+      this.SUBRULE(this.parsedAttribute);
+    }
+  );
 
   public parsedPartial = this.RULE("parsedPartial", () => {
     this.CONSUME(PartialKeyword);
@@ -400,18 +409,8 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(Null) },
       { ALT: () => this.CONSUME(NumberLiteral) },
       { ALT: () => this.CONSUME(UrlLiteral) },
-      {
-        ALT: () => {
-          this.CONSUME(GreaterThan);
-          this.CONSUME(Identifier); // table or namespace
-          this.CONSUME(Dot);
-          this.CONSUME2(Identifier); // column or table
-          this.OPTION(() => {
-            this.CONSUME2(Dot);
-            this.CONSUME3(Identifier); // column
-          });
-        },
-      },
+      { ALT: () => this.SUBRULE(this.parsedReference) },
+      { ALT: () => this.SUBRULE(this.parsedTuple) },
       // Identifier start: simple identifier, key: value option, or function call.
       {
         ALT: () => {
@@ -448,6 +447,41 @@ export class YetiCstParser extends CstParser {
         },
       },
     ]);
+  });
+
+  public parsedReference = this.RULE("parsedReference", () => {
+    this.CONSUME(GreaterThan);
+    this.CONSUME(Identifier); // table or namespace
+    this.CONSUME(Dot);
+    this.OR([
+      {
+        ALT: () => {
+          this.CONSUME2(Identifier); // column or table
+          this.OPTION(() => {
+            this.CONSUME2(Dot);
+            this.SUBRULE(this.parsedReferenceTail);
+          });
+        },
+      },
+      { ALT: () => this.SUBRULE(this.parsedTuple) },
+    ]);
+  });
+
+  public parsedReferenceTail = this.RULE("parsedReferenceTail", () => {
+    this.OR([
+      { ALT: () => this.CONSUME(Identifier) },
+      { ALT: () => this.SUBRULE(this.parsedTuple) },
+    ]);
+  });
+
+  public parsedTuple = this.RULE("parsedTuple", () => {
+    this.CONSUME(LParen);
+    this.CONSUME(Identifier);
+    this.MANY(() => {
+      this.CONSUME(Comma);
+      this.CONSUME2(Identifier);
+    });
+    this.CONSUME(RParen);
   });
 }
 
@@ -613,17 +647,63 @@ class YetiAstVisitor extends BaseYetiVisitor {
       }
     );
 
+    const bodyAttributes: Attribute[] = (
+      ctx.parsedEntityBodyAttribute ?? []
+    ).map((node: CstNode) => {
+      const attr = this.visit(node);
+      attr.loc = toLocation(node.location);
+      return attr;
+    });
+
+    const fields: Field[] =
+      ctx.parsedField?.map((node: CstNode) => {
+        const f = this.visit(node);
+        f.loc = toLocation(node.location);
+        return f;
+      }) || [];
+
+    // The grammar is whitespace-insensitive, so a standalone body attribute
+    // such as `@primary_key(...)` or a composite `@fk(...)` is consumed as an
+    // attribute of the previous field. Move those line-separated attributes
+    // onto the entity.
+    for (const field of fields) {
+      if (!field.loc) continue;
+
+      const kept: Attribute[] = [];
+      for (const attr of field.attributes) {
+        const name = attr.name.toLowerCase();
+        const onNewLine =
+          attr.loc !== undefined && attr.loc.startLine > field.loc.startLine;
+
+        const isEntityAttribute =
+          name === "primary_key" ||
+          name === "check" ||
+          ((name === "unique" || name === "index") && attr.params.length > 0) ||
+          (name === "fk" &&
+            attr.params.some(
+              (param) => parseCompositeReference(param) !== undefined
+            ));
+
+        if (isEntityAttribute && onNewLine) {
+          bodyAttributes.push(attr);
+        } else {
+          kept.push(attr);
+        }
+      }
+      field.attributes = kept;
+    }
+
     return {
       name: tokenText(ctx.Identifier?.[0]),
       attributes,
+      bodyAttributes,
       includes,
-      fields:
-        ctx.parsedField?.map((node: CstNode) => {
-          const f = this.visit(node);
-          f.loc = toLocation(node.location);
-          return f;
-        }) || [],
+      fields,
     };
+  }
+
+  parsedEntityBodyAttribute(ctx: any): Attribute {
+    return this.visit(ctx.parsedAttribute[0]);
   }
 
   parsedPartial(ctx: any): Partial {
@@ -843,6 +923,8 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (children.Colon?.[0] && children.Identifier?.[0]) {
       return "keyValue";
     }
+    if (children.parsedReference?.[0]) return "reference";
+    if (children.parsedTuple?.[0]) return "tuple";
     if (children.MultilineStringLiteral?.[0]) return "string";
     if (children.StringLiteral?.[0]) return "string";
     if (children.UrlLiteral?.[0]) return "string";
@@ -891,12 +973,13 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (ctx.NumberLiteral?.[0]) return ctx.NumberLiteral[0].image;
     if (ctx.UrlLiteral?.[0]) return ctx.UrlLiteral[0].image;
 
-    // Check for explicit reference (> table.column or > schema.table.column)
-    if (ctx.GreaterThan) {
-      const parts = (ctx.Identifier ?? []).map((token: IToken) =>
-        tokenText(token)
-      );
-      return `> ${parts.join(".")}`;
+    if (ctx.parsedReference?.[0]) {
+      return this.visit(ctx.parsedReference[0]);
+    }
+
+    if (ctx.parsedTuple?.[0]) {
+      const parts = this.visit(ctx.parsedTuple[0]) as string[];
+      return `(${parts.join(", ")})`;
     }
 
     // Check for identifier-based patterns.
@@ -918,6 +1001,50 @@ class YetiAstVisitor extends BaseYetiVisitor {
     }
 
     return "";
+  }
+
+  parsedReference(ctx: any): string {
+    const first = tokenText(ctx.Identifier?.[0]);
+
+    if (ctx.parsedTuple?.[0]) {
+      const columns = this.visit(ctx.parsedTuple[0]) as string[];
+      return `> ${first}.(${columns.join(", ")})`;
+    }
+
+    const parts = [first, tokenText(ctx.Identifier?.[1])];
+
+    if (ctx.parsedReferenceTail?.[0]) {
+      const tail = this.visit(ctx.parsedReferenceTail[0]) as
+        | { kind: "identifier"; value: string }
+        | { kind: "tuple"; values: string[] };
+
+      if (tail.kind === "tuple") {
+        return `> ${parts.join(".")}.(${tail.values.join(", ")})`;
+      }
+
+      parts.push(tail.value);
+    }
+
+    return `> ${parts.join(".")}`;
+  }
+
+  parsedReferenceTail(
+    ctx: any
+  ):
+    | { kind: "identifier"; value: string }
+    | { kind: "tuple"; values: string[] } {
+    if (ctx.parsedTuple?.[0]) {
+      return {
+        kind: "tuple",
+        values: this.visit(ctx.parsedTuple[0]) as string[],
+      };
+    }
+
+    return { kind: "identifier", value: tokenText(ctx.Identifier?.[0]) };
+  }
+
+  parsedTuple(ctx: any): string[] {
+    return (ctx.Identifier ?? []).map((token: IToken) => tokenText(token));
   }
 }
 

@@ -1,4 +1,9 @@
-import type { TemplateProvider, FKParams, IndexOptions } from "@yeti/generator";
+import type {
+  TemplateProvider,
+  FKParams,
+  CompositeFKParams,
+  IndexOptions,
+} from "@yeti/generator";
 
 const INDEX_TYPES = new Set(["btree", "hash", "gin", "gist", "spgist", "brin"]);
 
@@ -80,6 +85,20 @@ export class PostgresTemplates implements TemplateProvider {
       `ADD CONSTRAINT ${fieldName} ` +
       `FOREIGN KEY (${fieldName}) ` +
       `REFERENCES ${targetNamespace}.${targetTable} (${targetColumn}) ` +
+      `ON DELETE ${deleteAction}${updateAction};`
+    );
+  }
+
+  compositeForeignKey(params: CompositeFKParams): string {
+    const deleteAction = params.onDelete ?? "SET NULL";
+    const updateAction = params.onUpdate ? ` ON UPDATE ${params.onUpdate}` : "";
+
+    return (
+      `ALTER TABLE ${params.namespace}.${params.tableName} ` +
+      `ADD CONSTRAINT ${params.constraintName} ` +
+      `FOREIGN KEY (${params.columns.join(", ")}) ` +
+      `REFERENCES ${params.targetNamespace}.${params.targetTable} ` +
+      `(${params.targetColumns.join(", ")}) ` +
       `ON DELETE ${deleteAction}${updateAction};`
     );
   }
