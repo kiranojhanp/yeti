@@ -303,3 +303,103 @@ namespace app:
     expect(codes(`namespace app:`)).toContain("VALIDATE.EMPTY_NAMESPACE");
   });
 });
+
+describe("language-depth rules", () => {
+  it("accepts type arguments, arrays, and nullability", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity t:
+    id: serial @pk
+    name: varchar(255)!
+    scores: numeric(10, 2)[]
+    nickname: text?
+`);
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("accepts entity-level composite constraints", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity bookings @primary_key(id, country) @unique(country, booking_date) @index(country) @check('debt >= 0') @map('bookings_tbl') @note('bookings'):
+    id: integer
+    country: varchar
+    booking_date: date
+`);
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("detects unknown columns in entity-level constraints", () => {
+    const result = codes(`
+namespace app:
+  entity bookings @primary_key(id, missing):
+    id: integer
+`);
+    expect(result).toContain("VALIDATE.UNKNOWN_COLUMN");
+  });
+
+  it("requires columns for composite constraints", () => {
+    const result = codes(`
+namespace app:
+  entity bookings @primary_key():
+    id: integer
+`);
+    expect(result).toContain("VALIDATE.MISSING_COLUMNS");
+  });
+
+  it("requires check expressions and attribute values", () => {
+    const result = codes(`
+namespace app:
+  entity bookings @check() @note() @map():
+    id: integer
+`);
+    expect(result).toContain("VALIDATE.MISSING_CHECK_EXPRESSION");
+    expect(result).toContain("VALIDATE.MISSING_ATTRIBUTE_VALUE");
+  });
+
+  it("warns when entity attributes are used on fields", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk @primary_key(id)
+`);
+    expect(result).toContain("VALIDATE.ENTITY_ATTRIBUTE_ON_FIELD");
+  });
+
+  it("warns when field attributes are used on entities", () => {
+    const result = codes(`
+namespace app:
+  entity t @pk:
+    id: serial @pk
+`);
+    expect(result).toContain("VALIDATE.FIELD_ATTRIBUTE_ON_ENTITY");
+  });
+
+  it("detects conflicting nullability", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+    name: text @not_null @null
+`);
+    expect(result).toContain("VALIDATE.CONFLICTING_NULLABILITY");
+  });
+
+  it("detects conflicting primary keys", () => {
+    const result = codes(`
+namespace app:
+  entity t @primary_key(id):
+    id: serial @pk
+`);
+    expect(result).toContain("VALIDATE.CONFLICTING_PRIMARY_KEYS");
+  });
+
+  it("does not warn about a missing key when @primary_key is present", () => {
+    const result = codes(`
+namespace app:
+  entity t @primary_key(id, other):
+    id: integer
+    other: integer
+`);
+    expect(result).not.toContain("VALIDATE.MISSING_PRIMARY_KEY");
+  });
+});

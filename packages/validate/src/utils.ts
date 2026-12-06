@@ -13,6 +13,12 @@ export const KNOWN_ATTRIBUTES = new Set([
   "default",
   "fk",
   "index",
+  "primary_key",
+  "check",
+  "note",
+  "map",
+  "not_null",
+  "null",
 ]);
 
 /**

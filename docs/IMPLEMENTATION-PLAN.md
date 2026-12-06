@@ -14,7 +14,9 @@ shippable, includes tests, and leaves the repo in a working state.
   `@index`, referential actions) complete with tests. Phase 3.1–3.3
   (`@yeti/cli`, `@yeti/sqlite-generator`, PostgreSQL/SQLite integration tests)
   complete with tests. Phase 4 (semantic validator, CLI integration, VS Code
-  diagnostics) complete with tests.
+  diagnostics) complete with tests. Phase 5 core language features (type
+  arguments, arrays, nullability, composite constraints, `@map`, `@note`)
+  complete with tests; typed attribute params remain deferred.
 
 ---
 

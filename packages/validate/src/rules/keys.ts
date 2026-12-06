@@ -31,8 +31,21 @@ export function validateKeys(ast: Namespace[]): Diagnostic[] {
       const primaryKeys = entity.fields.filter((field) =>
         field.attributes.some((attr) => attr.name.toLowerCase() === "pk")
       );
+      const compositePrimaryKey = (entity.attributes ?? []).some(
+        (attr) =>
+          attr.name.toLowerCase() === "primary_key" && attr.params.length > 0
+      );
 
-      if (primaryKeys.length === 0) {
+      if (compositePrimaryKey && primaryKeys.length > 0) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.CONFLICTING_PRIMARY_KEYS",
+            `Entity "${entity.name}" cannot use both @primary_key and field-level @pk`,
+            "error",
+            entity.loc
+          )
+        );
+      } else if (!compositePrimaryKey && primaryKeys.length === 0) {
         diagnostics.push(
           diagnostic(
             "VALIDATE.MISSING_PRIMARY_KEY",
