@@ -20,6 +20,7 @@ export {
   Slash,
   StringLiteral,
   NumberLiteral,
+  UrlLiteral,
   QuotedIdentifier,
   Identifier,
   Comment,

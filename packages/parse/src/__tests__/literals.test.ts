@@ -42,6 +42,42 @@ describe("string literal escapes", () => {
 
     expect(field?.attributes[0].params).toEqual(["a\nb\tc\\d"]);
   });
+
+  test("decodes unicode escapes", () => {
+    const { field } = parseField("x: text @default('\\u0041')");
+
+    expect(field?.attributes[0].params).toEqual(["A"]);
+  });
+});
+
+describe("URL defaults", () => {
+  test("keeps a URL with path/query as a single parameter", () => {
+    const { field, errors } = parseField(
+      "url: text @default(https://example.com/a/b?x=1#frag)"
+    );
+
+    expect(errors).toEqual([]);
+    expect(field?.attributes[0].params).toEqual([
+      "https://example.com/a/b?x=1#frag",
+    ]);
+  });
+
+  test("does not create phantom fields", () => {
+    const input = `namespace app:\n  entity t:\n    url: text @default(https://example.com/a/b)`;
+    const { ast, errors } = new YetiParser(input).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0]?.entities[0]?.fields).toHaveLength(1);
+  });
+
+  test("still parses plain URLs", () => {
+    const { field, errors } = parseField(
+      "url: text @default(https://example.com)"
+    );
+
+    expect(errors).toEqual([]);
+    expect(field?.attributes[0].params).toEqual(["https://example.com"]);
+  });
 });
 
 describe("quoted identifiers", () => {

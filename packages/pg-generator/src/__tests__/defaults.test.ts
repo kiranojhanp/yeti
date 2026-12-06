@@ -21,6 +21,10 @@ describe("PostgreSQL default constraints", () => {
     ["false", "DEFAULT false"],
     ["hello", "DEFAULT 'hello'"],
     ["it's", "DEFAULT 'it''s'"],
+    [
+      "https://example.com/a/b?x=1",
+      "DEFAULT 'https://example.com/a/b?x=1'",
+    ],
   ])("maps %s", (input, expected) => {
     expect(dialect.generateDefaultConstraint(input)).toBe(expected);
   });

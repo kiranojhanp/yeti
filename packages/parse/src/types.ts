@@ -9,6 +9,7 @@ export type YetiError = {
   message: string;
   loc?: Location;
   severity: "error" | "warning";
+  code?: string;
 };
 
 export type ParseResult = {

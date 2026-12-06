@@ -89,6 +89,10 @@ export const NumberLiteral = createToken({
   name: "NumberLiteral",
   pattern: /[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/,
 });
+export const UrlLiteral = createToken({
+  name: "UrlLiteral",
+  pattern: /[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s)]+/,
+});
 
 // Comments & Whitespace
 export const Comment = createToken({
@@ -123,6 +127,7 @@ export const allTokens = [
   Slash,
   StringLiteral,
   NumberLiteral,
+  UrlLiteral,
   QuotedIdentifier,
   Identifier,
 ];
@@ -209,6 +214,7 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(False) },
       { ALT: () => this.CONSUME(Null) },
       { ALT: () => this.CONSUME(NumberLiteral) },
+      { ALT: () => this.CONSUME(UrlLiteral) },
       {
         ALT: () => {
           this.CONSUME(GreaterThan);
@@ -310,6 +316,26 @@ function unescapeString(raw: string): string {
   });
 }
 
+function tokenLocation(token?: IToken): Location | undefined {
+  if (!token) return undefined;
+  return {
+    startLine: token.startLine ?? 1,
+    endLine: token.endLine ?? token.startLine ?? 1,
+    startColumn: token.startColumn ?? 1,
+    endColumn: token.endColumn ?? token.startColumn ?? 1,
+  };
+}
+
+function lexingErrorLocation(error: ILexingError): Location | undefined {
+  if (error.line === undefined || error.column === undefined) return undefined;
+  return {
+    startLine: error.line,
+    endLine: error.line,
+    startColumn: error.column,
+    endColumn: error.column + (error.length ?? 0),
+  };
+}
+
 class YetiAstVisitor extends BaseYetiVisitor {
   constructor() {
     super();
@@ -402,13 +428,14 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedParam(ctx: any): string {
-    if (ctx.StringLiteral) {
+    if (ctx.StringLiteral?.[0]) {
       return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
     }
     if (ctx.True) return "true";
     if (ctx.False) return "false";
     if (ctx.Null) return "null";
-    if (ctx.NumberLiteral) return ctx.NumberLiteral[0].image;
+    if (ctx.NumberLiteral?.[0]) return ctx.NumberLiteral[0].image;
+    if (ctx.UrlLiteral?.[0]) return ctx.UrlLiteral[0].image;
 
     // Check for explicit Entity reference (> Entity.Field)
     if (ctx.GreaterThan) {
@@ -418,9 +445,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
     // Check for identifier-based patterns.
     // In this rule, Identifier tokens are accumulated in ctx.Identifier in order of appearance.
     // For the simple identifier case we use the first one (index 0); additional identifiers
-    // are used in more complex patterns handled below (for example, URLs or qualified names).
+    // are used in more complex patterns handled below (for example, function calls).
 
-    if (ctx.Identifier) {
+    if (ctx.Identifier?.[0]) {
       let result = tokenText(ctx.Identifier[0]);
 
       // Function call: ident(params...)
@@ -428,16 +455,6 @@ class YetiAstVisitor extends BaseYetiVisitor {
         const innerParams =
           ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
         return `${result}(${innerParams.join(", ")})`;
-      }
-
-      // URL: protocol://domain.tld
-      if (ctx.Colon && ctx.Slash) {
-        result += "://";
-        if (ctx.Identifier[1]) result += ctx.Identifier[1].image; // domain
-        if (ctx.Dot && ctx.Identifier[2]) {
-          result += "." + ctx.Identifier[2].image; // tld
-        }
-        return result;
       }
 
       return result;
@@ -457,26 +474,55 @@ export class YetiParser {
     this.input = input;
   }
 
-  public parse(): { ast: Namespace[]; errors: any[] } {
+  public parse(): ParseResult {
     const lexResult = YetiLexer.tokenize(this.input);
-    const errors: any[] = [...lexResult.errors];
+    const errors: YetiError[] = lexResult.errors.map((error) => ({
+      message: error.message,
+      severity: "error",
+      code: "PARSE.LEXER_ERROR",
+      loc: lexingErrorLocation(error),
+    }));
 
     parserInstance.input = lexResult.tokens;
-    const cst = parserInstance.parsedFile();
 
-    errors.push(...parserInstance.errors);
-
-    const visitor = new YetiAstVisitor();
-    const ast = visitor.visit(cst) || [];
-
-    return {
-      ast,
-      errors: errors.map((e) => ({
-        message: e.message,
+    let cst: CstNode;
+    try {
+      cst = parserInstance.parsedFile();
+    } catch (error) {
+      errors.push({
+        message: error instanceof Error ? error.message : String(error),
         severity: "error",
-        // TODO: Map Chevrotain error location to our Location type
-        loc: undefined,
-      })),
-    };
+        code: "PARSE.INTERNAL_ERROR",
+      });
+      return { ast: [], errors };
+    }
+
+    errors.push(
+      ...parserInstance.errors.map((error) => {
+        const token =
+          error.token ??
+          (error as { previousToken?: IToken }).previousToken;
+
+        return {
+          message: error.message,
+          severity: "error" as const,
+          code: "PARSE.SYNTAX_ERROR",
+          loc: tokenLocation(token),
+        };
+      })
+    );
+
+    try {
+      const visitor = new YetiAstVisitor();
+      const ast = visitor.visit(cst) || [];
+      return { ast, errors };
+    } catch (error) {
+      errors.push({
+        message: error instanceof Error ? error.message : String(error),
+        severity: "error",
+        code: "PARSE.INTERNAL_ERROR",
+      });
+      return { ast: [], errors };
+    }
   }
 }
