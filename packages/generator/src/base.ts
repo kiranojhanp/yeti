@@ -18,8 +18,15 @@ export abstract class BaseSQLGenerator {
   public generateSQL(ast: Namespace[]): string {
     const sqlParts: string[] = [];
 
+    // First pass: schemas, enums, tables, and indexes.
     for (const namespace of ast) {
-      sqlParts.push(...this.generateNamespaceSQL(namespace));
+      sqlParts.push(...this.generateNamespaceStructureSQL(namespace));
+    }
+
+    // Second pass: foreign keys. Doing this globally lets a table reference a
+    // table in a namespace that is declared later in the schema.
+    for (const namespace of ast) {
+      sqlParts.push(...this.generateNamespaceForeignKeySQL(namespace));
     }
 
     return sqlParts.join("\n");
@@ -61,7 +68,7 @@ export abstract class BaseSQLGenerator {
   }
 
   // --- Protected Helper Methods ---
-  protected generateNamespaceSQL(namespace: Namespace): string[] {
+  protected generateNamespaceStructureSQL(namespace: Namespace): string[] {
     this.initializeNamespace(namespace);
 
     return [
@@ -69,8 +76,12 @@ export abstract class BaseSQLGenerator {
       "",
       ...this.generateEnumStatements(namespace.enums),
       ...this.generateTableStatements(namespace.entities),
-      ...this.generateForeignKeyStatements(namespace.entities),
     ];
+  }
+
+  protected generateNamespaceForeignKeySQL(namespace: Namespace): string[] {
+    this.initializeNamespace(namespace);
+    return this.generateForeignKeyStatements(namespace.entities);
   }
 
   protected generateColumnDefinition(field: Field): string {
@@ -95,14 +106,22 @@ export abstract class BaseSQLGenerator {
     this.namespace = namespace.name;
     this.enums.clear();
     namespace.enums.forEach((enum_) => {
-      this.enums.set(enum_.name, enum_);
+      // Enum type references are case-insensitive in Yeti.
+      this.enums.set(enum_.name.toLowerCase(), enum_);
     });
   }
 
   private generateEnumStatements(enums: Enum[]): string[] {
     if (!this.supportsEnums() || enums.length === 0) return [];
 
-    return enums.flatMap((enum_) => [this.createEnum(enum_), ""]);
+    return enums.flatMap((enum_) => {
+      if (enum_.values.length === 0) {
+        throw new Error(
+          `Enum "${enum_.name}" must define at least one value`
+        );
+      }
+      return [this.createEnum(enum_), ""];
+    });
   }
 
   private generateTableStatements(entities: Entity[]): string[] {
@@ -126,9 +145,17 @@ export abstract class BaseSQLGenerator {
   }
 
   private generateFieldIndexes(tableName: string, field: Field): string[] {
-    // Unique constraint is handled inline by dialect.generateConstraint()
-    // No separate indexes needed
-    return [];
+    // @unique is handled inline by dialect.generateConstraint().
+    // @index emits a standalone CREATE INDEX statement.
+    return field.attributes
+      .filter((attr) => attr.name === "index")
+      .map(() =>
+        this.templates.index(
+          this.dialect.quoteIdentifier(this.namespace),
+          this.dialect.quoteIdentifier(tableName),
+          this.dialect.quoteIdentifier(field.name)
+        )
+      );
   }
 
   private generateFieldForeignKeys(tableName: string, field: Field): string[] {
@@ -136,45 +163,116 @@ export abstract class BaseSQLGenerator {
       .filter(
         (attr) => attr.name === "fk" && attr.params && attr.params.length > 0
       )
-      .map((attr) =>
-        this.parseForeignKey(tableName, field.name, attr.params![0])
-      );
+      .map((attr) => {
+        const params = attr.params ?? [];
+        const reference = params.find((param) => param.trim().startsWith(">"));
+
+        if (!reference) {
+          throw new Error(
+            `Foreign key on "${tableName}.${field.name}" is missing a reference (expected @fk(> table.column))`
+          );
+        }
+
+        return this.parseForeignKey(tableName, field.name, reference, params);
+      });
   }
 
   private parseForeignKey(
     tableName: string,
     fieldName: string,
-    reference: string
+    reference: string,
+    params: string[] = []
   ): string {
-    // NOTE: Currently assumes FK target is in the same namespace.
-    // Cross-namespace FK references (e.g., "> other_schema.users.id") are not supported.
-    const match = reference.match(/>\s*([^.]+)\.(.+)/);
+    const match = reference.match(
+      /^>\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2})$/
+    );
     if (!match) {
-      throw new Error(`Invalid foreign key reference: ${reference}`);
+      throw new Error(
+        `Invalid foreign key reference "${reference}" on "${tableName}.${fieldName}". ` +
+          `Expected "> table.column" or "> schema.table.column".`
+      );
     }
 
-    const [_, targetTable, targetColumn] = match;
-    // Pre-quote all identifiers before passing to template
+    const parts = match[1].split(".");
+    const targetNamespace = parts.length === 3 ? parts[0] : this.namespace;
+    const targetTable = parts.length === 3 ? parts[1] : parts[0];
+    const targetColumn = parts.length === 3 ? parts[2] : parts[1];
+
+    const options = this.parseAttributeOptions(params);
+
+    // Pre-quote all identifiers before passing to the template.
     return this.templates.foreignKey({
       namespace: this.dialect.quoteIdentifier(this.namespace),
       tableName: this.dialect.quoteIdentifier(tableName),
       fieldName: this.dialect.quoteIdentifier(fieldName),
+      targetNamespace: this.dialect.quoteIdentifier(targetNamespace),
       targetTable: this.dialect.quoteIdentifier(targetTable),
       targetColumn: this.dialect.quoteIdentifier(targetColumn),
+      onDelete: this.normalizeReferentialAction(
+        options.get("ondelete"),
+        "onDelete"
+      ),
+      onUpdate: this.normalizeReferentialAction(
+        options.get("onupdate"),
+        "onUpdate"
+      ),
     });
   }
 
+  private parseAttributeOptions(params: string[]): Map<string, string> {
+    const options = new Map<string, string>();
+
+    for (const param of params) {
+      const match = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/);
+      if (match) {
+        options.set(match[1].toLowerCase(), match[2].trim());
+      }
+    }
+
+    return options;
+  }
+
+  private normalizeReferentialAction(
+    value: string | undefined,
+    optionName: string
+  ): string | undefined {
+    if (value === undefined) return undefined;
+
+    const normalized = value.toLowerCase().replace(/[\s_]+/g, "");
+    const actions: Record<string, string> = {
+      cascade: "CASCADE",
+      restrict: "RESTRICT",
+      setnull: "SET NULL",
+      setdefault: "SET DEFAULT",
+      noaction: "NO ACTION",
+    };
+
+    const action = actions[normalized];
+    if (!action) {
+      throw new Error(
+        `Invalid ${optionName} value "${value}". ` +
+          `Expected cascade, restrict, set null, set default, or no action.`
+      );
+    }
+
+    return action;
+  }
+
   private resolveFieldType(type: string): string {
-    if (type.toLowerCase() === "serial") {
+    const normalized = type.toLowerCase();
+
+    if (normalized === "serial") {
       return this.dialect.serialType;
     }
 
-    if (this.enums.has(type)) {
+    const enumDef = this.enums.get(normalized);
+    if (enumDef) {
       return this.supportsEnums()
-        ? `${this.dialect.quoteIdentifier(this.namespace)}.${this.dialect.quoteIdentifier(type)}`
+        ? `${this.dialect.quoteIdentifier(this.namespace)}.${this.dialect.quoteIdentifier(enumDef.name)}`
         : this.dialect.typeMap.get("enum") || "VARCHAR(255)";
     }
-    return this.dialect.typeMap.get(type.toLowerCase()) || type.toUpperCase();
+
+    return this.dialect.typeMap.get(normalized) || type.toUpperCase();
   }
 
   private formatEnumValues(values: string[]): string {

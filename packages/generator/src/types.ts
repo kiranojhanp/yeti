@@ -14,6 +14,7 @@ export interface TemplateProvider {
   schema: (namespace: string) => string;
   enum: (namespace: string, name: string, values: string) => string;
   table: (namespace: string, name: string, columns: string) => string;
+  index: (namespace: string, tableName: string, fieldName: string) => string;
   uniqueIndex: (
     namespace: string,
     tableName: string,
@@ -26,6 +27,9 @@ export interface FKParams {
   namespace: string;
   tableName: string;
   fieldName: string;
+  targetNamespace: string;
   targetTable: string;
   targetColumn: string;
+  onDelete?: string;
+  onUpdate?: string;
 }

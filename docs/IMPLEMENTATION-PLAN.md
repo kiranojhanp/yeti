@@ -10,7 +10,8 @@ shippable, includes tests, and leaves the repo in a working state.
 - **2026-12-06:** Phase 0 (release hygiene) complete. Phase 1.1–1.6
   (numeric/null literals, default expression handling, keyword-prefixed and
   quoted identifiers, defensive visitor, located/coded errors, URL defaults)
-  complete with tests.
+  complete with tests. Phase 2.1–2.4 (cross-namespace FKs, enum/type fixes,
+  `@index`, referential actions) complete with tests.
 
 ---
 

@@ -218,17 +218,35 @@ export class YetiCstParser extends CstParser {
       {
         ALT: () => {
           this.CONSUME(GreaterThan);
-          this.CONSUME(Identifier); // Entity
+          this.CONSUME(Identifier); // table or namespace
           this.CONSUME(Dot);
-          this.CONSUME2(Identifier); // Field
+          this.CONSUME2(Identifier); // column or table
+          this.OPTION(() => {
+            this.CONSUME2(Dot);
+            this.CONSUME3(Identifier); // column
+          });
         },
       },
-      // Handle ambiguous Identifier start (Simple ID, Function Call, URL)
+      // Identifier start: simple identifier, key: value option, or function call.
       {
         ALT: () => {
-          this.CONSUME3(Identifier);
-          this.OPTION(() => {
+          this.CONSUME4(Identifier);
+          this.OPTION2(() => {
             this.OR1([
+              // Attribute option: onDelete: cascade
+              {
+                ALT: () => {
+                  this.CONSUME(Colon);
+                  this.OR2([
+                    { ALT: () => this.CONSUME5(Identifier) },
+                    { ALT: () => this.CONSUME2(StringLiteral) },
+                    { ALT: () => this.CONSUME2(NumberLiteral) },
+                    { ALT: () => this.CONSUME2(True) },
+                    { ALT: () => this.CONSUME2(False) },
+                    { ALT: () => this.CONSUME2(Null) },
+                  ]);
+                },
+              },
               // Function Call: ident(...)
               {
                 ALT: () => {
@@ -238,21 +256,6 @@ export class YetiCstParser extends CstParser {
                     DEF: () => this.SUBRULE(this.parsedParam),
                   });
                   this.CONSUME(RParen);
-                },
-              },
-              // URL: protocol://domain...
-              {
-                ALT: () => {
-                  this.CONSUME(Colon);
-                  this.CONSUME(Slash);
-                  this.CONSUME2(Slash);
-                  this.CONSUME4(Identifier); // domain
-                  this.OPTION2(() => {
-                    this.CONSUME2(Dot);
-                    this.CONSUME5(Identifier); // tld
-                  });
-                  // TODO: URL parsing is intentionally limited to `protocol://domain` or `protocol://domain.tld`.
-                  //       Paths (e.g. `/foo/bar`), query strings, ports, userinfo, and fragments are not supported and will fail to parse.
                 },
               },
             ]);
@@ -428,6 +431,28 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedParam(ctx: any): string {
+    // Attribute option: key: value
+    if (ctx.Colon && ctx.Identifier?.[0]) {
+      const key = tokenText(ctx.Identifier[0]);
+      let value = "";
+
+      if (ctx.Identifier?.[1]) {
+        value = tokenText(ctx.Identifier[1]);
+      } else if (ctx.StringLiteral?.[0]) {
+        value = unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
+      } else if (ctx.NumberLiteral?.[0]) {
+        value = ctx.NumberLiteral[0].image;
+      } else if (ctx.True) {
+        value = "true";
+      } else if (ctx.False) {
+        value = "false";
+      } else if (ctx.Null) {
+        value = "null";
+      }
+
+      return `${key}: ${value}`;
+    }
+
     if (ctx.StringLiteral?.[0]) {
       return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
     }
@@ -437,9 +462,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (ctx.NumberLiteral?.[0]) return ctx.NumberLiteral[0].image;
     if (ctx.UrlLiteral?.[0]) return ctx.UrlLiteral[0].image;
 
-    // Check for explicit Entity reference (> Entity.Field)
+    // Check for explicit reference (> table.column or > schema.table.column)
     if (ctx.GreaterThan) {
-      return `> ${tokenText(ctx.Identifier?.[0])}.${tokenText(ctx.Identifier?.[1])}`;
+      const parts = (ctx.Identifier ?? []).map((token: IToken) =>
+        tokenText(token)
+      );
+      return `> ${parts.join(".")}`;
     }
 
     // Check for identifier-based patterns.
@@ -448,7 +476,7 @@ class YetiAstVisitor extends BaseYetiVisitor {
     // are used in more complex patterns handled below (for example, function calls).
 
     if (ctx.Identifier?.[0]) {
-      let result = tokenText(ctx.Identifier[0]);
+      const result = tokenText(ctx.Identifier[0]);
 
       // Function call: ident(params...)
       if (ctx.LParen) {

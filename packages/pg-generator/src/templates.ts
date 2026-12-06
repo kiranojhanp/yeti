@@ -18,6 +18,10 @@ export class PostgresTemplates implements TemplateProvider {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }
 
+  index(namespace: string, tableName: string, fieldName: string): string {
+    return `CREATE INDEX ON ${namespace}.${tableName} (${fieldName});`;
+  }
+
   uniqueIndex(namespace: string, tableName: string, fieldName: string): string {
     return (
       `CREATE UNIQUE INDEX ${fieldName} ` +
@@ -26,14 +30,26 @@ export class PostgresTemplates implements TemplateProvider {
   }
 
   foreignKey(params: FKParams): string {
-    const { namespace, tableName, fieldName, targetTable, targetColumn } =
-      params;
+    const {
+      namespace,
+      tableName,
+      fieldName,
+      targetNamespace,
+      targetTable,
+      targetColumn,
+      onDelete,
+      onUpdate,
+    } = params;
+
+    const deleteAction = onDelete ?? "SET NULL";
+    const updateAction = onUpdate ? ` ON UPDATE ${onUpdate}` : "";
+
     return (
       `ALTER TABLE ${namespace}.${tableName} ` +
       `ADD CONSTRAINT ${fieldName} ` +
       `FOREIGN KEY (${fieldName}) ` +
-      `REFERENCES ${namespace}.${targetTable} (${targetColumn}) ` +
-      `ON DELETE SET NULL;`
+      `REFERENCES ${targetNamespace}.${targetTable} (${targetColumn}) ` +
+      `ON DELETE ${deleteAction}${updateAction};`
     );
   }
 }

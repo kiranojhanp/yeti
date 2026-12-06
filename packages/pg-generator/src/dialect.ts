@@ -10,13 +10,30 @@ export class PostgresDialect implements SQLDialect {
 
   readonly typeMap = new Map([
     ["integer", "INTEGER"],
+    ["int", "INTEGER"],
+    ["bigint", "BIGINT"],
+    ["smallint", "SMALLINT"],
+    ["bigserial", "BIGSERIAL"],
+    ["smallserial", "SMALLSERIAL"],
     ["varchar", "VARCHAR(255)"],
+    ["string", "TEXT"],
     ["text", "TEXT"],
     ["timestamp", "TIMESTAMP"],
+    ["datetime", "TIMESTAMP"],
+    ["timestamptz", "TIMESTAMPTZ"],
+    ["date", "DATE"],
+    ["time", "TIME"],
     ["boolean", "BOOLEAN"],
+    ["bool", "BOOLEAN"],
     ["float", "FLOAT"],
+    ["real", "REAL"],
+    ["double", "DOUBLE PRECISION"],
     ["decimal", "DECIMAL"],
+    ["numeric", "NUMERIC"],
     ["json", "JSONB"],
+    ["jsonb", "JSONB"],
+    ["uuid", "UUID"],
+    ["bytea", "BYTEA"],
   ]);
 
   generateConstraint(attr: Attribute, _fieldType: string): string | null {

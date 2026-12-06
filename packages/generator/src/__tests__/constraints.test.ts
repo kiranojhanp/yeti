@@ -31,11 +31,13 @@ const testTemplates: TemplateProvider = {
     `CREATE TYPE ${ns}.${name} AS ENUM (${values});`,
   table: (ns: string, name: string, columns: string) =>
     `CREATE TABLE ${ns}.${name} (\n  ${columns}\n);`,
+  index: (ns: string, table: string, field: string) =>
+    `CREATE INDEX ON ${ns}.${table} (${field});`,
   uniqueIndex: (ns: string, table: string, field: string) =>
     `CREATE UNIQUE INDEX "${table}_${field}_unique_idx" ON ${ns}.${table} ("${field}");`,
   // Templates expect pre-quoted identifiers from base.ts
   foreignKey: (params: FKParams) =>
-    `ALTER TABLE ${params.namespace}.${params.tableName} ADD CONSTRAINT ${params.fieldName} FOREIGN KEY (${params.fieldName}) REFERENCES ${params.namespace}.${params.targetTable} (${params.targetColumn}) ON DELETE RESTRICT;`,
+    `ALTER TABLE ${params.namespace}.${params.tableName} ADD CONSTRAINT ${params.fieldName} FOREIGN KEY (${params.fieldName}) REFERENCES ${params.targetNamespace}.${params.targetTable} (${params.targetColumn}) ON DELETE RESTRICT;`,
 };
 
 class TestGenerator extends BaseSQLGenerator {
