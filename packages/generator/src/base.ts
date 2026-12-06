@@ -198,9 +198,21 @@ export abstract class BaseSQLGenerator {
       const name = attr.name.toLowerCase();
 
       if (name === "primary_key" && attr.params.length > 0) {
-        constraints.push(`PRIMARY KEY (${this.quoteColumns(attr.params)})`);
+        constraints.push(
+          `PRIMARY KEY (${this.quoteColumns(
+            attr.params.map((column) =>
+              this.resolvePhysicalFieldName(entity, column)
+            )
+          )})`
+        );
       } else if (name === "unique" && attr.params.length > 0) {
-        constraints.push(`UNIQUE (${this.quoteColumns(attr.params)})`);
+        constraints.push(
+          `UNIQUE (${this.quoteColumns(
+            attr.params.map((column) =>
+              this.resolvePhysicalFieldName(entity, column)
+            )
+          )})`
+        );
       } else if (name === "check" && attr.params[0]) {
         constraints.push(`CHECK (${attr.params[0]})`);
       }

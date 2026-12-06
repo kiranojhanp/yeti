@@ -56,7 +56,7 @@ describe("entity-level constraints, map, and note", () => {
         entity(
           "bookings",
           [
-            field("id", "integer"),
+            field("id", "integer", [{ name: "map", params: ["booking_id"] }]),
             field("country", "varchar"),
             field("booking_date", "date"),
             field("debt", "integer"),
@@ -67,7 +67,7 @@ describe("entity-level constraints, map, and note", () => {
           ],
           [
             { name: "primary_key", params: ["id", "country"] },
-            { name: "unique", params: ["country", "booking_date"] },
+            { name: "unique", params: ["country", "email"] },
             { name: "index", params: ["country"] },
             { name: "check", params: ["debt >= 0"] },
             { name: "map", params: ["bookings_tbl"] },
@@ -80,8 +80,8 @@ describe("entity-level constraints, map, and note", () => {
     const sql = new PostgresGenerator().generateSQL(ast);
 
     expect(sql).toContain('CREATE TABLE "app"."bookings_tbl"');
-    expect(sql).toContain('PRIMARY KEY ("id", "country")');
-    expect(sql).toContain('UNIQUE ("country", "booking_date")');
+    expect(sql).toContain('PRIMARY KEY ("booking_id", "country")');
+    expect(sql).toContain('UNIQUE ("country", "email_address")');
     expect(sql).toContain("CHECK (debt >= 0)");
     expect(sql).toContain('"email_address" VARCHAR(255)');
     expect(sql).toContain(
