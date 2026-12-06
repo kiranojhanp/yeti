@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { runDiff } from "./commands/diff";
+import { runFormat } from "./commands/format";
 import { runGenerate } from "./commands/generate";
 import { runParse } from "./commands/parse";
 import { runPull } from "./commands/pull";
@@ -71,6 +72,27 @@ program
       }
     ) => {
       process.exitCode = runTypes(file, options);
+    }
+  );
+
+program
+  .command("format <file>")
+  .description("Format a .yeti file")
+  .option("--write", "write the formatted file in place")
+  .option("--check", "exit 3 if the file is not formatted")
+  .option("-o, --out-file <path>", "write the formatted output to a file")
+  .option("--json", "emit JSON")
+  .action(
+    (
+      file: string,
+      options: {
+        write?: boolean;
+        check?: boolean;
+        outFile?: string;
+        json?: boolean;
+      }
+    ) => {
+      process.exitCode = runFormat(file, options);
     }
   );
 

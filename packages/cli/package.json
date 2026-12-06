@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@yeti/diff": "*",
+    "@yeti/format": "*",
     "@yeti/introspect": "*",
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",

@@ -172,6 +172,59 @@ describe("yeti types", () => {
   });
 });
 
+describe("yeti format", () => {
+  it("prints formatted output", () => {
+    const file = join(dir, "format.yeti");
+    writeFileSync(
+      file,
+      `namespace app:
+  entity users:
+    id:serial @pk
+`
+    );
+
+    const result = run(["format", file]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("id: serial @pk");
+  });
+
+  it("checks formatting", () => {
+    const file = join(dir, "format-check.yeti");
+    writeFileSync(
+      file,
+      `namespace app:
+  entity users:
+    id:serial @pk
+`
+    );
+
+    const result = run(["format", file, "--check"]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("not formatted");
+  });
+
+  it("writes formatted output in place", () => {
+    const file = join(dir, "format-write.yeti");
+    writeFileSync(
+      file,
+      `namespace app:
+  entity users:
+    id:serial @pk
+`
+    );
+
+    const result = run(["format", file, "--write"]);
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(file, "utf8")).toContain("id: serial @pk");
+
+    const check = run(["format", file, "--check"]);
+    expect(check.status).toBe(0);
+  });
+});
+
 describe("multi-file schemas", () => {
   it("generates from imported files", () => {
     const projectDir = mkdtempSync(join(tmpdir(), "yeti-cli-project-"));

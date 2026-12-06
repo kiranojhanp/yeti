@@ -111,6 +111,10 @@ yeti validate schema.yeti
 # Print the parsed AST
 yeti parse schema.yeti
 
+# Format a schema
+yeti format schema.yeti --write
+yeti format schema.yeti --check
+
 # Generate TypeScript types or Zod schemas
 yeti types schema.yeti -o types.ts
 yeti types schema.yeti --zod -o schemas.ts
