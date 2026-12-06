@@ -20,9 +20,13 @@
 ## Features
 
 - **Readable syntax** — schemas are plain text that reads like what it describes
-- **Built-in constraints** — types, defaults, and relationships live in the schema
-- **Relationship support** — one-to-one, one-to-many, and many-to-many work out of the box
-- **Index definitions** — declare indexes directly on fields
+- **Built-in constraints** — types, defaults, nullability, and relationships live in the schema
+- **Relationship support** — foreign keys with configurable referential actions
+- **Index definitions** — field-level and composite indexes
+- **Composite constraints** — primary keys, unique constraints, and checks
+- **Type arguments and arrays** — `numeric(10, 2)`, `text[]`
+- **Physical name mapping** — `@map` for tables and columns
+- **Documentation notes** — `@note` emits PostgreSQL comments
 - **VS Code integration** — syntax highlighting for `.yeti` files
 
 ---
@@ -55,6 +59,27 @@ namespace todo_app:
     in_progress
     completed
 ```
+
+## More schema features
+
+```yeti
+namespace billing:
+  entity invoices @primary_key(id, region) @unique(region, number) @index(customer_id) @check('total >= 0') @map('billing_invoices') @note('Customer invoices'):
+    id: serial
+    region: varchar(8)!
+    customer_id: integer @fk(> app.customers.id, onDelete: cascade)
+    number: varchar(32)! @map('invoice_number')
+    total: numeric(12, 2)!
+    tags: text[]
+    created_at: timestamp! @default(now())
+```
+
+- `varchar(8)`, `numeric(12, 2)` — type arguments
+- `text[]` — arrays (PostgreSQL only; SQLite rejects them)
+- `!` / `?` or `@not_null` / `@null` — explicit nullability
+- `@primary_key`, `@unique`, `@index`, `@check` on an entity — composite constraints
+- `@map` — physical table/column names
+- `@note` — emits `COMMENT ON` for PostgreSQL
 
 ## Architecture & Workflow
 
