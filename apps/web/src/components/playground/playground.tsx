@@ -14,6 +14,7 @@ import type { editor, Position } from "monaco-editor";
 import { formatSource } from "@yeti/format";
 import {
   YETI_ATTRIBUTES,
+  YETI_KEYWORDS,
   YETI_TYPES,
   yetiLanguage,
   yetiLanguageConfiguration,
@@ -21,20 +22,26 @@ import {
 } from "@yeti/monaco";
 import type { YetiError } from "@yeti/parse";
 import {
+  BookOpen,
   Check,
+  ChevronDown,
   CircleAlert,
   Copy,
   Download,
+  FileCode2,
+  Github,
   Link2,
   RotateCcw,
+  Sparkles,
   TriangleAlert,
   Wand2,
-  Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { siteLinks } from "@/content/site-content";
 import { cn } from "@/lib/utils";
 import { compile, DIALECTS, isDialect, type Dialect } from "./compile";
-import { sampleSchema } from "./sample";
+import { DEFAULT_EXAMPLE, EXAMPLES } from "./examples";
 
 const Editor = dynamic(
   () => import("@monaco-editor/react").then((module) => module.Editor),
@@ -99,7 +106,7 @@ const handleBeforeMount: BeforeMount = (monaco) => {
 
         return {
           suggestions: [
-            ...["namespace", "entity", "enum"].map((keyword) => ({
+            ...YETI_KEYWORDS.map((keyword) => ({
               label: keyword,
               kind: monaco.languages.CompletionItemKind.Keyword,
               insertText: keyword,
@@ -137,8 +144,13 @@ const handleBeforeMount: BeforeMount = (monaco) => {
       { token: "annotation", foreground: "f4a261" },
       { token: "key", foreground: "f4a261" },
       { token: "string", foreground: "a9d6a0" },
+      { token: "string.quote", foreground: "a9d6a0" },
+      { token: "string.sql", foreground: "a9d6a0" },
+      { token: "string.double", foreground: "a9d6a0" },
       { token: "number", foreground: "e9c46a" },
       { token: "operator", foreground: "b8a9c9" },
+      { token: "operator.sql", foreground: "b8a9c9" },
+      { token: "predefined.sql", foreground: "8ecae6" },
       { token: "delimiter", foreground: "8b93a1" },
     ],
     colors: {
@@ -162,11 +174,11 @@ const handleBeforeMount: BeforeMount = (monaco) => {
 
 const baseOptions: editor.IStandaloneEditorConstructionOptions = {
   minimap: { enabled: false },
-  fontSize: 14,
-  lineHeight: 22,
+  fontSize: 13,
+  lineHeight: 21,
   fontFamily:
     "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
-  padding: { top: 16, bottom: 16 },
+  padding: { top: 14, bottom: 14 },
   scrollBeyondLastLine: false,
   smoothScrolling: true,
   tabSize: 2,
@@ -177,8 +189,8 @@ const baseOptions: editor.IStandaloneEditorConstructionOptions = {
   guides: { indentation: false },
   lineNumbersMinChars: 3,
   scrollbar: {
-    verticalScrollbarSize: 10,
-    horizontalScrollbarSize: 10,
+    verticalScrollbarSize: 9,
+    horizontalScrollbarSize: 9,
   },
 };
 
@@ -194,9 +206,14 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 }
 
 export function Playground() {
-  const [source, setSource] = useState(sampleSchema);
+  const [activeExampleId, setActiveExampleId] = useState<string | null>(
+    DEFAULT_EXAMPLE.id
+  );
+  const [source, setSource] = useState(DEFAULT_EXAMPLE.source);
   const [dialect, setDialect] = useState<Dialect>("postgres");
   const [outputTab, setOutputTab] = useState<OutputTab>("sql");
+  const [showProblems, setShowProblems] = useState(false);
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const debouncedSource = useDebouncedValue(source, 180);
   const result = useMemo(
     () => compile(debouncedSource, dialect),
@@ -204,7 +221,13 @@ export function Playground() {
   );
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
+  const cursorListenerRef = useRef<{ dispose(): void } | null>(null);
   const pending = source !== debouncedSource;
+
+  const activeExample =
+    EXAMPLES.find((example) => example.id === activeExampleId) ??
+    DEFAULT_EXAMPLE;
+  const dirty = activeExampleId === null || source !== activeExample.source;
 
   const applyMarkers = useCallback(
     (monaco: Monaco, model: editor.ITextModel) => {
@@ -235,7 +258,17 @@ export function Playground() {
 
     const model = instance.getModel();
     if (model) applyMarkers(monaco, model);
+
+    cursorListenerRef.current?.dispose();
+    cursorListenerRef.current = instance.onDidChangeCursorPosition(
+      ({ position }) =>
+        setCursor({ line: position.lineNumber, column: position.column })
+    );
   };
+
+  useEffect(() => {
+    return () => cursorListenerRef.current?.dispose();
+  }, []);
 
   useEffect(() => {
     const model = editorRef.current?.getModel();
@@ -264,6 +297,7 @@ export function Playground() {
     const frame = requestAnimationFrame(() => {
       if (typeof payload.source === "string") {
         setSource(payload.source);
+        setActiveExampleId(null);
       }
       if (isDialect(payload.dialect)) {
         setDialect(payload.dialect);
@@ -280,6 +314,7 @@ export function Playground() {
     (diagnostic) => diagnostic.severity === "warning"
   );
   const hasErrors = errors.length > 0;
+  const problemCount = errors.length + warnings.length;
   const dialectInfo =
     DIALECTS.find((candidate) => candidate.id === dialect) ?? DIALECTS[0];
 
@@ -287,18 +322,18 @@ export function Playground() {
     outputTab === "sql"
       ? result.sql ||
         (hasErrors
-          ? "-- Fix the errors below to generate SQL."
+          ? "-- Fix the errors to generate SQL."
           : "-- Your schema is empty.")
       : outputTab === "ast"
         ? JSON.stringify(result.ast, null, 2)
         : outputTab === "types"
           ? result.types ||
             (hasErrors
-              ? "// Fix the errors below to generate TypeScript types."
+              ? "// Fix the errors to generate TypeScript types."
               : "// Your schema is empty.")
           : result.zod ||
             (hasErrors
-              ? "// Fix the errors below to generate Zod schemas."
+              ? "// Fix the errors to generate Zod schemas."
               : "// Your schema is empty.");
 
   const outputFile =
@@ -319,6 +354,7 @@ export function Playground() {
         : outputTab === "types"
           ? result.types
           : result.zod;
+  const outputLines = output ? output.split("\n").length : 0;
 
   const copy = useCallback(async (text: string, message: string) => {
     try {
@@ -368,13 +404,32 @@ export function Playground() {
     await copy(url, "Share link copied");
   }, [copy, dialect, source]);
 
-  const reset = useCallback(() => {
-    setSource(sampleSchema);
+  const selectExample = useCallback((exampleId: string) => {
+    const example = EXAMPLES.find((candidate) => candidate.id === exampleId);
+    if (!example) return;
+
+    setActiveExampleId(example.id);
+    setSource(example.source);
     setDialect("postgres");
     setOutputTab("sql");
-    window.history.replaceState(null, "", window.location.pathname);
-    toast.success("Sample restored");
+    setShowProblems(false);
+    requestAnimationFrame(() => editorRef.current?.setScrollTop(0));
   }, []);
+
+  const reset = useCallback(() => {
+    const example =
+      EXAMPLES.find((candidate) => candidate.id === activeExampleId) ??
+      DEFAULT_EXAMPLE;
+
+    setActiveExampleId(example.id);
+    setSource(example.source);
+    setDialect("postgres");
+    setOutputTab("sql");
+    setShowProblems(false);
+    window.history.replaceState(null, "", window.location.pathname);
+    requestAnimationFrame(() => editorRef.current?.setScrollTop(0));
+    toast.success(`${example.name} restored`);
+  }, [activeExampleId]);
 
   const focusDiagnostic = useCallback((diagnostic: YetiError) => {
     const instance = editorRef.current;
@@ -389,70 +444,135 @@ export function Playground() {
   }, []);
 
   return (
-    <section className="mx-auto w-full max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 md:px-10 md:pt-28 lg:px-12">
-      <div className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="section-label mb-3 inline-block">
-            <span className="section-label-text">Playground</span>
+    <section className="mx-auto w-full max-w-[1800px] px-3 pb-10 pt-20 sm:px-4 md:px-6 lg:pt-24">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="hidden rounded-full border border-line-soft bg-background/40 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-soft sm:inline">
+            Playground
+          </span>
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 font-serif text-2xl leading-none tracking-tight sm:text-3xl">
+              Schema studio
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 font-sans text-[9px] font-medium uppercase tracking-[0.16em] text-emerald-300">
+                <span className="h-1 w-1 rounded-full bg-emerald-300" />
+                live
+              </span>
+            </h1>
+            <p className="mt-1 truncate text-[11px] text-ink-soft sm:text-xs">
+              Edit one schema. Generate SQL for four dialects and typed clients.
+            </p>
           </div>
-          <h1 className="font-serif text-4xl leading-none tracking-tight sm:text-5xl md:text-6xl">
-            Write schema.{" "}
-            <em className="premium-gradient-hero italic">Ship SQL.</em>
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
-            Edit a Yeti schema and watch DDL for PostgreSQL, MySQL, SQLite, or
-            SQL Server render live. Diagnostics update as you type.
-          </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="SQL dialect"
-          className="flex flex-wrap gap-1 self-start rounded-full border border-line-soft bg-background/40 p-1 lg:self-auto"
-        >
-          {DIALECTS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              role="tab"
-              aria-selected={dialect === option.id}
-              onClick={() => setDialect(option.id)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                dialect === option.id
-                  ? "bg-foreground text-background"
-                  : "text-ink-soft hover:text-foreground"
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1 rounded-lg border border-line-soft bg-background/30 p-1">
+          <HeaderLink
+            href={`${siteLinks.github}/tree/main/docs`}
+            icon={BookOpen}
+          >
+            Docs
+          </HeaderLink>
+          <HeaderLink href={siteLinks.github} icon={Github}>
+            GitHub
+          </HeaderLink>
+          <span className="mx-0.5 hidden h-4 w-px bg-line-soft sm:block" />
+          <HeaderButton onClick={share} icon={Link2}>
+            Share
+          </HeaderButton>
+          <HeaderButton onClick={download} icon={Download}>
+            Export
+          </HeaderButton>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-line-soft bg-surface-2/60 shadow-[0_30px_90px_-70px_rgba(0,0,0,0.95)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
-            <div className="flex items-center gap-2.5 text-xs text-ink-soft">
-              <span className="flex gap-1">
-                <span className="h-2 w-2 rounded-full bg-red-400/70" />
-                <span className="h-2 w-2 rounded-full bg-amber-300/70" />
-                <span className="h-2 w-2 rounded-full bg-emerald-400/70" />
+      <div className="grid grid-cols-1 gap-2.5 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[620px] lg:grid-cols-12">
+        <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-2 xl:col-span-1">
+          <div className="flex items-center justify-between border-b border-line-soft px-2.5 py-2">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">
+              Examples
+            </span>
+            <span className="rounded-full bg-background/60 px-1.5 py-0.5 font-mono text-[9px] text-ink-soft">
+              {EXAMPLES.length}
+            </span>
+          </div>
+          <div className="flex gap-1 overflow-x-auto p-1.5 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
+            {EXAMPLES.map((example, index) => {
+              const active = example.id === activeExampleId;
+
+              return (
+                <button
+                  key={example.id}
+                  type="button"
+                  onClick={() => selectExample(example.id)}
+                  title={example.blurb}
+                  aria-pressed={active}
+                  className={cn(
+                    "group flex min-w-[8.5rem] items-start gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors lg:min-w-0",
+                    active
+                      ? "border-[#f4a261]/[0.35] bg-[#f4a261]/10"
+                      : "border-transparent hover:bg-background/50"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "mt-px font-mono text-[9px] leading-4",
+                      active ? "text-[#f4a261]" : "text-ink-soft/60"
+                    )}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className={cn(
+                      "block min-w-0 text-[11px] font-medium leading-4",
+                      active
+                        ? "text-foreground"
+                        : "text-ink-soft group-hover:text-foreground"
+                    )}
+                  >
+                    {example.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="hidden border-t border-line-soft px-2.5 py-2 xl:block">
+            <p className="text-[9px] leading-relaxed text-ink-soft/60">
+              Click an example to load it. Everything stays editable.
+            </p>
+          </div>
+        </aside>
+
+        <div className="flex h-[58vh] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-6 lg:h-auto lg:min-h-0 xl:col-span-7">
+          <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#f4a261]" />
+              <span className="truncate font-mono text-[11px] text-foreground">
+                {activeExampleId
+                  ? `${activeExample.id}.yeti`
+                  : "playground.yeti"}
               </span>
-              <span className="font-mono">schema.yeti</span>
+              {dirty && (
+                <span className="shrink-0 rounded-full bg-[#f4a261]/[0.12] px-1.5 py-0.5 text-[8px] font-medium uppercase tracking-[0.14em] text-[#f4a261]">
+                  edited
+                </span>
+              )}
+              {pending && (
+                <span className="shrink-0 text-[8px] uppercase tracking-[0.16em] text-ink-soft">
+                  generating
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-1.5">
-              <ActionButton onClick={format} title="Format schema">
-                <Wand2 className="h-3.5 w-3.5" />
-                Format
-              </ActionButton>
-              <ActionButton onClick={reset} title="Restore the sample schema">
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
-              </ActionButton>
+            <div className="flex items-center gap-0.5">
+              <ToolbarButton onClick={format} icon={Wand2} label="Format" />
+              <ToolbarButton
+                onClick={reset}
+                icon={RotateCcw}
+                label="Reset"
+                hideLabel
+              />
             </div>
           </div>
-          <div className="h-[58vh] min-h-[440px] lg:h-[66vh]">
+
+          <div className="min-h-0 flex-1">
             <Editor
               height="100%"
               language={yetiLanguage.id}
@@ -464,14 +584,99 @@ export function Playground() {
               options={baseOptions}
             />
           </div>
+
+          {showProblems && (
+            <div className="border-t border-line-soft bg-background/30">
+              <div className="flex items-center justify-between px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.16em] text-ink-soft">
+                <span>Problems</span>
+                <span className="font-mono text-[9px] normal-case tracking-normal">
+                  {problemCount}
+                </span>
+              </div>
+              {result.diagnostics.length === 0 ? (
+                <div className="flex items-center gap-2 px-3 pb-3 text-xs text-ink-soft">
+                  <Check className="h-3.5 w-3.5 text-emerald-300" />
+                  Schema parses and validates cleanly.
+                </div>
+              ) : (
+                <ul className="max-h-44 divide-y divide-line-soft/60 overflow-auto">
+                  {result.diagnostics.map((diagnostic, index) => (
+                    <li key={`${diagnostic.code ?? "diag"}-${index}`}>
+                      <button
+                        type="button"
+                        onClick={() => focusDiagnostic(diagnostic)}
+                        className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-background/50"
+                      >
+                        {diagnostic.severity === "error" ? (
+                          <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
+                        ) : (
+                          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[11px] leading-snug text-foreground">
+                            {diagnostic.message}
+                          </span>
+                          <span className="mt-0.5 block font-mono text-[9px] text-ink-soft">
+                            {diagnostic.code ? `${diagnostic.code} · ` : ""}
+                            {diagnostic.loc
+                              ? `line ${diagnostic.loc.startLine}:${diagnostic.loc.startColumn}`
+                              : "generator"}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 border-t border-line-soft px-3 py-1 text-[9px] text-ink-soft">
+            <div className="flex items-center gap-3">
+              <span className="font-medium text-foreground/75">Yeti</span>
+              <span>UTF-8</span>
+              <span className="font-mono">
+                Ln {cursor.line}, Col {cursor.column}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowProblems((open) => !open)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-background/50",
+                hasErrors
+                  ? "text-red-300"
+                  : warnings.length > 0
+                    ? "text-amber-300"
+                    : "text-emerald-300"
+              )}
+            >
+              {problemCount === 0 ? (
+                <Check className="h-3 w-3" />
+              ) : (
+                <CircleAlert className="h-3 w-3" />
+              )}
+              <span>
+                {problemCount === 0
+                  ? "No problems"
+                  : `${problemCount} problem${problemCount === 1 ? "" : "s"}`}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-3 w-3 transition-transform",
+                  showProblems && "rotate-180"
+                )}
+              />
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-line-soft bg-surface-2/60 shadow-[0_30px_90px_-70px_rgba(0,0,0,0.95)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
-            <div className="flex items-center gap-2.5 text-xs text-ink-soft">
+        <div className="flex h-[52vh] min-h-[360px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-4 lg:h-auto lg:min-h-0">
+          <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-2">
               <Sparkles
                 className={cn(
-                  "h-3.5 w-3.5",
+                  "h-3.5 w-3.5 shrink-0",
                   hasErrors
                     ? "text-red-300"
                     : warnings.length > 0
@@ -479,52 +684,71 @@ export function Playground() {
                       : "text-emerald-300"
                 )}
               />
-              <span className="font-mono">{outputFile}</span>
+              <span className="truncate font-mono text-[11px] text-foreground">
+                {outputFile}
+              </span>
               {pending && (
-                <span className="text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                <span className="shrink-0 text-[8px] uppercase tracking-[0.16em] text-ink-soft">
                   generating
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="flex rounded-full border border-line-soft p-0.5">
-                {OUTPUT_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setOutputTab(tab.id)}
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide transition-colors",
-                      outputTab === tab.id
-                        ? "bg-foreground text-background"
-                        : "text-ink-soft hover:text-foreground"
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              <ActionButton onClick={share} title="Copy a shareable link">
-                <Link2 className="h-3.5 w-3.5" />
-                Share
-              </ActionButton>
-              <ActionButton
-                onClick={download}
-                title="Download the current output"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download
-              </ActionButton>
-              <ActionButton
+            <div className="flex items-center gap-0.5">
+              <ToolbarButton
                 onClick={() => copy(output, "Output copied")}
-                title="Copy output"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy
-              </ActionButton>
+                icon={Copy}
+                label="Copy"
+                hideLabel
+              />
+              <ToolbarButton
+                onClick={download}
+                icon={Download}
+                label="Download"
+                hideLabel
+              />
             </div>
           </div>
-          <div className="h-[58vh] min-h-[440px] lg:h-[66vh]">
+
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-line-soft px-3 py-1.5">
+            <div className="flex rounded-md border border-line-soft bg-background/30 p-0.5">
+              {OUTPUT_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setOutputTab(tab.id)}
+                  className={cn(
+                    "rounded px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] transition-colors",
+                    outputTab === tab.id
+                      ? "bg-foreground text-background"
+                      : "text-ink-soft hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex rounded-md border border-line-soft bg-background/30 p-0.5">
+              {DIALECTS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setDialect(option.id)}
+                  title={option.label}
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.08em] transition-colors",
+                    dialect === option.id
+                      ? "bg-[#f4a261]/[0.15] text-[#f4a261]"
+                      : "text-ink-soft hover:text-foreground"
+                  )}
+                >
+                  {option.short}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1">
             <Editor
               height="100%"
               language={outputLanguage}
@@ -535,95 +759,98 @@ export function Playground() {
                 ...baseOptions,
                 readOnly: true,
                 domReadOnly: true,
+                lineNumbers: "off",
+                folding: false,
+                glyphMargin: false,
                 renderLineHighlight: "none",
-                lineNumbersMinChars: 4,
+                lineNumbersMinChars: 0,
               }}
             />
           </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-line-soft px-3 py-1 text-[9px] text-ink-soft">
+            <div className="flex items-center gap-3">
+              <span className="font-medium text-foreground/75">
+                {outputLanguage === "typescript"
+                  ? "TypeScript"
+                  : outputLanguage.toUpperCase()}
+              </span>
+              <span>{outputLines} lines</span>
+            </div>
+            <span className="font-mono">{output.length} B</span>
+          </div>
         </div>
       </div>
-
-      <section className="mt-4 overflow-hidden rounded-2xl border border-line-soft bg-surface-2/60">
-        <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5">
-          <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-ink-soft">
-            Diagnostics
-          </span>
-          <span
-            className={cn(
-              "text-xs",
-              hasErrors
-                ? "text-red-300"
-                : warnings.length > 0
-                  ? "text-amber-300"
-                  : "text-emerald-300"
-            )}
-          >
-            {hasErrors
-              ? `${errors.length} error${errors.length === 1 ? "" : "s"}`
-              : warnings.length > 0
-                ? `${warnings.length} warning${warnings.length === 1 ? "" : "s"}`
-                : "No problems"}
-          </span>
-        </div>
-
-        {result.diagnostics.length === 0 ? (
-          <div className="flex items-center gap-2 px-4 py-4 text-sm text-ink-soft">
-            <Check className="h-4 w-4 text-emerald-300" />
-            Schema parses and validates cleanly.
-          </div>
-        ) : (
-          <ul className="max-h-56 divide-y divide-line-soft/70 overflow-auto">
-            {result.diagnostics.map((diagnostic, index) => (
-              <li key={`${diagnostic.code ?? "diag"}-${index}`}>
-                <button
-                  type="button"
-                  onClick={() => focusDiagnostic(diagnostic)}
-                  className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-background/40"
-                >
-                  {diagnostic.severity === "error" ? (
-                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
-                  ) : (
-                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-foreground">
-                      {diagnostic.message}
-                    </span>
-                    <span className="mt-0.5 block font-mono text-[11px] text-ink-soft">
-                      {diagnostic.code ? `${diagnostic.code} · ` : ""}
-                      {diagnostic.loc
-                        ? `line ${diagnostic.loc.startLine}:${diagnostic.loc.startColumn}`
-                        : "generator"}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </section>
   );
 }
 
-function ActionButton({
+function HeaderLink({
+  href,
+  icon: Icon,
+  children,
+}: {
+  href: string;
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={typeof children === "string" ? children : undefined}
+      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium text-ink-soft transition-colors hover:bg-background/60 hover:text-foreground"
+    >
+      <Icon className="h-3.5 w-3.5" />
+      <span className="hidden sm:inline">{children}</span>
+    </a>
+  );
+}
+
+function HeaderButton({
   onClick,
-  title,
+  icon: Icon,
   children,
 }: {
   onClick: () => void;
-  title: string;
+  icon: LucideIcon;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      title={title}
-      aria-label={title}
-      className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-background/50 px-2.5 py-1.5 text-[11px] font-medium text-ink-soft transition-colors hover:border-foreground/20 hover:text-foreground"
+      aria-label={typeof children === "string" ? children : undefined}
+      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium text-ink-soft transition-colors hover:bg-background/60 hover:text-foreground"
     >
-      {children}
+      <Icon className="h-3.5 w-3.5" />
+      <span className="hidden sm:inline">{children}</span>
+    </button>
+  );
+}
+
+function ToolbarButton({
+  onClick,
+  icon: Icon,
+  label,
+  hideLabel,
+}: {
+  onClick: () => void;
+  icon: LucideIcon;
+  label: string;
+  hideLabel?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-1 text-[9px] font-medium text-ink-soft transition-colors hover:border-line-soft hover:bg-background/50 hover:text-foreground"
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {!hideLabel && <span className="hidden sm:inline">{label}</span>}
     </button>
   );
 }

@@ -1,8 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { compile, DIALECTS } from "../compile";
+import { EXAMPLES } from "../examples";
 import { sampleSchema } from "../sample";
 
 describe("playground compiler", () => {
+  it("compiles every example for PostgreSQL", () => {
+    for (const example of EXAMPLES) {
+      const result = compile(example.source, "postgres");
+
+      expect(result.diagnostics, example.id).toEqual([]);
+      expect(result.sql.length, example.id).toBeGreaterThan(0);
+      expect(result.types.length, example.id).toBeGreaterThan(0);
+      expect(result.zod.length, example.id).toBeGreaterThan(0);
+    }
+  });
   it("compiles the sample for every dialect", () => {
     for (const dialect of DIALECTS) {
       const result = compile(sampleSchema, dialect.id);

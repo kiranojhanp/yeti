@@ -7,10 +7,10 @@ import { generateTypes, generateZod } from "@yeti/ts";
 import { validate } from "@yeti/validate";
 
 export const DIALECTS = [
-  { id: "postgres", label: "PostgreSQL", file: "postgres.sql" },
-  { id: "mysql", label: "MySQL", file: "mysql.sql" },
-  { id: "sqlite", label: "SQLite", file: "sqlite.sql" },
-  { id: "mssql", label: "SQL Server", file: "mssql.sql" },
+  { id: "postgres", label: "PostgreSQL", short: "PG", file: "postgres.sql" },
+  { id: "mysql", label: "MySQL", short: "MySQL", file: "mysql.sql" },
+  { id: "sqlite", label: "SQLite", short: "SQLite", file: "sqlite.sql" },
+  { id: "mssql", label: "SQL Server", short: "MSSQL", file: "mssql.sql" },
 ] as const;
 
 export type Dialect = (typeof DIALECTS)[number]["id"];
