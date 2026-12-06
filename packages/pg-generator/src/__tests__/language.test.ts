@@ -85,7 +85,7 @@ describe("entity-level constraints, map, and note", () => {
     expect(sql).toContain("CHECK (debt >= 0)");
     expect(sql).toContain('"email_address" VARCHAR(255)');
     expect(sql).toContain(
-      'CREATE INDEX ON "app"."bookings_tbl" ("country");'
+      'CREATE INDEX "bookings_tbl_country_idx" ON "app"."bookings_tbl" ("country");'
     );
     expect(sql).toContain(
       `COMMENT ON TABLE "app"."bookings_tbl" IS 'bookings table';`

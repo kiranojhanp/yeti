@@ -15,3 +15,5 @@ export class PostgresGenerator extends BaseSQLGenerator {
     return true;
   }
 }
+
+export { PostgresDialect, PostgresTemplates };

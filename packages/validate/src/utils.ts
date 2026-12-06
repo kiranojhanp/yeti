@@ -17,6 +17,7 @@ export const KNOWN_ATTRIBUTES = new Set([
   "check",
   "note",
   "map",
+  "renamed_from",
   "not_null",
   "null",
 ]);

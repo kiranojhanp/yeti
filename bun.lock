@@ -46,6 +46,7 @@
         "yeti": "./dist/index.js",
       },
       "dependencies": {
+        "@yeti/diff": "*",
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
         "@yeti/sqlite-generator": "*",
@@ -53,6 +54,22 @@
         "commander": "^12.1.0",
       },
       "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
+      },
+    },
+    "packages/diff": {
+      "name": "@yeti/diff",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/parse": "*",
+        "@yeti/pg-generator": "*",
+      },
+      "devDependencies": {
+        "@electric-sql/pglite": "^0.6.1",
         "@types/bun": "latest",
         "@yeti/typescript-config": "*",
         "tsup": "^8.3.5",
@@ -768,6 +785,8 @@
     "@vitest/utils": ["@vitest/utils@4.0.18", "", { "dependencies": { "@vitest/pretty-format": "4.0.18", "tinyrainbow": "^3.0.3" } }, "sha512-msMRKLMVLWygpK3u2Hybgi4MNjcYJvwTb0Ru09+fOyCXIgT5raYP041DRRdiJiI3k/2U6SEbAETB3YtBrUkCFA=="],
 
     "@yeti/cli": ["@yeti/cli@workspace:packages/cli"],
+
+    "@yeti/diff": ["@yeti/diff@workspace:packages/diff"],
 
     "@yeti/generator": ["@yeti/generator@workspace:packages/generator"],
 

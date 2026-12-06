@@ -159,7 +159,9 @@ describe("field indexes", () => {
 
     const sql = new PostgresGenerator().generateSQL(ast);
 
-    expect(sql).toContain('CREATE INDEX ON "app"."users" ("email");');
+    expect(sql).toContain(
+      'CREATE INDEX "users_email_idx" ON "app"."users" ("email");'
+    );
   });
 
   it("does not emit @unique as a separate index", () => {

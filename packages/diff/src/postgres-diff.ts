@@ -1,0 +1,935 @@
+import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import { PostgresDialect, PostgresGenerator } from "@yeti/pg-generator";
+
+export interface DiffStatement {
+  sql: string;
+  phase: number;
+  destructive?: boolean;
+  description: string;
+}
+
+export interface DiffDiagnostic {
+  code: string;
+  message: string;
+  severity: "error" | "warning";
+}
+
+export interface DiffResult {
+  statements: DiffStatement[];
+  diagnostics: DiffDiagnostic[];
+}
+
+const dialect = new PostgresDialect();
+
+const PHASE = {
+  dropForeignKeys: 10,
+  dropIndexes: 20,
+  dropConstraints: 30,
+  dropColumns: 40,
+  dropTables: 50,
+  dropEnums: 60,
+  createSchemas: 70,
+  createEnums: 80,
+  createTables: 90,
+  renameTables: 100,
+  renameColumns: 110,
+  alterColumns: 120,
+  addColumns: 130,
+  addConstraints: 140,
+  addIndexes: 150,
+  addForeignKeys: 160,
+  comments: 170,
+} as const;
+
+function q(identifier: string): string {
+  return dialect.quoteIdentifier(identifier);
+}
+
+function quoteString(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+function attrParam(
+  attributes: Attribute[] | undefined,
+  name: string
+): string | undefined {
+  const attr = attributes?.find(
+    (candidate) => candidate.name.toLowerCase() === name
+  );
+  return attr?.params?.[0];
+}
+
+function hasAttr(field: Field, name: string): boolean {
+  return field.attributes.some(
+    (attr) => attr.name.toLowerCase() === name
+  );
+}
+
+function physicalTable(entity: Entity): string {
+  return attrParam(entity.attributes, "map") ?? entity.name;
+}
+
+function physicalField(field: Field): string {
+  return attrParam(field.attributes, "map") ?? field.name;
+}
+
+function physicalColumns(entity: Entity, columns: string[]): string[] {
+  return columns.map((column) => {
+    const field = entity.fields.find(
+      (candidate) => candidate.name === column
+    );
+    return field ? physicalField(field) : column;
+  });
+}
+
+function findEnum(namespace: Namespace, type: string): Enum | undefined {
+  return namespace.enums.find(
+    (enumDef) => enumDef.name.toLowerCase() === type.toLowerCase()
+  );
+}
+
+function typeSql(namespace: Namespace, field: Field): string {
+  const normalized = field.type.toLowerCase();
+  let resolved: string;
+
+  if (normalized === "serial") {
+    resolved = dialect.serialType;
+  } else {
+    const enumDef = findEnum(namespace, field.type);
+    if (enumDef) {
+      resolved = `${q(namespace.name)}.${q(enumDef.name)}`;
+    } else {
+      resolved =
+        dialect.typeMap.get(normalized) ?? field.type.toUpperCase();
+    }
+  }
+
+  if (field.typeArgs && field.typeArgs.length > 0) {
+    resolved = resolved.replace(/\([^)]*\)$/, "");
+    resolved += `(${field.typeArgs.join(", ")})`;
+  }
+
+  if (field.isArray) {
+    resolved += "[]";
+  }
+
+  return resolved;
+}
+
+function columnSql(namespace: Namespace, field: Field): string {
+  const parts = [q(physicalField(field)), typeSql(namespace, field)];
+
+  for (const attr of field.attributes) {
+    const constraint = dialect.generateConstraint(attr, field.type);
+    if (constraint) parts.push(constraint);
+  }
+
+  if (field.nullability === "not_null") {
+    parts.push("NOT NULL");
+  }
+
+  return parts.join(" ");
+}
+
+function defaultConstraint(field: Field): string | null {
+  const attr = field.attributes.find(
+    (candidate) => candidate.name.toLowerCase() === "default"
+  );
+  return attr ? dialect.generateDefaultConstraint(attr.params[0]) : null;
+}
+
+function indexName(tableName: string, columns: string[]): string {
+  const base = `${tableName}_${columns.join("_")}`
+    .replace(/"/g, "")
+    .replace(/[^A-Za-z0-9_]/g, "_");
+  return `${base}_idx`;
+}
+
+function parseReference(
+  reference: string
+): { namespace?: string; table: string; column: string } | null {
+  const match = reference.match(
+    /^>\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2})$/
+  );
+  if (!match) return null;
+
+  const parts = match[1].split(".");
+  return parts.length === 3
+    ? { namespace: parts[0], table: parts[1], column: parts[2] }
+    : { table: parts[0], column: parts[1] };
+}
+
+function parseOptions(params: string[]): Map<string, string> {
+  const options = new Map<string, string>();
+
+  for (const param of params) {
+    const match = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/);
+    if (match) {
+      options.set(match[1].toLowerCase(), match[2].trim());
+    }
+  }
+
+  return options;
+}
+
+function normalizeAction(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+
+  const normalized = value.toLowerCase().replace(/[\s_]+/g, "");
+  const actions: Record<string, string> = {
+    cascade: "CASCADE",
+    restrict: "RESTRICT",
+    setnull: "SET NULL",
+    setdefault: "SET DEFAULT",
+    noaction: "NO ACTION",
+  };
+
+  return actions[normalized];
+}
+
+function createEnumSql(namespace: string, enumDef: Enum): string {
+  return `CREATE TYPE ${q(namespace)}.${q(enumDef.name)} AS ENUM (${enumDef.values
+    .map(quoteString)
+    .join(", ")});`;
+}
+
+function constraintSignature(entity: Entity, name: string): string {
+  return (entity.attributes ?? [])
+    .filter((attr) => attr.name.toLowerCase() === name)
+    .map((attr) => attr.params.join(","))
+    .sort()
+    .join("|");
+}
+
+interface FkDefinition {
+  key: string;
+  namespace: string;
+  sourceTablePhysical: string;
+  sourceFieldPhysical: string;
+  targetNamespace: string;
+  targetTablePhysical: string;
+  targetColumnPhysical: string;
+  onDelete: string;
+  onUpdate?: string;
+}
+
+function collectForeignKeys(
+  ast: Namespace[]
+): Map<string, FkDefinition> {
+  const namespaces = new Map(ast.map((namespace) => [namespace.name, namespace]));
+  const definitions = new Map<string, FkDefinition>();
+
+  for (const namespace of ast) {
+    for (const entity of namespace.entities) {
+      for (const field of entity.fields) {
+        const fk = field.attributes.find(
+          (attr) => attr.name.toLowerCase() === "fk"
+        );
+        if (!fk) continue;
+
+        const reference = fk.params.find((param) =>
+          param.trim().startsWith(">")
+        );
+        if (!reference) continue;
+
+        const parsed = parseReference(reference);
+        if (!parsed) continue;
+
+        const targetNamespaceName = parsed.namespace ?? namespace.name;
+        const targetNamespace = namespaces.get(targetNamespaceName);
+        if (!targetNamespace) continue;
+
+        const targetEntity = targetNamespace.entities.find(
+          (candidate) => candidate.name === parsed.table
+        );
+        if (!targetEntity) continue;
+
+        const targetField = targetEntity.fields.find(
+          (candidate) => candidate.name === parsed.column
+        );
+        if (!targetField) continue;
+
+        const options = parseOptions(fk.params);
+        const key = `${namespace.name}.${entity.name}.${field.name}`;
+
+        definitions.set(key, {
+          key,
+          namespace: namespace.name,
+          sourceTablePhysical: physicalTable(entity),
+          sourceFieldPhysical: physicalField(field),
+          targetNamespace: targetNamespaceName,
+          targetTablePhysical: physicalTable(targetEntity),
+          targetColumnPhysical: physicalField(targetField),
+          onDelete: normalizeAction(options.get("ondelete")) ?? "SET NULL",
+          onUpdate: normalizeAction(options.get("onupdate")),
+        });
+      }
+    }
+  }
+
+  return definitions;
+}
+
+function fkSignature(definition: FkDefinition): string {
+  return [
+    definition.targetNamespace,
+    definition.targetTablePhysical,
+    definition.targetColumnPhysical,
+    definition.onDelete,
+    definition.onUpdate ?? "",
+  ].join("|");
+}
+
+function dropFkSql(definition: FkDefinition): string {
+  return (
+    `ALTER TABLE ${q(definition.namespace)}.${q(definition.sourceTablePhysical)} ` +
+    `DROP CONSTRAINT ${q(definition.sourceFieldPhysical)};`
+  );
+}
+
+function addFkSql(definition: FkDefinition): string {
+  const onUpdate = definition.onUpdate
+    ? ` ON UPDATE ${definition.onUpdate}`
+    : "";
+
+  return (
+    `ALTER TABLE ${q(definition.namespace)}.${q(definition.sourceTablePhysical)} ` +
+    `ADD CONSTRAINT ${q(definition.sourceFieldPhysical)} ` +
+    `FOREIGN KEY (${q(definition.sourceFieldPhysical)}) ` +
+    `REFERENCES ${q(definition.targetNamespace)}.${q(definition.targetTablePhysical)} ` +
+    `(${q(definition.targetColumnPhysical)}) ` +
+    `ON DELETE ${definition.onDelete}${onUpdate};`
+  );
+}
+
+export function diffPostgres(
+  oldAst: Namespace[],
+  newAst: Namespace[]
+): DiffResult {
+  const statements: DiffStatement[] = [];
+  const diagnostics: DiffDiagnostic[] = [];
+  const oldNamespaces = new Map(oldAst.map((namespace) => [namespace.name, namespace]));
+  const newNamespaces = new Map(newAst.map((namespace) => [namespace.name, namespace]));
+
+  // Removed namespaces
+  for (const namespace of oldAst) {
+    if (!newNamespaces.has(namespace.name)) {
+      statements.push({
+        sql: `DROP SCHEMA IF EXISTS ${q(namespace.name)} CASCADE;`,
+        phase: PHASE.dropTables,
+        destructive: true,
+        description: `Drop namespace "${namespace.name}"`,
+      });
+    }
+  }
+
+  // New schemas
+  for (const namespace of newAst) {
+    if (!oldNamespaces.has(namespace.name)) {
+      statements.push({
+        sql: `CREATE SCHEMA IF NOT EXISTS ${q(namespace.name)};`,
+        phase: PHASE.createSchemas,
+        description: `Create namespace "${namespace.name}"`,
+      });
+    }
+  }
+
+  // Enums
+  for (const namespace of newAst) {
+    const oldNamespace = oldNamespaces.get(namespace.name);
+    const oldEnums = new Map(
+      (oldNamespace?.enums ?? []).map((enumDef) => [enumDef.name, enumDef])
+    );
+    const newEnumNames = new Set(namespace.enums.map((enumDef) => enumDef.name));
+
+    for (const enumDef of namespace.enums) {
+      const oldEnum = oldEnums.get(enumDef.name);
+
+      if (!oldEnum) {
+        statements.push({
+          sql: createEnumSql(namespace.name, enumDef),
+          phase: PHASE.createEnums,
+          description: `Create enum "${namespace.name}.${enumDef.name}"`,
+        });
+        continue;
+      }
+
+      const isPrefix = oldEnum.values.every(
+        (value, index) => enumDef.values[index] === value
+      );
+
+      if (!isPrefix) {
+        diagnostics.push({
+          code: "DIFF.ENUM_VALUES_CHANGED",
+          message: `Enum "${namespace.name}.${enumDef.name}" removed or reordered values. PostgreSQL cannot do this in place; recreate the type manually.`,
+          severity: "error",
+        });
+        continue;
+      }
+
+      for (const value of enumDef.values.slice(oldEnum.values.length)) {
+        statements.push({
+          sql: `ALTER TYPE ${q(namespace.name)}.${q(enumDef.name)} ADD VALUE IF NOT EXISTS ${quoteString(value)};`,
+          phase: PHASE.alterColumns,
+          description: `Add enum value "${value}" to "${namespace.name}.${enumDef.name}"`,
+        });
+      }
+    }
+
+    for (const oldEnum of oldNamespace?.enums ?? []) {
+      if (newEnumNames.has(oldEnum.name)) continue;
+
+      const inUse = namespace.entities.some((entity) =>
+        entity.fields.some(
+          (field) => field.type.toLowerCase() === oldEnum.name.toLowerCase()
+        )
+      );
+
+      if (inUse) {
+        diagnostics.push({
+          code: "DIFF.ENUM_IN_USE",
+          message: `Enum "${namespace.name}.${oldEnum.name}" is still referenced by a field`,
+          severity: "error",
+        });
+        continue;
+      }
+
+      statements.push({
+        sql: `DROP TYPE IF EXISTS ${q(namespace.name)}.${q(oldEnum.name)};`,
+        phase: PHASE.dropEnums,
+        destructive: true,
+        description: `Drop enum "${namespace.name}.${oldEnum.name}"`,
+      });
+    }
+  }
+
+  // Entities
+  const newEntitiesByNamespace = new Map<string, Entity[]>();
+
+  for (const namespace of newAst) {
+    const oldNamespace = oldNamespaces.get(namespace.name);
+
+    if (!oldNamespace) {
+      newEntitiesByNamespace.set(namespace.name, [...namespace.entities]);
+      continue;
+    }
+
+    const oldEntities = new Map(
+      oldNamespace.entities.map((entity) => [entity.name, entity])
+    );
+    const newEntities = new Map(
+      namespace.entities.map((entity) => [entity.name, entity])
+    );
+    const renamedOld = new Set<string>();
+    const renamedNew = new Set<string>();
+
+    for (const newEntity of namespace.entities) {
+      const from = attrParam(newEntity.attributes, "renamed_from");
+      if (!from) continue;
+
+      const oldEntity =
+        oldEntities.get(from) ??
+        oldNamespace.entities.find(
+          (candidate) => physicalTable(candidate) === from
+        );
+
+      if (!oldEntity) {
+        diagnostics.push({
+          code: "DIFF.RENAME_SOURCE_NOT_FOUND",
+          message: `@renamed_from "${from}" on entity "${newEntity.name}" does not match an entity in "${namespace.name}"`,
+          severity: "error",
+        });
+        continue;
+      }
+
+      renamedOld.add(oldEntity.name);
+      renamedNew.add(newEntity.name);
+
+      const oldPhysical = physicalTable(oldEntity);
+      const newPhysical = physicalTable(newEntity);
+
+      if (oldPhysical !== newPhysical) {
+        statements.push({
+          sql: `ALTER TABLE ${q(namespace.name)}.${q(oldPhysical)} RENAME TO ${q(newPhysical)};`,
+          phase: PHASE.renameTables,
+          description: `Rename table "${oldPhysical}" to "${newPhysical}"`,
+        });
+      }
+    }
+
+    for (const oldEntity of oldNamespace.entities) {
+      if (
+        !newEntities.has(oldEntity.name) &&
+        !renamedOld.has(oldEntity.name)
+      ) {
+        statements.push({
+          sql: `DROP TABLE ${q(namespace.name)}.${q(physicalTable(oldEntity))};`,
+          phase: PHASE.dropTables,
+          destructive: true,
+          description: `Drop table "${namespace.name}.${physicalTable(oldEntity)}"`,
+        });
+      }
+    }
+
+    const added = namespace.entities.filter(
+      (entity) => !oldEntities.has(entity.name) && !renamedNew.has(entity.name)
+    );
+    if (added.length > 0) {
+      newEntitiesByNamespace.set(namespace.name, added);
+    }
+
+    for (const newEntity of namespace.entities) {
+      const from = attrParam(newEntity.attributes, "renamed_from");
+      const oldEntity =
+        oldEntities.get(newEntity.name) ??
+        (from ? oldEntities.get(from) : undefined);
+
+      if (!oldEntity) continue;
+
+      diffEntity(
+        namespace,
+        oldNamespace,
+        oldEntity,
+        newEntity,
+        statements,
+        diagnostics
+      );
+    }
+  }
+
+  // New entities
+  for (const [namespaceName, entities] of newEntitiesByNamespace) {
+    const namespace = newNamespaces.get(namespaceName);
+    if (!namespace || entities.length === 0) continue;
+
+    const miniAst: Namespace[] = [
+      { name: namespaceName, entities, enums: namespace.enums },
+    ];
+
+    const generated = new PostgresGenerator()
+      .generateSQL(miniAst)
+      .split("\n")
+      .filter(
+        (line) =>
+          !line.startsWith("CREATE TYPE ") &&
+          !line.startsWith("CREATE SCHEMA ") &&
+          !line.startsWith("ALTER TABLE ")
+      )
+      .join("\n")
+      .trim();
+
+    if (generated) {
+      statements.push({
+        sql: generated,
+        phase: PHASE.createTables,
+        description: `Create new tables in "${namespaceName}"`,
+      });
+    }
+  }
+
+  // Foreign keys
+  const oldForeignKeys = collectForeignKeys(oldAst);
+  const newForeignKeys = collectForeignKeys(newAst);
+
+  for (const [key, oldFk] of oldForeignKeys) {
+    const newFk = newForeignKeys.get(key);
+    if (!newFk || fkSignature(oldFk) !== fkSignature(newFk)) {
+      statements.push({
+        sql: dropFkSql(oldFk),
+        phase: PHASE.dropForeignKeys,
+        description: `Drop foreign key on "${key}"`,
+      });
+    }
+  }
+
+  for (const [key, newFk] of newForeignKeys) {
+    const oldFk = oldForeignKeys.get(key);
+    if (!oldFk || fkSignature(oldFk) !== fkSignature(newFk)) {
+      statements.push({
+        sql: addFkSql(newFk),
+        phase: PHASE.addForeignKeys,
+        description: `Add foreign key on "${key}"`,
+      });
+    }
+  }
+
+  statements.sort((a, b) => a.phase - b.phase);
+
+  return { statements, diagnostics };
+}
+
+function diffEntity(
+  namespace: Namespace,
+  oldNamespace: Namespace,
+  oldEntity: Entity,
+  newEntity: Entity,
+  statements: DiffStatement[],
+  diagnostics: DiffDiagnostic[]
+): void {
+  const oldPhysicalTable = physicalTable(oldEntity);
+  const newPhysicalTable = physicalTable(newEntity);
+
+  if (oldPhysicalTable !== newPhysicalTable) {
+    const from = attrParam(newEntity.attributes, "renamed_from");
+    if (from !== oldPhysicalTable && from !== oldEntity.name) {
+      diagnostics.push({
+        code: "DIFF.PHYSICAL_TABLE_CHANGED",
+        message: `Table "${oldEntity.name}" changed its physical name to "${newPhysicalTable}" without @renamed_from`,
+        severity: "error",
+      });
+      return;
+    }
+  }
+
+  diffEntityConstraints(
+    namespace.name,
+    oldEntity,
+    newEntity,
+    oldPhysicalTable,
+    newPhysicalTable,
+    statements,
+    diagnostics
+  );
+
+  const oldNote = attrParam(oldEntity.attributes, "note");
+  const newNote = attrParam(newEntity.attributes, "note");
+
+  if (oldNote !== newNote) {
+    statements.push({
+      sql: `COMMENT ON TABLE ${q(namespace.name)}.${q(newPhysicalTable)} IS ${newNote ? quoteString(newNote) : "NULL"};`,
+      phase: PHASE.comments,
+      description: `Update comment on table "${newPhysicalTable}"`,
+    });
+  }
+
+  const oldFields = new Map(oldEntity.fields.map((field) => [field.name, field]));
+  const newFields = new Map(newEntity.fields.map((field) => [field.name, field]));
+  const renamedOld = new Set<string>();
+  const renamedNew = new Set<string>();
+
+  for (const newField of newEntity.fields) {
+    const from = attrParam(newField.attributes, "renamed_from");
+    if (!from) continue;
+
+    const oldField =
+      oldFields.get(from) ??
+      oldEntity.fields.find((candidate) => physicalField(candidate) === from);
+
+    if (!oldField) {
+      diagnostics.push({
+        code: "DIFF.RENAME_SOURCE_NOT_FOUND",
+        message: `@renamed_from "${from}" on field "${newEntity.name}.${newField.name}" does not match a field`,
+        severity: "error",
+      });
+      continue;
+    }
+
+    renamedOld.add(oldField.name);
+    renamedNew.add(newField.name);
+
+    const oldPhysical = physicalField(oldField);
+    const newPhysical = physicalField(newField);
+
+    if (oldPhysical !== newPhysical) {
+      statements.push({
+        sql: `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} RENAME COLUMN ${q(oldPhysical)} TO ${q(newPhysical)};`,
+        phase: PHASE.renameColumns,
+        description: `Rename column "${oldPhysical}" to "${newPhysical}"`,
+      });
+    }
+  }
+
+  for (const oldField of oldEntity.fields) {
+    if (!newFields.has(oldField.name) && !renamedOld.has(oldField.name)) {
+      statements.push({
+        sql: `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} DROP COLUMN ${q(physicalField(oldField))};`,
+        phase: PHASE.dropColumns,
+        destructive: true,
+        description: `Drop column "${newPhysicalTable}.${physicalField(oldField)}"`,
+      });
+    }
+  }
+
+  for (const newField of newEntity.fields) {
+    if (oldFields.has(newField.name) || renamedNew.has(newField.name)) {
+      continue;
+    }
+
+    if (
+      newField.nullability === "not_null" &&
+      !hasAttr(newField, "default")
+    ) {
+      diagnostics.push({
+        code: "DIFF.NOT_NULL_WITHOUT_DEFAULT",
+        message: `Column "${newEntity.name}.${newField.name}" is NOT NULL without a default; adding it will fail on non-empty tables`,
+        severity: "warning",
+      });
+    }
+
+    statements.push({
+      sql: `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ADD COLUMN ${columnSql(namespace, newField)};`,
+      phase: PHASE.addColumns,
+      description: `Add column "${newPhysicalTable}.${physicalField(newField)}"`,
+    });
+
+    if (hasAttr(newField, "index")) {
+      const physical = physicalField(newField);
+      statements.push({
+        sql: `CREATE INDEX ${q(indexName(newPhysicalTable, [physical]))} ON ${q(namespace.name)}.${q(newPhysicalTable)} (${q(physical)});`,
+        phase: PHASE.addIndexes,
+        description: `Create index on "${newPhysicalTable}.${physical}"`,
+      });
+    }
+  }
+
+  for (const newField of newEntity.fields) {
+    const from = attrParam(newField.attributes, "renamed_from");
+    const oldField =
+      oldFields.get(newField.name) ??
+      (from ? oldFields.get(from) : undefined);
+
+    if (!oldField) continue;
+
+    diffField(
+      namespace,
+      oldNamespace,
+      oldEntity,
+      newEntity,
+      oldField,
+      newField,
+      oldPhysicalTable,
+      newPhysicalTable,
+      statements,
+      diagnostics
+    );
+  }
+}
+
+function diffField(
+  namespace: Namespace,
+  oldNamespace: Namespace,
+  oldEntity: Entity,
+  newEntity: Entity,
+  oldField: Field,
+  newField: Field,
+  oldPhysicalTable: string,
+  newPhysicalTable: string,
+  statements: DiffStatement[],
+  diagnostics: DiffDiagnostic[]
+): void {
+  const oldPhysical = physicalField(oldField);
+  const newPhysical = physicalField(newField);
+
+  if (oldPhysical !== newPhysical) {
+    const from = attrParam(newField.attributes, "renamed_from");
+    if (from !== oldPhysical && from !== oldField.name) {
+      diagnostics.push({
+        code: "DIFF.PHYSICAL_COLUMN_CHANGED",
+        message: `Column "${oldEntity.name}.${oldField.name}" changed its physical name to "${newPhysical}" without @renamed_from`,
+        severity: "error",
+      });
+      return;
+    }
+  }
+
+  const oldType = typeSql(oldNamespace, oldField);
+  const newType = typeSql(namespace, newField);
+
+  if (oldType !== newType) {
+    statements.push({
+      sql:
+        `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+        `ALTER COLUMN ${q(newPhysical)} TYPE ${newType} ` +
+        `USING ${q(newPhysical)}::${newType};`,
+      phase: PHASE.alterColumns,
+      destructive: true,
+      description: `Change type of "${newPhysicalTable}.${newPhysical}"`,
+    });
+  }
+
+  const oldNotNull = oldField.nullability === "not_null";
+  const newNotNull = newField.nullability === "not_null";
+
+  if (oldNotNull !== newNotNull) {
+    statements.push({
+      sql:
+        `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+        `ALTER COLUMN ${q(newPhysical)} ${newNotNull ? "SET NOT NULL" : "DROP NOT NULL"};`,
+      phase: PHASE.alterColumns,
+      destructive: newNotNull,
+      description: `${newNotNull ? "Set" : "Drop"} NOT NULL on "${newPhysicalTable}.${newPhysical}"`,
+    });
+  }
+
+  const oldDefault = defaultConstraint(oldField);
+  const newDefault = defaultConstraint(newField);
+
+  if (oldDefault !== newDefault) {
+    if (newDefault) {
+      statements.push({
+        sql:
+          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `ALTER COLUMN ${q(newPhysical)} SET ${newDefault};`,
+        phase: PHASE.alterColumns,
+        description: `Set default on "${newPhysicalTable}.${newPhysical}"`,
+      });
+    } else {
+      statements.push({
+        sql:
+          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `ALTER COLUMN ${q(newPhysical)} DROP DEFAULT;`,
+        phase: PHASE.alterColumns,
+        description: `Drop default on "${newPhysicalTable}.${newPhysical}"`,
+      });
+    }
+  }
+
+  const oldUnique = hasAttr(oldField, "unique");
+  const newUnique = hasAttr(newField, "unique");
+
+  if (oldUnique !== newUnique) {
+    if (oldUnique) {
+      statements.push({
+        sql:
+          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `DROP CONSTRAINT ${q(`${oldPhysicalTable}_${oldPhysical}_key`)};`,
+        phase: PHASE.dropConstraints,
+        description: `Drop unique constraint on "${newPhysicalTable}.${newPhysical}"`,
+      });
+    }
+
+    if (newUnique) {
+      statements.push({
+        sql:
+          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `ADD CONSTRAINT ${q(`${newPhysicalTable}_${newPhysical}_key`)} ` +
+          `UNIQUE (${q(newPhysical)});`,
+        phase: PHASE.addConstraints,
+        description: `Add unique constraint on "${newPhysicalTable}.${newPhysical}"`,
+      });
+    }
+  }
+
+  const oldPk = hasAttr(oldField, "pk");
+  const newPk = hasAttr(newField, "pk");
+  const oldCompositePk = (oldEntity.attributes ?? []).some(
+    (attr) => attr.name.toLowerCase() === "primary_key"
+  );
+  const newCompositePk = (newEntity.attributes ?? []).some(
+    (attr) => attr.name.toLowerCase() === "primary_key"
+  );
+
+  if (!oldCompositePk && !newCompositePk && oldPk !== newPk) {
+    if (oldPk) {
+      statements.push({
+        sql:
+          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `DROP CONSTRAINT ${q(`${oldPhysicalTable}_pkey`)};`,
+        phase: PHASE.dropConstraints,
+        destructive: true,
+        description: `Drop primary key on "${newPhysicalTable}"`,
+      });
+    }
+
+    if (newPk) {
+      statements.push({
+        sql:
+          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `ADD CONSTRAINT ${q(`${newPhysicalTable}_pkey`)} ` +
+          `PRIMARY KEY (${q(newPhysical)});`,
+        phase: PHASE.addConstraints,
+        destructive: true,
+        description: `Add primary key on "${newPhysicalTable}.${newPhysical}"`,
+      });
+    }
+  }
+
+  const oldIndex = hasAttr(oldField, "index");
+  const newIndex = hasAttr(newField, "index");
+
+  if (oldIndex !== newIndex) {
+    if (oldIndex) {
+      statements.push({
+        sql: `DROP INDEX IF EXISTS ${q(namespace.name)}.${q(indexName(oldPhysicalTable, [oldPhysical]))};`,
+        phase: PHASE.dropIndexes,
+        description: `Drop index on "${oldPhysicalTable}.${oldPhysical}"`,
+      });
+    }
+
+    if (newIndex) {
+      statements.push({
+        sql: `CREATE INDEX ${q(indexName(newPhysicalTable, [newPhysical]))} ON ${q(namespace.name)}.${q(newPhysicalTable)} (${q(newPhysical)});`,
+        phase: PHASE.addIndexes,
+        description: `Create index on "${newPhysicalTable}.${newPhysical}"`,
+      });
+    }
+  }
+
+  const oldNote = attrParam(oldField.attributes, "note");
+  const newNote = attrParam(newField.attributes, "note");
+
+  if (oldNote !== newNote) {
+    statements.push({
+      sql: `COMMENT ON COLUMN ${q(namespace.name)}.${q(newPhysicalTable)}.${q(newPhysical)} IS ${newNote ? quoteString(newNote) : "NULL"};`,
+      phase: PHASE.comments,
+      description: `Update comment on "${newPhysicalTable}.${newPhysical}"`,
+    });
+  }
+}
+
+function diffEntityConstraints(
+  namespaceName: string,
+  oldEntity: Entity,
+  newEntity: Entity,
+  oldPhysicalTable: string,
+  newPhysicalTable: string,
+  statements: DiffStatement[],
+  diagnostics: DiffDiagnostic[]
+): void {
+  const oldIndexes = (oldEntity.attributes ?? []).filter(
+    (attr) => attr.name.toLowerCase() === "index"
+  );
+  const newIndexes = (newEntity.attributes ?? []).filter(
+    (attr) => attr.name.toLowerCase() === "index"
+  );
+
+  const oldKeys = new Set(oldIndexes.map((attr) => attr.params.join(",")));
+  const newKeys = new Set(newIndexes.map((attr) => attr.params.join(",")));
+
+  for (const attr of oldIndexes) {
+    const key = attr.params.join(",");
+    if (newKeys.has(key)) continue;
+
+    const columns = physicalColumns(oldEntity, attr.params);
+    statements.push({
+      sql: `DROP INDEX IF EXISTS ${q(namespaceName)}.${q(indexName(oldPhysicalTable, columns))};`,
+      phase: PHASE.dropIndexes,
+      description: `Drop composite index on "${oldPhysicalTable}"`,
+    });
+  }
+
+  for (const attr of newIndexes) {
+    const key = attr.params.join(",");
+    if (oldKeys.has(key)) continue;
+
+    const columns = physicalColumns(newEntity, attr.params);
+    statements.push({
+      sql: `CREATE INDEX ${q(indexName(newPhysicalTable, columns))} ON ${q(namespaceName)}.${q(newPhysicalTable)} (${columns.map(q).join(", ")});`,
+      phase: PHASE.addIndexes,
+      description: `Create composite index on "${newPhysicalTable}"`,
+    });
+  }
+
+  for (const name of ["primary_key", "unique", "check"]) {
+    const oldSignature = constraintSignature(oldEntity, name);
+    const newSignature = constraintSignature(newEntity, name);
+
+    if (oldSignature !== newSignature) {
+      diagnostics.push({
+        code: "DIFF.UNSUPPORTED_ENTITY_CONSTRAINT",
+        message: `Entity-level @${name} changed on "${newEntity.name}"; write the ALTER statement manually`,
+        severity: "error",
+      });
+    }
+  }
+}

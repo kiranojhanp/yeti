@@ -65,7 +65,10 @@ function validateEntityAttributes(
       );
     }
 
-    if ((name === "note" || name === "map") && !attr.params[0]) {
+    if (
+      (name === "note" || name === "map" || name === "renamed_from") &&
+      !attr.params[0]
+    ) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.MISSING_ATTRIBUTE_VALUE",
@@ -151,7 +154,10 @@ function validateFieldAttributes(
       );
     }
 
-    if ((name === "note" || name === "map") && !attr.params[0]) {
+    if (
+      (name === "note" || name === "map" || name === "renamed_from") &&
+      !attr.params[0]
+    ) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.MISSING_ATTRIBUTE_VALUE",

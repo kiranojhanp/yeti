@@ -19,7 +19,14 @@ export class PostgresTemplates implements TemplateProvider {
   }
 
   index(namespace: string, tableName: string, columns: string[]): string {
-    return `CREATE INDEX ON ${namespace}.${tableName} (${columns.join(", ")});`;
+    return `CREATE INDEX "${this.indexName(tableName, columns)}" ON ${namespace}.${tableName} (${columns.join(", ")});`;
+  }
+
+  private indexName(tableName: string, columns: string[]): string {
+    const base = `${tableName}_${columns.join("_")}`
+      .replace(/"/g, "")
+      .replace(/[^A-Za-z0-9_]/g, "_");
+    return `${base}_idx`;
   }
 
   uniqueIndex(namespace: string, tableName: string, fieldName: string): string {

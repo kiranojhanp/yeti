@@ -1,0 +1,365 @@
+import { describe, it, expect } from "vitest";
+import { YetiParser } from "@yeti/parse";
+import { diffPostgres } from "../index";
+
+function ast(source: string) {
+  const { ast: result, errors } = new YetiParser(source).parse();
+  expect(errors).toEqual([]);
+  return result;
+}
+
+function sql(result: ReturnType<typeof diffPostgres>) {
+  return result.statements.map((statement) => statement.sql).join("\n");
+}
+
+describe("tables", () => {
+  it("creates new tables", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(result.diagnostics).toEqual([]);
+    expect(sql(result)).toContain('CREATE TABLE "app"."posts"');
+    expect(result.statements.every((statement) => !statement.destructive)).toBe(
+      true
+    );
+  });
+
+  it("drops removed tables destructively", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const drop = result.statements.find((statement) =>
+      statement.sql.includes('DROP TABLE "app"."posts"')
+    );
+
+    expect(drop).toBeDefined();
+    expect(drop?.destructive).toBe(true);
+  });
+
+  it("renames tables via @renamed_from", () => {
+    const oldAst = ast(`
+namespace app:
+  entity people:
+    id: serial @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity users @renamed_from('people'):
+    id: serial @pk
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      'ALTER TABLE "app"."people" RENAME TO "users";'
+    );
+    expect(sql(result)).not.toContain("DROP TABLE");
+    expect(sql(result)).not.toContain("CREATE TABLE");
+  });
+});
+
+describe("columns", () => {
+  it("adds columns", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar(255)!
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      'ALTER TABLE "app"."users" ADD COLUMN "email" VARCHAR(255) NOT NULL;'
+    );
+    expect(
+      result.diagnostics.some(
+        (diagnostic) => diagnostic.code === "DIFF.NOT_NULL_WITHOUT_DEFAULT"
+      )
+    ).toBe(true);
+  });
+
+  it("drops columns destructively", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const drop = result.statements.find((statement) =>
+      statement.sql.includes('DROP COLUMN "email"')
+    );
+
+    expect(drop).toBeDefined();
+    expect(drop?.destructive).toBe(true);
+  });
+
+  it("renames columns via @renamed_from", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    full_name: varchar
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: varchar @renamed_from('full_name')
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      'ALTER TABLE "app"."users" RENAME COLUMN "full_name" TO "name";'
+    );
+    expect(sql(result)).not.toContain("DROP COLUMN");
+    expect(sql(result)).not.toContain("ADD COLUMN");
+  });
+
+  it("changes types, nullability, and defaults", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: varchar
+    created_at: timestamp
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text!
+    created_at: timestamp @default(now())
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      'ALTER COLUMN "name" TYPE TEXT USING "name"::TEXT;'
+    );
+    expect(sql(result)).toContain(
+      'ALTER COLUMN "name" SET NOT NULL;'
+    );
+    expect(sql(result)).toContain(
+      'ALTER COLUMN "created_at" SET DEFAULT CURRENT_TIMESTAMP;'
+    );
+  });
+
+  it("detects physical name changes without @renamed_from", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: varchar
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: varchar @map('full_name')
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(
+      result.diagnostics.some(
+        (diagnostic) => diagnostic.code === "DIFF.PHYSICAL_COLUMN_CHANGED"
+      )
+    ).toBe(true);
+  });
+});
+
+describe("indexes and constraints", () => {
+  it("adds and drops field indexes", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar @index
+`);
+
+    const added = diffPostgres(oldAst, newAst);
+    expect(sql(added)).toContain(
+      'CREATE INDEX "users_email_idx" ON "app"."users" ("email");'
+    );
+
+    const removed = diffPostgres(newAst, oldAst);
+    expect(sql(removed)).toContain(
+      'DROP INDEX IF EXISTS "app"."users_email_idx";'
+    );
+  });
+
+  it("adds and drops foreign keys", () => {
+    const withoutFk = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer
+`);
+    const withFk = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+`);
+
+    const added = diffPostgres(withoutFk, withFk);
+    expect(sql(added)).toContain(
+      'ADD CONSTRAINT "user_id" FOREIGN KEY ("user_id") REFERENCES "app"."users" ("id") ON DELETE SET NULL;'
+    );
+
+    const removed = diffPostgres(withFk, withoutFk);
+    expect(sql(removed)).toContain(
+      'ALTER TABLE "app"."posts" DROP CONSTRAINT "user_id";'
+    );
+  });
+
+  it("resolves mapped foreign-key targets", () => {
+    const oldAst = ast(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer
+namespace auth:
+  entity users @map('people'):
+    id: serial @pk @map('person_id')
+`);
+    const newAst = ast(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> auth.users.id)
+namespace auth:
+  entity users @map('people'):
+    id: serial @pk @map('person_id')
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      'REFERENCES "auth"."people" ("person_id")'
+    );
+  });
+
+  it("rejects unsupported entity-level constraint changes", () => {
+    const oldAst = ast(`
+namespace app:
+  entity bookings @unique(country):
+    id: serial @pk
+    country: varchar
+`);
+    const newAst = ast(`
+namespace app:
+  entity bookings @unique(country, id):
+    id: serial @pk
+    country: varchar
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(
+      result.diagnostics.some(
+        (diagnostic) =>
+          diagnostic.code === "DIFF.UNSUPPORTED_ENTITY_CONSTRAINT"
+      )
+    ).toBe(true);
+  });
+});
+
+describe("enums", () => {
+  it("adds enum values", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  enum status:
+    draft
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  enum status:
+    draft
+    published
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      `ALTER TYPE "app"."status" ADD VALUE IF NOT EXISTS 'published';`
+    );
+  });
+
+  it("rejects removed or reordered enum values", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  enum status:
+    draft
+    published
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  enum status:
+    draft
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(
+      result.diagnostics.some(
+        (diagnostic) => diagnostic.code === "DIFF.ENUM_VALUES_CHANGED"
+      )
+    ).toBe(true);
+  });
+});
