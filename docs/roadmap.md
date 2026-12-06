@@ -66,7 +66,13 @@ enum role:
 - Validation: duplicate logical names, duplicate physical values, and attributes
   not allowed on enum members.
 
-### 1.2 Named constraints and index options
+### 1.2 Named constraints and index options (partial)
+
+Status: `name`/`map`, `type`, `sort`, `length`, and `clustered` work through the
+parser, validator, formatter, all four generators, and PostgreSQL/SQLite diff.
+Introspection names, operator classes, partial (`where:`), and expression indexes
+remain. Unsupported dialect options are currently ignored; dialect-specific
+diagnostics are still to do.
 
 ```yeti
 entity posts @index(author_id, created_at, name: 'posts_author_created_idx', type: hash):
@@ -82,8 +88,8 @@ Start with `name` and `map`. Then add:
 - `sort`: `asc`, `desc`.
 - `length`: prefix length for MySQL and SQL Server.
 - `clustered`: SQL Server.
-- `where`: partial index SQL.
-- `expression`: expression index SQL.
+- `where`: partial index SQL. (remaining)
+- `expression`: expression index SQL. (remaining)
 
 Each option must be validated per dialect and reported when unsupported. Diff
 must use the physical names when dropping or renaming constraints/indexes.

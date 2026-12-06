@@ -18,6 +18,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Defaults](#defaults)
 - [Field attributes](#field-attributes)
 - [Entity attributes](#entity-attributes)
+- [Constraint and index options](#constraint-and-index-options)
 - [Physical names](#physical-names)
 - [Relationships](#relationships)
 - [Enums](#enums)
@@ -248,6 +249,36 @@ passed through.
 Entity attributes cannot be used on fields, and field attributes cannot be used
 on entities. The validator reports `VALIDATE.ENTITY_ATTRIBUTE_ON_FIELD` and
 `VALIDATE.FIELD_ATTRIBUTE_ON_ENTITY`.
+
+## Constraint and index options
+
+`@pk`, `@unique`, `@index`, and `@check` accept named options:
+
+```yeti
+entity users @primary_key(id, region, name: 'users_pkey') @unique(email, name: 'users_email_key') @index(created_at, name: 'users_created_idx', sort: desc) @check('total >= 0', name: 'users_total_positive'):
+  id: integer
+  region: varchar
+  email: varchar @unique(name: 'users_email_key')
+  country: varchar @index(name: 'users_country_idx', type: hash)
+  created_at: timestamp
+  total: numeric
+```
+
+| Option         | Applies to                       | Meaning                                                             |
+| -------------- | -------------------------------- | ------------------------------------------------------------------- |
+| `name` / `map` | `pk`, `unique`, `index`, `check` | Physical constraint or index name. Use one, not both.               |
+| `type`         | `index`                          | Access method: `btree`, `hash`, `gin`, `gist`, `spgist`, or `brin`. |
+| `sort`         | `index`                          | `asc` or `desc`.                                                    |
+| `length`       | `index`                          | Prefix length for MySQL indexes.                                    |
+| `clustered`    | `index`                          | `true` or `false` for SQL Server.                                   |
+
+PostgreSQL uses `type` and `sort`. MySQL uses `type` (`btree` or `hash`), `sort`,
+and `length`. SQLite uses `sort`. SQL Server uses `clustered` and `sort`. A
+dialect that cannot represent an option ignores it; check the generated SQL.
+Expression indexes and partial indexes (`where: ...`) are not supported yet.
+
+Field-level `@pk`, `@unique`, and `@index` accept the same options, but no
+columns. `@check` is an entity attribute today.
 
 ## Physical names
 

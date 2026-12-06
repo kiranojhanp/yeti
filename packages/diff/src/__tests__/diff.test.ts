@@ -310,6 +310,60 @@ namespace auth:
     expect(sql(result)).toContain('REFERENCES "auth"."people" ("person_id")');
   });
 
+  it("renames field indexes and unique constraints", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar @index @unique(name: 'users_email_old')
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar @index(name: 'users_email_lookup') @unique(name: 'users_email_new')
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const output = sql(result);
+
+    expect(output).toContain('DROP INDEX IF EXISTS "app"."users_email_idx";');
+    expect(output).toContain(
+      'CREATE INDEX "users_email_lookup" ON "app"."users" ("email");'
+    );
+    expect(output).toContain('DROP CONSTRAINT "users_email_old";');
+    expect(output).toContain(
+      'ADD CONSTRAINT "users_email_new" UNIQUE ("email");'
+    );
+  });
+
+  it("renames entity-level composite indexes", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users @index(email, created_at):
+    id: serial @pk
+    email: varchar
+    created_at: timestamp
+`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(email, created_at, name: 'users_email_created_idx'):
+    id: serial @pk
+    email: varchar
+    created_at: timestamp
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const output = sql(result);
+
+    expect(output).toContain(
+      'DROP INDEX IF EXISTS "app"."users_email_created_at_idx";'
+    );
+    expect(output).toContain(
+      'CREATE INDEX "users_email_created_idx" ON "app"."users" ("email", "created_at");'
+    );
+  });
+
   it("rejects unsupported entity-level constraint changes", () => {
     const oldAst = ast(`
 namespace app:

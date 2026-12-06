@@ -1,5 +1,5 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
-import { getEnumPhysicalValues } from "@yeti/parse";
+import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
 import { SQLiteDialect, SQLiteGenerator } from "@yeti/sqlite-generator";
 import type {
   DiffDiagnostic,
@@ -190,18 +190,24 @@ function indexDefinitions(flat: FlatEntity): IndexDefinition[] {
   for (const field of entity.fields) {
     if (!hasAttr(field, "index")) continue;
     const columns = [physicalField(field)];
+    const attr = field.attributes.find(
+      (candidate) => candidate.name.toLowerCase() === "index"
+    );
+    const { options } = attr
+      ? splitAttributeParams(attr)
+      : { options: {} as Record<string, string> };
     definitions.push({
       table: physical,
       columns,
-      name: indexName(physical, columns),
+      name: options.map ?? options.name ?? indexName(physical, columns),
     });
   }
 
   for (const attr of entity.attributes ?? []) {
-    if (attr.name.toLowerCase() !== "index" || attr.params.length === 0) {
-      continue;
-    }
-    const columns = attr.params.map((column) => {
+    if (attr.name.toLowerCase() !== "index") continue;
+    const { positional, options } = splitAttributeParams(attr);
+    if (positional.length === 0) continue;
+    const columns = positional.map((column) => {
       const field = entity.fields.find(
         (candidate) => candidate.name === column
       );
@@ -210,7 +216,7 @@ function indexDefinitions(flat: FlatEntity): IndexDefinition[] {
     definitions.push({
       table: physical,
       columns,
-      name: indexName(physical, columns),
+      name: options.map ?? options.name ?? indexName(physical, columns),
     });
   }
 
@@ -580,13 +586,13 @@ function diffIndexes(
 ): void {
   const oldIndexes = new Map(
     indexDefinitions(old).map((definition) => [
-      definition.columns.join("\u0000"),
+      `${definition.columns.join("\u0000")}\u0000${definition.name}`,
       definition,
     ])
   );
   const newIndexes = new Map(
     indexDefinitions(current).map((definition) => [
-      definition.columns.join("\u0000"),
+      `${definition.columns.join("\u0000")}\u0000${definition.name}`,
       definition,
     ])
   );

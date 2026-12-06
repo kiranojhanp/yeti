@@ -1,4 +1,6 @@
-import type { TemplateProvider, FKParams } from "@yeti/generator";
+import type { TemplateProvider, FKParams, IndexOptions } from "@yeti/generator";
+
+const INDEX_TYPES = new Set(["btree", "hash"]);
 
 export class MySQLTemplates implements TemplateProvider {
   schema(namespace: string): string {
@@ -14,11 +16,28 @@ export class MySQLTemplates implements TemplateProvider {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }
 
-  index(namespace: string, tableName: string, columns: string[]): string {
-    return (
-      `CREATE INDEX ${this.indexName(tableName, columns)} ` +
-      `ON ${namespace}.${tableName} (${columns.join(", ")});`
-    );
+  index(
+    namespace: string,
+    tableName: string,
+    columns: string[],
+    options: IndexOptions = {}
+  ): string {
+    const name = options.name
+      ? `\`${options.name.replace(/`/g, "``")}\``
+      : this.indexName(tableName, columns);
+    const type = options.type?.toLowerCase();
+    const using =
+      type && INDEX_TYPES.has(type) ? ` USING ${type.toUpperCase()}` : "";
+    const sort = options.sort ? ` ${options.sort.toUpperCase()}` : "";
+    const columnList = columns
+      .map((column) =>
+        options.length
+          ? `${column}(${options.length})${sort}`
+          : `${column}${sort}`
+      )
+      .join(", ");
+
+    return `CREATE INDEX ${name}${using} ON ${namespace}.${tableName} (${columnList});`;
   }
 
   uniqueIndex(

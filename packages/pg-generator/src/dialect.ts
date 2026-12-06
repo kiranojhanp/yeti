@@ -1,4 +1,5 @@
 import type { Attribute, AttributeParamKind } from "@yeti/parse";
+import { namedConstraint } from "@yeti/generator";
 import type { SQLDialect } from "@yeti/generator";
 
 /**
@@ -40,16 +41,17 @@ export class PostgresDialect implements SQLDialect {
   generateConstraint(attr: Attribute, _fieldType: string): string | null {
     switch (attr.name) {
       case "pk":
-        return "PRIMARY KEY";
+        return namedConstraint(attr, "PRIMARY KEY", (id) =>
+          this.quoteIdentifier(id)
+        );
       case "unique":
-        return "UNIQUE";
+        return namedConstraint(attr, "UNIQUE", (id) =>
+          this.quoteIdentifier(id)
+        );
       case "default": {
         const value = attr.params?.[0];
         if (value === undefined) return null;
-        return this.generateDefaultConstraint(
-          value,
-          attr.paramKinds?.[0]
-        );
+        return this.generateDefaultConstraint(value, attr.paramKinds?.[0]);
       }
       default:
         return null;

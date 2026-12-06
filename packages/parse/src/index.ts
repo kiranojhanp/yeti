@@ -44,4 +44,6 @@ export type {
   Comment as CommentNode,
 } from "./types";
 export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
+export { attributeOption, splitAttributeParams } from "./attribute";
+export type { ParsedAttributeParams } from "./attribute";
 export type { IToken, CstNode } from "chevrotain";

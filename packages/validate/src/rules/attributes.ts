@@ -1,8 +1,20 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import { splitAttributeParams } from "@yeti/parse";
 import { diagnostic, KNOWN_ATTRIBUTES, type Diagnostic } from "../utils";
 
 const FIELD_ONLY = new Set(["pk", "default", "fk", "not_null", "null"]);
 const ENTITY_ONLY = new Set(["primary_key", "check"]);
+const CONSTRAINT_OPTIONS = new Set(["name", "map"]);
+const INDEX_OPTIONS = new Set([
+  "name",
+  "map",
+  "type",
+  "sort",
+  "length",
+  "clustered",
+]);
+const INDEX_TYPES = new Set(["btree", "hash", "gin", "gist", "spgist", "brin"]);
+const SORT_ORDERS = new Set(["asc", "desc"]);
 
 export function validateAttributes(ast: Namespace[]): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
@@ -108,17 +120,33 @@ function validateEntityAttributes(
     }
 
     if (name === "primary_key" || name === "unique" || name === "index") {
-      validateColumnList(entity, attr, name, diagnostics);
+      const { positional } = splitAttributeParams(attr);
+      validateColumnList(entity, attr, name, positional, diagnostics);
+      validateConstraintOptions(
+        attr,
+        name === "index" ? INDEX_OPTIONS : CONSTRAINT_OPTIONS,
+        `entity "${entity.name}"`,
+        diagnostics
+      );
     }
 
-    if (name === "check" && !attr.params[0]) {
-      diagnostics.push(
-        diagnostic(
-          "VALIDATE.MISSING_CHECK_EXPRESSION",
-          `@check on "${entity.name}" requires an expression`,
-          "error",
-          attr.loc
-        )
+    if (name === "check") {
+      const { positional } = splitAttributeParams(attr);
+      if (!positional[0]) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.MISSING_CHECK_EXPRESSION",
+            `@check on "${entity.name}" requires an expression`,
+            "error",
+            attr.loc
+          )
+        );
+      }
+      validateConstraintOptions(
+        attr,
+        CONSTRAINT_OPTIONS,
+        `entity "${entity.name}"`,
+        diagnostics
       );
     }
 
@@ -182,7 +210,8 @@ function validateFieldAttributes(
     }
 
     if (name === "fk") {
-      const reference = attr.params.find((param) =>
+      const { positional } = splitAttributeParams(attr);
+      const reference = positional.find((param) =>
         param.trim().startsWith(">")
       );
       if (!reference) {
@@ -197,17 +226,23 @@ function validateFieldAttributes(
       }
     }
 
-    if (
-      (name === "pk" || name === "unique" || name === "index") &&
-      attr.params.length > 0
-    ) {
-      diagnostics.push(
-        diagnostic(
-          "VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS",
-          `@${name} does not accept parameters on a field`,
-          "warning",
-          attr.loc
-        )
+    if (name === "pk" || name === "unique" || name === "index") {
+      const { positional } = splitAttributeParams(attr);
+      if (positional.length > 0) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS",
+            `@${name} does not accept columns on a field`,
+            "warning",
+            attr.loc
+          )
+        );
+      }
+      validateConstraintOptions(
+        attr,
+        name === "index" ? INDEX_OPTIONS : CONSTRAINT_OPTIONS,
+        `field "${entity.name}.${field.name}"`,
+        diagnostics
       );
     }
 
@@ -252,13 +287,103 @@ function validateFieldAttributes(
   }
 }
 
+function validateConstraintOptions(
+  attr: Attribute,
+  allowed: Set<string>,
+  context: string,
+  diagnostics: Diagnostic[]
+): void {
+  const { options } = splitAttributeParams(attr);
+
+  if (options.name && options.map) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.CONFLICTING_CONSTRAINT_NAME",
+        `@${attr.name} on ${context} cannot use both name: and map:`,
+        "error",
+        attr.loc
+      )
+    );
+  }
+
+  for (const [key, value] of Object.entries(options)) {
+    if (!allowed.has(key)) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_ATTRIBUTE_OPTION",
+          `@${attr.name} on ${context} does not accept option "${key}"`,
+          "warning",
+          attr.loc
+        )
+      );
+      continue;
+    }
+
+    if ((key === "name" || key === "map") && !value) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.MISSING_ATTRIBUTE_VALUE",
+          `@${attr.name} on ${context} requires a value for "${key}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+
+    if (key === "type" && !INDEX_TYPES.has(value.toLowerCase())) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_INDEX_OPTION",
+          `@${attr.name} on ${context} has unknown index type "${value}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+
+    if (key === "sort" && !SORT_ORDERS.has(value.toLowerCase())) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_INDEX_OPTION",
+          `@${attr.name} on ${context} has invalid sort "${value}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+
+    if (key === "length" && !/^[1-9]\d*$/.test(value)) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_INDEX_OPTION",
+          `@${attr.name} on ${context} requires a positive integer length`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+
+    if (key === "clustered" && value !== "true" && value !== "false") {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_INDEX_OPTION",
+          `@${attr.name} on ${context} requires clustered: true or false`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+  }
+}
+
 function validateColumnList(
   entity: Entity,
   attr: Attribute,
   name: string,
+  columns: string[],
   diagnostics: Diagnostic[]
 ): void {
-  if (attr.params.length === 0) {
+  if (columns.length === 0) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.MISSING_COLUMNS",
@@ -270,7 +395,7 @@ function validateColumnList(
     return;
   }
 
-  for (const column of attr.params) {
+  for (const column of columns) {
     if (!entity.fields.some((field) => field.name === column)) {
       diagnostics.push(
         diagnostic(

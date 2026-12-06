@@ -11,6 +11,14 @@ export interface SQLDialect {
   generateConstraint(attr: Attribute, fieldType: string): string | null;
 }
 
+export interface IndexOptions {
+  name?: string;
+  type?: string;
+  sort?: "asc" | "desc";
+  length?: number;
+  clustered?: boolean;
+}
+
 export interface TemplateProvider {
   schema: (namespace: string) => string;
   enum: (namespace: string, name: string, values: string) => string;
@@ -18,7 +26,8 @@ export interface TemplateProvider {
   index: (
     namespace: string,
     tableName: string,
-    columns: string[]
+    columns: string[],
+    options?: IndexOptions
   ) => string;
   uniqueIndex: (
     namespace: string,

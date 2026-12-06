@@ -1,2 +1,8 @@
 export { BaseSQLGenerator } from "./base";
-export type { SQLDialect, TemplateProvider, FKParams } from "./types";
+export { constraintName, indexOptions, namedConstraint } from "./constraint";
+export type {
+  SQLDialect,
+  TemplateProvider,
+  FKParams,
+  IndexOptions,
+} from "./types";

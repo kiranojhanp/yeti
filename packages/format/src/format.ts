@@ -212,6 +212,26 @@ function renderAttributeParam(
   param: string,
   kind?: AttributeParamKind
 ): string {
+  const option = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]*)$/);
+  const optionAttributes = new Set([
+    "fk",
+    "index",
+    "unique",
+    "primary_key",
+    "check",
+  ]);
+
+  if (
+    option &&
+    (kind === "keyValue" ||
+      (kind === undefined && optionAttributes.has(attributeName)))
+  ) {
+    return `${option[1]}: ${renderOptionValue(
+      option[1].toLowerCase(),
+      option[2]
+    )}`;
+  }
+
   switch (attributeName) {
     case "note":
     case "check":
@@ -229,6 +249,11 @@ function renderAttributeParam(
     default:
       return renderDefault(param, kind);
   }
+}
+
+function renderOptionValue(key: string, value: string): string {
+  if (key === "name" || key === "map") return quoteString(value);
+  return value;
 }
 
 function renderDefault(value: string, kind?: AttributeParamKind): string {

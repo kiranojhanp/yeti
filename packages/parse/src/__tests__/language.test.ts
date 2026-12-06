@@ -1,5 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { YetiParser } from "../parse";
+import { splitAttributeParams } from "../attribute";
 
 function parseField(body: string) {
   const input = `namespace app:\n  entity t:\n    ${body}`;
@@ -143,5 +144,68 @@ namespace app:
       "note",
     ]);
     expect(field?.attributes[0].params).toEqual(["email_address"]);
+  });
+});
+
+describe("constraint and index options", () => {
+  test("separates columns from named options", () => {
+    const input = `
+namespace app:
+  entity users @primary_key(id, region, name: 'users_pkey') @unique(email, name: 'users_email_key') @index(created_at, name: 'users_created_idx', type: hash, sort: desc, length: 12, clustered: false) @check('total >= 0', name: 'users_total_positive'):
+    id: integer
+    region: varchar
+    email: varchar
+    created_at: timestamp
+    total: numeric
+`.trim();
+
+    const { ast, errors } = new YetiParser(input).parse();
+    expect(errors).toEqual([]);
+
+    const entity = ast[0]?.entities[0];
+    const attributes = entity?.attributes ?? [];
+    const primary = attributes.find((attr) => attr.name === "primary_key")!;
+    const unique = attributes.find((attr) => attr.name === "unique")!;
+    const index = attributes.find((attr) => attr.name === "index")!;
+    const check = attributes.find((attr) => attr.name === "check")!;
+
+    expect(splitAttributeParams(primary)).toEqual({
+      positional: ["id", "region"],
+      options: { name: "users_pkey" },
+    });
+    expect(splitAttributeParams(unique)).toEqual({
+      positional: ["email"],
+      options: { name: "users_email_key" },
+    });
+    expect(splitAttributeParams(index)).toEqual({
+      positional: ["created_at"],
+      options: {
+        name: "users_created_idx",
+        type: "hash",
+        sort: "desc",
+        length: "12",
+        clustered: "false",
+      },
+    });
+    expect(splitAttributeParams(check)).toEqual({
+      positional: ["total >= 0"],
+      options: { name: "users_total_positive" },
+    });
+  });
+
+  test("parses options on field constraints", () => {
+    const { field, errors } = parseField(
+      "email: varchar @unique(name: 'users_email_key') @index(name: 'users_email_idx', type: btree)"
+    );
+
+    expect(errors).toEqual([]);
+    expect(splitAttributeParams(field!.attributes[0]!)).toEqual({
+      positional: [],
+      options: { name: "users_email_key" },
+    });
+    expect(splitAttributeParams(field!.attributes[1]!)).toEqual({
+      positional: [],
+      options: { name: "users_email_idx", type: "btree" },
+    });
   });
 });

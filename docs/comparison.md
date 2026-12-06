@@ -26,9 +26,9 @@ close the gaps.
 | Inheritance / polymorphism                                       |   No    |    Yes (`@@base`)     |          No          | Yes (`extends`, `@@delegate`) |
 | Views                                                            |   No    |          Yes          |          No          |              Yes              |
 | Native types (`@db.*`)                                           | Partial |          Yes          |       Partial        |              Yes              |
-| Index tuning                                                     |   No    |          Yes          |       Partial        |              Yes              |
+| Index tuning                                                     | Partial |          Yes          |       Partial        |              Yes              |
 | Expression / partial / full-text indexes                         |   No    |          Yes          |       Partial        |            Partial            |
-| Named constraints and checks                                     |   No    |          Yes          |         Yes          |              Yes              |
+| Named constraints and checks                                     | Partial |          Yes          |         Yes          |              Yes              |
 | Field-level checks                                               |   No    |        Partial        |         Yes          |              No               |
 | Enum member values / mapping / notes                             | Partial |          Yes          |         Yes          |              Yes              |
 | Doc comments / multiline notes                                   | Partial |          Yes          |         Yes          |              Yes              |
@@ -115,22 +115,22 @@ This is the second-biggest gap after relations. Audit columns (`id`,
 Yeti has basic types, type arguments, field/entity indexes, unique constraints,
 primary keys, foreign keys, and entity-level checks. The others go further:
 
-| Feature                     | Yeti          | Prisma                           | DBML                    | ZenStack                            |
-| --------------------------- | ------------- | -------------------------------- | ----------------------- | ----------------------------------- |
-| Named indexes / unique / PK | No            | `map`, `name`                    | `[name]`                | `map`, `name`                       |
-| Index type                  | No            | `Hash`, `Gin`, `Gist`, `Brin`, … | `[type: hash]`          | Prisma options                      |
-| Sort / length / clustered   | No            | Yes                              | Partial                 | Yes                                 |
-| Operator classes            | No            | Yes                              | No                      | Yes (`raw()`)                       |
-| Partial indexes             | No            | `where: sql\`...\``              | No                      | No                                  |
-| Expression indexes          | No            | `expression: sql\`...\``         | Yes (backticks)         | No                                  |
-| Full-text indexes           | No            | `@@fulltext`                     | No                      | `@@fulltext`, `@fullText`, `@fuzzy` |
-| Named checks                | No            | `@@check(name:, map:)`           | `checks { ... [name] }` | `@@validate` (app-level)            |
-| SQL expressions in checks   | No            | `sql\`...\``                     | Backticks               | Policy expressions                  |
-| Native column types         | Partial       | `@db.*`                          | Raw type strings        | `@db.*`                             |
-| Views                       | No            | Yes                              | No                      | Yes                                 |
-| Composite types             | No            | Yes                              | No                      | Yes                                 |
-| Type aliases                | No            | `types { Email = String }`       | No                      | `type Email with String`            |
-| Enum member mapping         | `@map`, notes | `@map`, values                   | `[note]`                | Enum attributes                     |
+| Feature                     | Yeti           | Prisma                           | DBML                    | ZenStack                            |
+| --------------------------- | -------------- | -------------------------------- | ----------------------- | ----------------------------------- |
+| Named indexes / unique / PK | `name` / `map` | `map`, `name`                    | `[name]`                | `map`, `name`                       |
+| Index type                  | Partial        | `Hash`, `Gin`, `Gist`, `Brin`, … | `[type: hash]`          | Prisma options                      |
+| Sort / length / clustered   | Partial        | Yes                              | Partial                 | Yes                                 |
+| Operator classes            | No             | Yes                              | No                      | Yes (`raw()`)                       |
+| Partial indexes             | No             | `where: sql\`...\``              | No                      | No                                  |
+| Expression indexes          | No             | `expression: sql\`...\``         | Yes (backticks)         | No                                  |
+| Full-text indexes           | No             | `@@fulltext`                     | No                      | `@@fulltext`, `@fullText`, `@fuzzy` |
+| Named checks                | Partial        | `@@check(name:, map:)`           | `checks { ... [name] }` | `@@validate` (app-level)            |
+| SQL expressions in checks   | No             | `sql\`...\``                     | Backticks               | Policy expressions                  |
+| Native column types         | Partial        | `@db.*`                          | Raw type strings        | `@db.*`                             |
+| Views                       | No             | Yes                              | No                      | Yes                                 |
+| Composite types             | No             | Yes                              | No                      | Yes                                 |
+| Type aliases                | No             | `types { Email = String }`       | No                      | `type Email with String`            |
+| Enum member mapping         | `@map`, notes  | `@map`, values                   | `[note]`                | Enum attributes                     |
 
 Yeti's `@check('total >= 0')` is a plain string. Prisma 8 supports
 `@@check(expression: sql\`total > 0\`, name: "total_positive")` with a SQL tagged

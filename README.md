@@ -136,6 +136,8 @@ bun run yeti format schema.yeti --write
 | Use an enum                       | `role: role!` plus an `enum role:` block                  |
 | Add a composite key               | `entity post_tags @primary_key(post_id, tag_id):`         |
 | Add a composite unique constraint | `@unique(country, number)`                                |
+| Name a constraint or index        | `@unique(email, name: 'users_email_key')`                 |
+| Choose an index type or sort      | `@index(created_at, type: hash, sort: desc)`              |
 | Add a check                       | `@check('total >= 0')`                                    |
 | Map a physical name               | `@map('users_tbl')` on an entity or field                 |
 | Add a note                        | `@note('Customer invoices')`                              |

@@ -1,6 +1,7 @@
 import type { SQLDialect, TemplateProvider } from "./types";
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
-import { getEnumPhysicalValues } from "@yeti/parse";
+import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
+import { indexOptions } from "./constraint";
 
 /**
  * Abstract base class for SQL generators
@@ -72,20 +73,24 @@ export abstract class BaseSQLGenerator {
     );
 
     const entityIndexes = (entity.attributes ?? [])
-      .filter(
-        (attr) => attr.name.toLowerCase() === "index" && attr.params.length > 0
-      )
-      .map((attr) =>
-        this.templates.index(
-          this.dialect.quoteIdentifier(this.namespace),
-          this.dialect.quoteIdentifier(this.physicalTableName(entity)),
-          attr.params.map((column) =>
-            this.dialect.quoteIdentifier(
-              this.resolvePhysicalFieldName(entity, column)
-            )
-          )
-        )
-      );
+      .filter((attr) => attr.name.toLowerCase() === "index")
+      .flatMap((attr) => {
+        const { positional } = splitAttributeParams(attr);
+        if (positional.length === 0) return [];
+
+        return [
+          this.templates.index(
+            this.dialect.quoteIdentifier(this.namespace),
+            this.dialect.quoteIdentifier(this.physicalTableName(entity)),
+            positional.map((column) =>
+              this.dialect.quoteIdentifier(
+                this.resolvePhysicalFieldName(entity, column)
+              )
+            ),
+            indexOptions(attr)
+          ),
+        ];
+      });
 
     return [...fieldIndexes, ...entityIndexes];
   }
@@ -191,25 +196,30 @@ export abstract class BaseSQLGenerator {
 
     for (const attr of entity.attributes ?? []) {
       const name = attr.name.toLowerCase();
+      const { positional, options } = splitAttributeParams(attr);
+      const constraintName = options.map ?? options.name;
+      const prefix = constraintName
+        ? `CONSTRAINT ${this.dialect.quoteIdentifier(constraintName)} `
+        : "";
 
-      if (name === "primary_key" && attr.params.length > 0) {
+      if (name === "primary_key" && positional.length > 0) {
         constraints.push(
-          `PRIMARY KEY (${this.quoteColumns(
-            attr.params.map((column) =>
+          `${prefix}PRIMARY KEY (${this.quoteColumns(
+            positional.map((column) =>
               this.resolvePhysicalFieldName(entity, column)
             )
           )})`
         );
-      } else if (name === "unique" && attr.params.length > 0) {
+      } else if (name === "unique" && positional.length > 0) {
         constraints.push(
-          `UNIQUE (${this.quoteColumns(
-            attr.params.map((column) =>
+          `${prefix}UNIQUE (${this.quoteColumns(
+            positional.map((column) =>
               this.resolvePhysicalFieldName(entity, column)
             )
           )})`
         );
-      } else if (name === "check" && attr.params[0]) {
-        constraints.push(`CHECK (${attr.params[0]})`);
+      } else if (name === "check" && positional[0]) {
+        constraints.push(`${prefix}CHECK (${positional[0]})`);
       }
     }
 
@@ -306,11 +316,12 @@ export abstract class BaseSQLGenerator {
     // @index emits a standalone CREATE INDEX statement.
     return field.attributes
       .filter((attr) => attr.name.toLowerCase() === "index")
-      .map(() =>
+      .map((attr) =>
         this.templates.index(
           this.dialect.quoteIdentifier(this.namespace),
           this.dialect.quoteIdentifier(this.physicalTableName(entity)),
-          [this.dialect.quoteIdentifier(this.physicalFieldName(field))]
+          [this.dialect.quoteIdentifier(this.physicalFieldName(field))],
+          indexOptions(attr)
         )
       );
   }

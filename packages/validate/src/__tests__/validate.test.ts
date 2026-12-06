@@ -452,3 +452,97 @@ namespace app:
     expect(result).toContain("VALIDATE.DUPLICATE_ENUM_VALUE");
   });
 });
+
+describe("named constraints and index options", () => {
+  it("accepts names and valid index options", () => {
+    const result = codes(`
+namespace app:
+  entity users @primary_key(id, region, name: 'users_pkey') @unique(email, name: 'users_email_key') @index(created_at, name: 'users_created_idx', type: hash, sort: desc, length: 12, clustered: false) @check('total >= 0', name: 'users_total_positive'):
+    id: integer
+    region: varchar
+    email: varchar
+    created_at: timestamp
+    total: numeric
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("accepts options on field constraints", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk(name: 'users_pkey')
+    email: varchar @unique(name: 'users_email_key')
+    created_at: timestamp @index(name: 'users_created_idx', type: btree)
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("rejects unknown options", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(email, color: red):
+    id: serial @pk
+    email: varchar
+`);
+    expect(result).toContain("VALIDATE.INVALID_ATTRIBUTE_OPTION");
+  });
+
+  it("rejects invalid index options", () => {
+    expect(
+      codes(`
+namespace app:
+  entity users @index(email, type: unknown):
+    id: serial @pk
+    email: varchar
+`)
+    ).toContain("VALIDATE.INVALID_INDEX_OPTION");
+
+    expect(
+      codes(`
+namespace app:
+  entity users @index(email, sort: sideways):
+    id: serial @pk
+    email: varchar
+`)
+    ).toContain("VALIDATE.INVALID_INDEX_OPTION");
+
+    expect(
+      codes(`
+namespace app:
+  entity users @index(email, length: 0):
+    id: serial @pk
+    email: varchar
+`)
+    ).toContain("VALIDATE.INVALID_INDEX_OPTION");
+
+    expect(
+      codes(`
+namespace app:
+  entity users @index(email, clustered: maybe):
+    id: serial @pk
+    email: varchar
+`)
+    ).toContain("VALIDATE.INVALID_INDEX_OPTION");
+  });
+
+  it("rejects both name and map", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(email, name: 'one', map: 'two'):
+    id: serial @pk
+    email: varchar
+`);
+    expect(result).toContain("VALIDATE.CONFLICTING_CONSTRAINT_NAME");
+  });
+
+  it("rejects columns on field constraints", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar @unique(email)
+`);
+    expect(result).toContain("VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS");
+  });
+});

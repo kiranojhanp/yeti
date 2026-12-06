@@ -1,4 +1,5 @@
 import type { Attribute, AttributeParamKind } from "@yeti/parse";
+import { namedConstraint } from "@yeti/generator";
 import type { SQLDialect } from "@yeti/generator";
 
 export class MySQLDialect implements SQLDialect {
@@ -40,9 +41,13 @@ export class MySQLDialect implements SQLDialect {
   generateConstraint(attr: Attribute, _fieldType: string): string | null {
     switch (attr.name.toLowerCase()) {
       case "pk":
-        return "PRIMARY KEY";
+        return namedConstraint(attr, "PRIMARY KEY", (id) =>
+          this.quoteIdentifier(id)
+        );
       case "unique":
-        return "UNIQUE";
+        return namedConstraint(attr, "UNIQUE", (id) =>
+          this.quoteIdentifier(id)
+        );
       case "default":
         return this.generateDefaultConstraint(
           attr.params?.[0],

@@ -13,6 +13,7 @@ are emitted.
 - [SQL Server](#sql-server)
 - [Type mapping](#type-mapping)
 - [Defaults and expressions](#defaults-and-expressions)
+- [Constraint and index options](#constraint-and-index-options)
 - [Enums](#enums)
 - [Notes and comments](#notes-and-comments)
 - [Arrays](#arrays)
@@ -156,6 +157,23 @@ database. SQLite has no built-in `uuid()`; add an extension or generate the valu
 in your application. SQL Server has no `gen_random_uuid()`; use `uuid()` so the
 generator emits `NEWID()`. Arbitrary function calls are passed through, so only
 use a function your target database provides.
+
+## Constraint and index options
+
+`name`/`map` sets the physical constraint or index name on every dialect. Index
+options differ by target:
+
+| Option         |                    PostgreSQL                    |      MySQL      |    SQLite     |    SQL Server    |
+| -------------- | :----------------------------------------------: | :-------------: | :-----------: | :--------------: |
+| `name` / `map` |                       Yes                        |       Yes       |      Yes      |       Yes        |
+| `type`         | `btree`, `hash`, `gin`, `gist`, `spgist`, `brin` | `btree`, `hash` |    Ignored    |     Ignored      |
+| `sort`         |                  `asc`, `desc`                   |  `asc`, `desc`  | `asc`, `desc` |  `asc`, `desc`   |
+| `length`       |                     Ignored                      |  Prefix length  |    Ignored    |     Ignored      |
+| `clustered`    |                     Ignored                      |     Ignored     |    Ignored    | `true` / `false` |
+
+Unsupported options are ignored by that dialect, so check the generated SQL.
+Expression indexes, partial indexes (`where:`), operator classes, and full-text
+indexes are not implemented yet.
 
 ## Enums
 

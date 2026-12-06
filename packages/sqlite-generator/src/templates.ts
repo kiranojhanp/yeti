@@ -1,4 +1,4 @@
-import type { TemplateProvider, FKParams } from "@yeti/generator";
+import type { TemplateProvider, FKParams, IndexOptions } from "@yeti/generator";
 
 /**
  * SQLite SQL templates.
@@ -20,9 +20,20 @@ export class SQLiteTemplates implements TemplateProvider {
     return `CREATE TABLE ${name} (\n  ${columns}\n);`;
   }
 
-  index(_namespace: string, tableName: string, columns: string[]): string {
+  index(
+    _namespace: string,
+    tableName: string,
+    columns: string[],
+    options: IndexOptions = {}
+  ): string {
     // SQLite requires an explicit index name, unlike PostgreSQL.
-    return `CREATE INDEX ${this.indexName(tableName, columns)} ON ${tableName} (${columns.join(", ")});`;
+    const name = options.name
+      ? `"${options.name.replace(/"/g, '""')}"`
+      : this.indexName(tableName, columns);
+    const sort = options.sort ? ` ${options.sort.toUpperCase()}` : "";
+    const columnList = columns.map((column) => `${column}${sort}`).join(", ");
+
+    return `CREATE INDEX ${name} ON ${tableName} (${columnList});`;
   }
 
   uniqueIndex(

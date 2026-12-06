@@ -1,5 +1,5 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
-import { getEnumPhysicalValues } from "@yeti/parse";
+import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
 import { PostgresDialect, PostgresGenerator } from "@yeti/pg-generator";
 
 export interface DiffStatement {
@@ -139,6 +139,48 @@ function indexName(tableName: string, columns: string[]): string {
     .replace(/"/g, "")
     .replace(/[^A-Za-z0-9_]/g, "_");
   return `${base}_idx`;
+}
+
+function indexNameFor(
+  tableName: string,
+  columns: string[],
+  attr: Attribute | undefined
+): string {
+  if (attr) {
+    const { options } = splitAttributeParams(attr);
+    const name = options.map ?? options.name;
+    if (name) return name;
+  }
+  return indexName(tableName, columns);
+}
+
+function indexSignature(attr: Attribute | undefined): string | undefined {
+  if (!attr) return undefined;
+  const { options } = splitAttributeParams(attr);
+  return [
+    options.name,
+    options.map,
+    options.type,
+    options.sort,
+    options.length,
+    options.clustered,
+  ].join("|");
+}
+
+function fieldAttribute(field: Field, name: string): Attribute | undefined {
+  return field.attributes.find((attr) => attr.name.toLowerCase() === name);
+}
+
+function fieldConstraintName(
+  field: Field,
+  name: "unique" | "pk",
+  fallback: string
+): string {
+  const attr = fieldAttribute(field, name);
+  if (!attr) return fallback;
+
+  const { options } = splitAttributeParams(attr);
+  return options.map ?? options.name ?? fallback;
 }
 
 function parseReference(
@@ -789,23 +831,37 @@ function diffField(
 
   const oldUnique = hasAttr(oldField, "unique");
   const newUnique = hasAttr(newField, "unique");
+  const oldUniqueName = oldUnique
+    ? fieldConstraintName(
+        oldField,
+        "unique",
+        `${oldPhysicalTable}_${oldPhysical}_key`
+      )
+    : undefined;
+  const newUniqueName = newUnique
+    ? fieldConstraintName(
+        newField,
+        "unique",
+        `${newPhysicalTable}_${newPhysical}_key`
+      )
+    : undefined;
 
-  if (oldUnique !== newUnique) {
-    if (oldUnique) {
+  if (oldUniqueName !== newUniqueName) {
+    if (oldUniqueName) {
       statements.push({
         sql:
           `ALTER TABLE ${q(namespace.name)}.${q(oldPhysicalTable)} ` +
-          `DROP CONSTRAINT ${q(`${oldPhysicalTable}_${oldPhysical}_key`)};`,
+          `DROP CONSTRAINT ${q(oldUniqueName)};`,
         phase: PHASE.dropConstraints,
         description: `Drop unique constraint on "${newPhysicalTable}.${newPhysical}"`,
       });
     }
 
-    if (newUnique) {
+    if (newUniqueName) {
       statements.push({
         sql:
           `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
-          `ADD CONSTRAINT ${q(`${newPhysicalTable}_${newPhysical}_key`)} ` +
+          `ADD CONSTRAINT ${q(newUniqueName)} ` +
           `UNIQUE (${q(newPhysical)});`,
         phase: PHASE.addConstraints,
         description: `Add unique constraint on "${newPhysicalTable}.${newPhysical}"`,
@@ -815,6 +871,12 @@ function diffField(
 
   const oldPk = hasAttr(oldField, "pk");
   const newPk = hasAttr(newField, "pk");
+  const oldPkName = oldPk
+    ? fieldConstraintName(oldField, "pk", `${oldPhysicalTable}_pkey`)
+    : undefined;
+  const newPkName = newPk
+    ? fieldConstraintName(newField, "pk", `${newPhysicalTable}_pkey`)
+    : undefined;
   const oldCompositePk = (oldEntity.attributes ?? []).some(
     (attr) => attr.name.toLowerCase() === "primary_key"
   );
@@ -822,23 +884,23 @@ function diffField(
     (attr) => attr.name.toLowerCase() === "primary_key"
   );
 
-  if (!oldCompositePk && !newCompositePk && oldPk !== newPk) {
-    if (oldPk) {
+  if (!oldCompositePk && !newCompositePk && oldPkName !== newPkName) {
+    if (oldPkName) {
       statements.push({
         sql:
           `ALTER TABLE ${q(namespace.name)}.${q(oldPhysicalTable)} ` +
-          `DROP CONSTRAINT ${q(`${oldPhysicalTable}_pkey`)};`,
+          `DROP CONSTRAINT ${q(oldPkName)};`,
         phase: PHASE.dropConstraints,
         destructive: true,
         description: `Drop primary key on "${newPhysicalTable}"`,
       });
     }
 
-    if (newPk) {
+    if (newPkName) {
       statements.push({
         sql:
           `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
-          `ADD CONSTRAINT ${q(`${newPhysicalTable}_pkey`)} ` +
+          `ADD CONSTRAINT ${q(newPkName)} ` +
           `PRIMARY KEY (${q(newPhysical)});`,
         phase: PHASE.addConstraints,
         destructive: true,
@@ -847,21 +909,30 @@ function diffField(
     }
   }
 
-  const oldIndex = hasAttr(oldField, "index");
-  const newIndex = hasAttr(newField, "index");
+  const oldIndexAttr = fieldAttribute(oldField, "index");
+  const newIndexAttr = fieldAttribute(newField, "index");
+  const oldIndexName = oldIndexAttr
+    ? indexNameFor(oldPhysicalTable, [oldPhysical], oldIndexAttr)
+    : undefined;
+  const newIndexName = newIndexAttr
+    ? indexNameFor(newPhysicalTable, [newPhysical], newIndexAttr)
+    : undefined;
 
-  if (oldIndex !== newIndex) {
-    if (oldIndex) {
+  if (
+    oldIndexName !== newIndexName ||
+    indexSignature(oldIndexAttr) !== indexSignature(newIndexAttr)
+  ) {
+    if (oldIndexName) {
       statements.push({
-        sql: `DROP INDEX IF EXISTS ${q(namespace.name)}.${q(indexName(oldPhysicalTable, [oldPhysical]))};`,
+        sql: `DROP INDEX IF EXISTS ${q(namespace.name)}.${q(oldIndexName)};`,
         phase: PHASE.dropIndexes,
         description: `Drop index on "${oldPhysicalTable}.${oldPhysical}"`,
       });
     }
 
-    if (newIndex) {
+    if (newIndexName) {
       statements.push({
-        sql: `CREATE INDEX ${q(indexName(newPhysicalTable, [newPhysical]))} ON ${q(namespace.name)}.${q(newPhysicalTable)} (${q(newPhysical)});`,
+        sql: `CREATE INDEX ${q(newIndexName)} ON ${q(namespace.name)}.${q(newPhysicalTable)} (${q(newPhysical)});`,
         phase: PHASE.addIndexes,
         description: `Create index on "${newPhysicalTable}.${newPhysical}"`,
       });
@@ -896,28 +967,39 @@ function diffEntityConstraints(
     (attr) => attr.name.toLowerCase() === "index"
   );
 
-  const oldKeys = new Set(oldIndexes.map((attr) => attr.params.join(",")));
-  const newKeys = new Set(newIndexes.map((attr) => attr.params.join(",")));
+  const oldEntries = oldIndexes.map((attr) => {
+    const { positional, options } = splitAttributeParams(attr);
+    const columns = physicalColumns(oldEntity, positional);
+    const name =
+      options.map ?? options.name ?? indexName(oldPhysicalTable, columns);
+    return { columns, name, key: `${columns.join("\u0000")}\u0000${name}` };
+  });
+  const newEntries = newIndexes.map((attr) => {
+    const { positional, options } = splitAttributeParams(attr);
+    const columns = physicalColumns(newEntity, positional);
+    const name =
+      options.map ?? options.name ?? indexName(newPhysicalTable, columns);
+    return { columns, name, key: `${columns.join("\u0000")}\u0000${name}` };
+  });
 
-  for (const attr of oldIndexes) {
-    const key = attr.params.join(",");
-    if (newKeys.has(key)) continue;
+  const oldKeys = new Set(oldEntries.map((entry) => entry.key));
+  const newKeys = new Set(newEntries.map((entry) => entry.key));
 
-    const columns = physicalColumns(oldEntity, attr.params);
+  for (const entry of oldEntries) {
+    if (newKeys.has(entry.key)) continue;
+
     statements.push({
-      sql: `DROP INDEX IF EXISTS ${q(namespaceName)}.${q(indexName(oldPhysicalTable, columns))};`,
+      sql: `DROP INDEX IF EXISTS ${q(namespaceName)}.${q(entry.name)};`,
       phase: PHASE.dropIndexes,
       description: `Drop composite index on "${oldPhysicalTable}"`,
     });
   }
 
-  for (const attr of newIndexes) {
-    const key = attr.params.join(",");
-    if (oldKeys.has(key)) continue;
+  for (const entry of newEntries) {
+    if (oldKeys.has(entry.key)) continue;
 
-    const columns = physicalColumns(newEntity, attr.params);
     statements.push({
-      sql: `CREATE INDEX ${q(indexName(newPhysicalTable, columns))} ON ${q(namespaceName)}.${q(newPhysicalTable)} (${columns.map(q).join(", ")});`,
+      sql: `CREATE INDEX ${q(entry.name)} ON ${q(namespaceName)}.${q(newPhysicalTable)} (${entry.columns.map(q).join(", ")});`,
       phase: PHASE.addIndexes,
       description: `Create composite index on "${newPhysicalTable}"`,
     });

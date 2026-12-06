@@ -121,6 +121,27 @@ namespace app:
     expect(code).toContain("@default(42)");
   });
 
+  it("formats named constraints and index options", () => {
+    const source = `namespace app:
+  entity users @primary_key(id,region,name:'users_pkey') @unique(email,name:'users_email_key') @index(created_at,name:'users_created_idx',type:hash,sort:desc,length:12,clustered:false) @check('total >= 0',name:'users_total_positive'):
+    id: integer
+    email: varchar @unique(name:'users_email_key')
+    created_at: timestamp
+    total: numeric
+`;
+
+    const expected = `namespace app:
+
+  entity users @primary_key(id, region, name: 'users_pkey') @unique(email, name: 'users_email_key') @index(created_at, name: 'users_created_idx', type: hash, sort: desc, length: 12, clustered: false) @check('total >= 0', name: 'users_total_positive'):
+    id: integer
+    email: varchar @unique(name: 'users_email_key')
+    created_at: timestamp
+    total: numeric
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("handles empty input", () => {
     expect(formatSource("").code).toBe("");
   });
