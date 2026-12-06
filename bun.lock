@@ -164,6 +164,17 @@
         "vitest": "^4.0.18",
       },
     },
+    "packages/monaco": {
+      "name": "@yeti/monaco",
+      "version": "0.0.4",
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
+      },
+    },
     "packages/mssql-generator": {
       "name": "@yeti/mssql-generator",
       "version": "0.0.4",
@@ -989,6 +1000,8 @@
     "@yeti/introspect": ["@yeti/introspect@workspace:packages/introspect"],
 
     "@yeti/lsp": ["@yeti/lsp@workspace:packages/lsp"],
+
+    "@yeti/monaco": ["@yeti/monaco@workspace:packages/monaco"],
 
     "@yeti/mssql-generator": ["@yeti/mssql-generator@workspace:packages/mssql-generator"],
 

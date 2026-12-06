@@ -24,7 +24,8 @@ shippable, includes tests, and leaves the repo in a working state.
   multi-file imports (`@yeti/project`), the formatter (`@yeti/format`, `yeti
   format`), the language server (`@yeti/lsp`, `yeti lsp`), MySQL/SQL Server
   generators, typed attribute params, the plugin API (`@yeti/plugins`,
-  `--plugin`), and VS Code LSP-client adoption.
+  `--plugin`), VS Code LSP-client adoption, and Monaco tokens
+  (`@yeti/monaco`).
 
 ---
 
@@ -275,7 +276,8 @@ dependency.
 - [x] **Plugin API:** generator/validator plugin interface (ZenStack-style).
 - [x] **SQLite diff:** table/column/index migrations with rebuild diagnostics
       for changes SQLite cannot alter in place.
-- [ ] **JSON/AST export + Monaco tokens** for editor/playground consumers.
+- [x] **JSON/AST export + Monaco tokens** for editor/playground consumers
+      (`yeti parse --json`, `yeti pull --json`, `@yeti/monaco`).
 
 ---
 

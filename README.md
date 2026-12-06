@@ -217,6 +217,11 @@ The generator walks the AST and produces database-specific SQL.
 - Concrete implementations like `PostgresGenerator` supply a `SQLDialect` and `TemplateProvider` for database-specific syntax — data types, quoting rules, and so on
 - Output covers tables, foreign keys, and indexes as DDL strings
 
+### 3. Editor Integration
+
+- `@yeti/lsp` provides diagnostics, completion, hover, definitions, rename, symbols, and formatting over the Language Server Protocol
+- `@yeti/monaco` exports dependency-free Monarch tokens and language configuration for Monaco-based editors and playgrounds
+
 ---
 
 ## Contributing

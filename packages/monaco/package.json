@@ -1,0 +1,48 @@
+{
+  "name": "@yeti/monaco",
+  "version": "0.0.4",
+  "description": "Monaco language definition for Yeti schemas.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kiranojhanp/yeti.git",
+    "directory": "packages/monaco"
+  },
+  "keywords": [
+    "yeti",
+    "schema",
+    "monaco",
+    "syntax-highlighting"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "prepack": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@yeti/typescript-config": "*",
+    "tsup": "^8.3.5",
+    "typescript": "^5.5.4",
+    "vitest": "^4.0.18"
+  }
+}
