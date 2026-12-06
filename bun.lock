@@ -54,6 +54,7 @@
         "@yeti/mysql-generator": "*",
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
+        "@yeti/plugins": "*",
         "@yeti/project": "*",
         "@yeti/sqlite-generator": "*",
         "@yeti/ts": "*",
@@ -221,6 +222,20 @@
       },
       "peerDependencies": {
         "typescript": "^5.0.0",
+      },
+    },
+    "packages/plugins": {
+      "name": "@yeti/plugins",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/parse": "*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
       },
     },
     "packages/project": {
@@ -931,6 +946,8 @@
     "@yeti/parse": ["@yeti/parse@workspace:packages/parse"],
 
     "@yeti/pg-generator": ["@yeti/pg-generator@workspace:packages/pg-generator"],
+
+    "@yeti/plugins": ["@yeti/plugins@workspace:packages/plugins"],
 
     "@yeti/project": ["@yeti/project@workspace:packages/project"],
 
