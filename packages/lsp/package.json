@@ -1,0 +1,58 @@
+{
+  "name": "@yeti/lsp",
+  "version": "0.0.4",
+  "description": "Language server for Yeti schemas.",
+  "license": "MIT",
+  "type": "commonjs",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "yeti-lsp": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kiranojhanp/yeti.git",
+    "directory": "packages/lsp"
+  },
+  "keywords": [
+    "yeti",
+    "schema",
+    "lsp",
+    "language-server"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "prepack": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@yeti/format": "*",
+    "@yeti/parse": "*",
+    "@yeti/validate": "*",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^20.0.0",
+    "@yeti/typescript-config": "*",
+    "tsup": "^8.3.5",
+    "typescript": "^5.5.4",
+    "vitest": "^4.0.18"
+  }
+}

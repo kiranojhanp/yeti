@@ -1,0 +1,157 @@
+import type { Location, Namespace } from "@yeti/parse";
+
+export type YetiSymbolKind =
+  | "namespace"
+  | "entity"
+  | "enum"
+  | "enumValue"
+  | "field";
+
+export interface YetiSymbol {
+  kind: YetiSymbolKind;
+  name: string;
+  detail?: string;
+  loc?: Location;
+  namespace: string;
+  entity?: string;
+  enumName?: string;
+}
+
+export interface LspRange {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+}
+
+export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
+  const symbols: YetiSymbol[] = [];
+
+  for (const namespace of ast) {
+    symbols.push({
+      kind: "namespace",
+      name: namespace.name,
+      loc: namespace.loc,
+      namespace: namespace.name,
+    });
+
+    for (const enumDef of namespace.enums) {
+      symbols.push({
+        kind: "enum",
+        name: enumDef.name,
+        detail: enumDef.values.join(" | "),
+        loc: enumDef.loc,
+        namespace: namespace.name,
+      });
+
+      enumDef.values.forEach((value, index) => {
+        symbols.push({
+          kind: "enumValue",
+          name: value,
+          loc: enumDef.valueLocs?.[index],
+          namespace: namespace.name,
+          enumName: enumDef.name,
+        });
+      });
+    }
+
+    for (const entity of namespace.entities) {
+      symbols.push({
+        kind: "entity",
+        name: entity.name,
+        loc: entity.loc,
+        namespace: namespace.name,
+      });
+
+      for (const field of entity.fields) {
+        symbols.push({
+          kind: "field",
+          name: field.name,
+          detail: field.type,
+          loc: field.loc,
+          namespace: namespace.name,
+          entity: entity.name,
+        });
+      }
+    }
+  }
+
+  return symbols;
+}
+
+export function findSymbolAt(
+  symbols: YetiSymbol[],
+  line: number,
+  column: number
+): YetiSymbol | undefined {
+  return symbols
+    .filter(
+      (symbol) =>
+        symbol.loc && contains(symbol.loc, line, column)
+    )
+    .sort((a, b) => area(a.loc!) - area(b.loc!))[0];
+}
+
+export function findSymbolByName(
+  symbols: YetiSymbol[],
+  name: string,
+  namespace?: string,
+  entity?: string
+): YetiSymbol | undefined {
+  return (
+    symbols.find(
+      (symbol) =>
+        symbol.name === name &&
+        (!namespace || symbol.namespace === namespace) &&
+        (!entity || symbol.entity === entity)
+    ) ?? symbols.find((symbol) => symbol.name === name)
+  );
+}
+
+export function wordAt(
+  text: string,
+  offset: number
+): { word: string; start: number; end: number } | null {
+  let start = offset;
+  let end = offset;
+
+  while (start > 0 && /[A-Za-z0-9_]/.test(text[start - 1] ?? "")) {
+    start -= 1;
+  }
+  while (end < text.length && /[A-Za-z0-9_]/.test(text[end] ?? "")) {
+    end += 1;
+  }
+
+  return start === end
+    ? null
+    : { word: text.slice(start, end), start, end };
+}
+
+export function toLspRange(loc: Location): LspRange {
+  return {
+    start: {
+      line: Math.max(0, loc.startLine - 1),
+      character: Math.max(0, loc.startColumn - 1),
+    },
+    end: {
+      line: Math.max(0, loc.endLine - 1),
+      character: Math.max(0, loc.endColumn - 1),
+    },
+  };
+}
+
+function contains(
+  loc: Location,
+  line: number,
+  column: number
+): boolean {
+  if (line < loc.startLine || line > loc.endLine) return false;
+  if (line === loc.startLine && column < loc.startColumn) return false;
+  if (line === loc.endLine && column > loc.endColumn) return false;
+  return true;
+}
+
+function area(loc: Location): number {
+  return (
+    (loc.endLine - loc.startLine) * 10_000 +
+    (loc.endColumn - loc.startColumn)
+  );
+}

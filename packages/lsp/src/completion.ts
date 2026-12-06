@@ -1,0 +1,177 @@
+import {
+  CompletionItemKind,
+  type CompletionItem,
+  type Range,
+} from "vscode-languageserver/node";
+import { YetiParser } from "@yeti/parse";
+import { wordAt } from "./symbols";
+
+const ATTRIBUTES = [
+  "pk",
+  "unique",
+  "default",
+  "fk",
+  "index",
+  "primary_key",
+  "check",
+  "note",
+  "map",
+  "not_null",
+  "null",
+  "renamed_from",
+];
+
+const TYPES = [
+  "serial",
+  "bigserial",
+  "smallserial",
+  "integer",
+  "int",
+  "bigint",
+  "smallint",
+  "varchar",
+  "string",
+  "text",
+  "timestamp",
+  "timestamptz",
+  "date",
+  "time",
+  "boolean",
+  "bool",
+  "float",
+  "real",
+  "double",
+  "decimal",
+  "numeric",
+  "json",
+  "jsonb",
+  "uuid",
+  "bytea",
+  "blob",
+];
+
+const KEYWORDS = ["namespace", "entity", "enum"];
+
+export function getCompletions(
+  source: string,
+  line: number,
+  character: number
+): CompletionItem[] {
+  const offset = offsetAt(source, line, character);
+  const word = wordAt(source, offset);
+  const range = word
+    ? rangeAt(source, word.start, word.end)
+    : { start: { line, character }, end: { line, character } };
+  const before = source.slice(0, word ? word.start : offset);
+  const items = new Map<string, CompletionItem>();
+
+  const add = (
+    label: string,
+    kind: CompletionItemKind,
+    detail?: string
+  ) => {
+    if (items.has(label)) return;
+    items.set(label, {
+      label,
+      kind,
+      detail,
+      textEdit: { range, newText: label },
+    });
+  };
+
+  if (/@\s*$/.test(before)) {
+    for (const attribute of ATTRIBUTES) {
+      add(attribute, CompletionItemKind.Keyword, `@${attribute}`);
+    }
+    return [...items.values()];
+  }
+
+  if (/@fk\([^)]*>\s*$/.test(before)) {
+    const { ast } = new YetiParser(source).parse();
+
+    for (const namespace of ast) {
+      for (const entity of namespace.entities) {
+        for (const field of entity.fields) {
+          add(
+            `${entity.name}.${field.name}`,
+            CompletionItemKind.Reference,
+            "Same namespace"
+          );
+          add(
+            `${namespace.name}.${entity.name}.${field.name}`,
+            CompletionItemKind.Reference,
+            "Qualified reference"
+          );
+        }
+      }
+    }
+
+    return [...items.values()];
+  }
+
+  for (const keyword of KEYWORDS) {
+    add(keyword, CompletionItemKind.Keyword);
+  }
+  for (const type of TYPES) {
+    add(type, CompletionItemKind.TypeParameter);
+  }
+  for (const attribute of ATTRIBUTES) {
+    add(`@${attribute}`, CompletionItemKind.Keyword);
+  }
+
+  const { ast } = new YetiParser(source).parse();
+
+  for (const namespace of ast) {
+    for (const enumDef of namespace.enums) {
+      add(enumDef.name, CompletionItemKind.Enum);
+      for (const value of enumDef.values) {
+        add(value, CompletionItemKind.EnumMember);
+      }
+    }
+    for (const entity of namespace.entities) {
+      add(entity.name, CompletionItemKind.Class);
+      for (const field of entity.fields) {
+        add(field.name, CompletionItemKind.Field);
+      }
+    }
+  }
+
+  return [...items.values()];
+}
+
+function offsetAt(
+  source: string,
+  line: number,
+  character: number
+): number {
+  const lines = source.split("\n");
+  let offset = 0;
+
+  for (let index = 0; index < line; index += 1) {
+    offset += (lines[index] ?? "").length + 1;
+  }
+
+  return offset + character;
+}
+
+function rangeAt(
+  source: string,
+  start: number,
+  end: number
+): Range {
+  return {
+    start: positionAt(source, start),
+    end: positionAt(source, end),
+  };
+}
+
+function positionAt(
+  source: string,
+  offset: number
+): { line: number; character: number } {
+  const lines = source.slice(0, offset).split("\n");
+  return {
+    line: lines.length - 1,
+    character: (lines[lines.length - 1] ?? "").length,
+  };
+}
