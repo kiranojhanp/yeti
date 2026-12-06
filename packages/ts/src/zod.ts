@@ -1,5 +1,5 @@
 import type { Namespace } from "@yeti/parse";
-import { expandPartials } from "@yeti/parse";
+import { expandPartials, getRelation } from "@yeti/parse";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,
@@ -113,7 +113,11 @@ export function generateZod(
 
       lines.push(`export const ${name} = z.object({`);
 
+      const includeRelations = options.relations ?? false;
+
       for (const field of entity.fields) {
+        if (getRelation(field)) continue;
+
         const fieldNote =
           field.docComment ??
           attrParam(field.attributes, "note") ??
@@ -130,6 +134,28 @@ export function generateZod(
             names
           )},`
         );
+      }
+
+      if (includeRelations) {
+        for (const field of entity.fields) {
+          const relation = getRelation(field);
+          if (!relation) continue;
+
+          const target =
+            names.entities.get(`${namespace.name}.${relation.target}`) ??
+            pascalCase(relation.target);
+          const lazy = relation.isArray
+            ? `z.lazy(() => z.array(${target}))`
+            : `z.lazy(() => ${target})`;
+
+          if (field.docComment) {
+            lines.push(
+              ...renderJsDoc(field.docComment).map((line) => `  ${line}`)
+            );
+          }
+
+          lines.push(`  ${propertyName(field.name)}: ${lazy}.optional(),`);
+        }
       }
 
       lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");

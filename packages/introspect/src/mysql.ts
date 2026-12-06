@@ -1,18 +1,15 @@
-import type {
-  Attribute,
-  Enum,
-  Field,
-  Namespace,
-} from "@yeti/parse";
+import type { Attribute, Enum, Field, Namespace } from "@yeti/parse";
 import {
   buildEntity,
   buildNamespace,
   groupBy,
   normalizeRule,
+  parseReferenceTarget,
   splitTableKey,
   tableKey,
   type BuiltColumn,
 } from "./build";
+import { addBackRelations, type ForeignKeyRelation } from "./relations";
 
 export interface MySQLQueryable {
   query<T = Record<string, unknown>>(
@@ -183,9 +180,7 @@ export async function introspectMySQL(
   const schemaSet = new Set(schemaNames);
 
   const [columnRows] = await db.query<ColumnRow>(COLUMNS_SQL);
-  const columns = columnRows.filter((row) =>
-    schemaSet.has(row.table_schema)
-  );
+  const columns = columnRows.filter((row) => schemaSet.has(row.table_schema));
   const columnsByTable = groupBy(columns, (row) =>
     tableKey(row.table_schema, row.table_name)
   );
@@ -210,8 +205,7 @@ export async function introspectMySQL(
       name = `${row.table_name}_${row.column_name}_${suffix}`;
     }
 
-    const enumDef =
-      enums.get(name) ?? ({ name, values } satisfies Enum);
+    const enumDef = enums.get(name) ?? ({ name, values } satisfies Enum);
     enums.set(name, enumDef);
     enumsBySchema.set(row.table_schema, enums);
     columnEnums.set(
@@ -220,9 +214,8 @@ export async function introspectMySQL(
     );
   }
 
-  const [tableCommentRows] = await db.query<TableCommentRow>(
-    TABLE_COMMENTS_SQL
-  );
+  const [tableCommentRows] =
+    await db.query<TableCommentRow>(TABLE_COMMENTS_SQL);
   const tableComments = new Map<string, string>();
   for (const row of tableCommentRows) {
     if (schemaSet.has(row.table_schema) && row.table_comment) {
@@ -233,9 +226,7 @@ export async function introspectMySQL(
     }
   }
 
-  const [constraintRows] = await db.query<ConstraintRow>(
-    CONSTRAINTS_SQL
-  );
+  const [constraintRows] = await db.query<ConstraintRow>(CONSTRAINTS_SQL);
   const primaryKeys = new Map<string, string[]>();
   const uniqueConstraints = new Map<string, string[][]>();
   const constraintNames = new Set<string>();
@@ -249,9 +240,7 @@ export async function introspectMySQL(
     const first = rows[0];
     if (!first) continue;
 
-    constraintNames.add(
-      `${first.table_schema}\u0000${first.constraint_name}`
-    );
+    constraintNames.add(`${first.table_schema}\u0000${first.constraint_name}`);
 
     const constraintColumns = rows
       .slice()
@@ -276,8 +265,7 @@ export async function introspectMySQL(
         row.index_name.toUpperCase() !== "PRIMARY" &&
         row.column_name
     ),
-    (row) =>
-      `${row.table_schema}\u0000${row.table_name}\u0000${row.index_name}`
+    (row) => `${row.table_schema}\u0000${row.table_name}\u0000${row.index_name}`
   );
   const uniqueIndexes = new Map<string, string[][]>();
   const plainIndexes = new Map<string, string[][]>();
@@ -285,9 +273,7 @@ export async function introspectMySQL(
   for (const rows of indexGroups.values()) {
     const first = rows[0];
     if (!first) continue;
-    if (
-      constraintNames.has(`${first.table_schema}\u0000${first.index_name}`)
-    ) {
+    if (constraintNames.has(`${first.table_schema}\u0000${first.index_name}`)) {
       continue;
     }
 
@@ -309,9 +295,7 @@ export async function introspectMySQL(
     }
   }
 
-  const [referentialRows] = await db.query<ReferentialRow>(
-    REFERENTIAL_SQL
-  );
+  const [referentialRows] = await db.query<ReferentialRow>(REFERENTIAL_SQL);
   const referentialRules = new Map<string, ReferentialRow>();
   for (const row of referentialRows) {
     referentialRules.set(
@@ -320,9 +304,7 @@ export async function introspectMySQL(
     );
   }
 
-  const [foreignKeyRows] = await db.query<ForeignKeyRow>(
-    FOREIGN_KEYS_SQL
-  );
+  const [foreignKeyRows] = await db.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
   const foreignKeyGroups = groupBy(
     foreignKeyRows.filter((row) => schemaSet.has(row.table_schema)),
     (row) =>
@@ -404,6 +386,24 @@ export async function introspectMySQL(
       );
     }
 
+    const backRelations: ForeignKeyRelation[] = [];
+    for (const [key, foreignKeys] of foreignKeysByTable) {
+      const [sourceSchema, sourceTable] = splitTableKey(key);
+      if (sourceSchema !== schemaName) continue;
+
+      for (const foreignKey of foreignKeys) {
+        const target = parseReferenceTarget(foreignKey.reference, schemaName);
+        if (!target || target.namespace !== schemaName) continue;
+
+        backRelations.push({
+          sourceTable,
+          sourceColumn: foreignKey.column,
+          targetTable: target.table,
+        });
+      }
+    }
+    addBackRelations(entities, backRelations);
+
     namespaces.push(
       buildNamespace(schemaName, entities, [...enumMap.values()])
     );
@@ -423,10 +423,7 @@ function buildField(row: ColumnRow, enumDef?: Enum): Field {
     mapped.type === "bigint" ||
     mapped.type === "smallint";
 
-  if (
-    integer &&
-    row.extra.toLowerCase().includes("auto_increment")
-  ) {
+  if (integer && row.extra.toLowerCase().includes("auto_increment")) {
     type =
       mapped.type === "bigint"
         ? "bigserial"
@@ -457,8 +454,7 @@ function buildField(row: ColumnRow, enumDef?: Enum): Field {
     name: row.column_name,
     type,
     typeArgs,
-    nullability:
-      row.is_nullable === "NO" ? "not_null" : "nullable",
+    nullability: row.is_nullable === "NO" ? "not_null" : "nullable",
     attributes,
   };
 }
@@ -481,9 +477,7 @@ function mapMySQLType(row: ColumnRow): {
       return { type: "smallint" };
     case "tinyint":
       return {
-        type: columnType.includes("tinyint(1)")
-          ? "boolean"
-          : "smallint",
+        type: columnType.includes("tinyint(1)") ? "boolean" : "smallint",
       };
     case "bit":
       return { type: "boolean" };
@@ -522,10 +516,7 @@ function mapMySQLType(row: ColumnRow): {
         type: "decimal",
         typeArgs:
           row.numeric_precision !== null
-            ? [
-                String(row.numeric_precision),
-                String(row.numeric_scale ?? 0),
-              ]
+            ? [String(row.numeric_precision), String(row.numeric_scale ?? 0)]
             : undefined,
       };
     case "float":

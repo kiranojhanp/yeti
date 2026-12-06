@@ -1,5 +1,9 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
-import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
+import {
+  getEnumPhysicalValues,
+  isPersistedField,
+  splitAttributeParams,
+} from "@yeti/parse";
 import { PostgresDialect, PostgresGenerator } from "@yeti/pg-generator";
 
 export interface DiffStatement {
@@ -66,6 +70,20 @@ function hasAttr(field: Field, name: string): boolean {
 
 function physicalTable(entity: Entity): string {
   return attrParam(entity.attributes, "map") ?? entity.name;
+}
+
+/**
+ * Relation fields are graph metadata, not columns. Remove them before diffing
+ * so they never produce column or constraint changes.
+ */
+function withoutRelations(ast: Namespace[]): Namespace[] {
+  return ast.map((namespace) => ({
+    ...namespace,
+    entities: namespace.entities.map((entity) => ({
+      ...entity,
+      fields: entity.fields.filter(isPersistedField),
+    })),
+  }));
 }
 
 function physicalField(field: Field): string {
@@ -365,6 +383,9 @@ export function diffPostgres(
   oldAst: Namespace[],
   newAst: Namespace[]
 ): DiffResult {
+  oldAst = withoutRelations(oldAst);
+  newAst = withoutRelations(newAst);
+
   const statements: DiffStatement[] = [];
   const diagnostics: DiffDiagnostic[] = [];
   const oldNamespaces = new Map(

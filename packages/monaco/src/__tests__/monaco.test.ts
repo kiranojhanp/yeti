@@ -84,6 +84,7 @@ describe("Monaco language definition", () => {
     expect(YETI_TYPES).toContain("timestamptz");
     expect(YETI_ATTRIBUTES).toContain("fk");
     expect(YETI_ATTRIBUTES).toContain("email");
+    expect(YETI_ATTRIBUTES).toContain("relation");
     expect(yetiMonarchLanguage.typeKeywords).toBe(YETI_TYPES);
   });
 

@@ -1,5 +1,9 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
-import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
+import {
+  getEnumPhysicalValues,
+  isPersistedField,
+  splitAttributeParams,
+} from "@yeti/parse";
 import { SQLiteDialect, SQLiteGenerator } from "@yeti/sqlite-generator";
 import type {
   DiffDiagnostic,
@@ -176,7 +180,14 @@ function flatten(ast: Namespace[]): Map<string, FlatEntity> {
   for (const namespace of ast) {
     for (const entity of namespace.entities) {
       const physical = physicalTable(entity);
-      byPhysical.set(physical, { namespace, entity, physical });
+      byPhysical.set(physical, {
+        namespace,
+        entity: {
+          ...entity,
+          fields: entity.fields.filter(isPersistedField),
+        },
+        physical,
+      });
     }
   }
 

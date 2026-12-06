@@ -68,6 +68,7 @@ describe("PostgreSQL introspection", () => {
         "user_id: integer! @fk(> users.id, onDelete: cascade)"
       );
       expect(source).toContain("body: text @index");
+      expect(source).toContain("posts: posts[] @relation");
       expect(source).toContain("view active_users @map('active_users'):");
       expect(source).toContain("email: varchar(255)");
 

@@ -13,6 +13,7 @@ share one source of truth between DDL and application code.
 - [Enums](#enums)
 - [Type aliases and composites](#type-aliases-and-composites)
 - [Views](#views)
+- [Relations](#relations)
 - [Multiple namespaces](#multiple-namespaces)
 - [Zod schemas](#zod-schemas)
 - [Doc comments](#doc-comments)
@@ -219,6 +220,46 @@ export const ActiveUsers = z
 ```
 
 A view without fields does not produce a TypeScript or Zod type.
+
+## Relations
+
+Relation fields become optional properties in TypeScript:
+
+```yeti
+entity users:
+  id: serial @pk
+  posts: posts[] @relation('PostAuthor')
+
+entity posts:
+  id: serial @pk
+  author_id: integer! @fk(> users.id)
+  author: users @relation('PostAuthor', from: author_id, references: id)
+```
+
+```ts
+export interface Users {
+  id: number;
+  posts?: Posts[];
+}
+
+export interface Posts {
+  id: number;
+  author_id: number;
+  author?: Users;
+}
+```
+
+Zod omits relations by default because cycles need lazy schemas. Enable them
+explicitly:
+
+```ts
+generateZod(ast, { relations: true });
+```
+
+```ts
+author: z.lazy(() => Users).optional(),
+posts: z.lazy(() => z.array(Posts)).optional(),
+```
 
 ## Multiple namespaces
 

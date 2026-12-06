@@ -5,6 +5,7 @@ import { validateDuplicates } from "./rules/duplicates";
 import { validateKeys } from "./rules/keys";
 import { validateLifecycle } from "./rules/lifecycle";
 import { validateReferences } from "./rules/references";
+import { validateRelations } from "./rules/relations";
 import { validateTypeDeclarations } from "./rules/type-declarations";
 import { validateTypes } from "./rules/types";
 import { validateValidationAttributes } from "./rules/validation-attributes";
@@ -31,6 +32,7 @@ export function validate(
     ...validateTypeDeclarations(expanded.ast),
     ...validateViews(expanded.ast),
     ...validateReferences(expanded.ast),
+    ...validateRelations(expanded.ast),
     ...validateKeys(expanded.ast),
     ...validateLifecycle(expanded.ast),
     ...validateValidationAttributes(expanded.ast),

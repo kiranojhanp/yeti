@@ -37,6 +37,29 @@ export function splitTableKey(key: string): [string, string] {
   return [schema ?? "", table ?? ""];
 }
 
+export function parseReferenceTarget(
+  reference: string,
+  defaultNamespace: string
+): { namespace: string; table: string; column: string } | null {
+  const match = reference.match(
+    /^>\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2})$/
+  );
+  if (!match) return null;
+
+  const parts = match[1]!.split(".");
+  return parts.length === 3
+    ? {
+        namespace: parts[0]!,
+        table: parts[1]!,
+        column: parts[2]!,
+      }
+    : {
+        namespace: defaultNamespace,
+        table: parts[0]!,
+        column: parts[1]!,
+      };
+}
+
 export function groupBy<T>(
   rows: T[],
   keyFn: (row: T) => string
@@ -122,10 +145,7 @@ export function buildEntity(input: BuildEntityInput): Entity {
   }
 
   const compositeUnique = new Set<string>();
-  for (const columns of [
-    ...input.uniqueConstraints,
-    ...input.uniqueIndexes,
-  ]) {
+  for (const columns of [...input.uniqueConstraints, ...input.uniqueIndexes]) {
     if (columns.length <= 1) continue;
     const key = columns.join("\u0000");
     if (compositeUnique.has(key)) continue;

@@ -1,4 +1,5 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import { addBackRelations, type ForeignKeyRelation } from "./relations";
 
 export interface SQLiteQueryable {
   prepare(sql: string): {
@@ -53,10 +54,7 @@ function quoteSqliteIdentifier(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
-function groupBy<T>(
-  rows: T[],
-  keyFn: (row: T) => string
-): Map<string, T[]> {
+function groupBy<T>(rows: T[], keyFn: (row: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
 
   for (const row of rows) {
@@ -93,6 +91,7 @@ export function introspectSQLite(
   }
 
   const entities: Entity[] = [];
+  const backRelations: ForeignKeyRelation[] = [];
 
   for (const table of tables) {
     const columns = tableInfo.get(table.name) ?? [];
@@ -104,12 +103,7 @@ export function introspectSQLite(
     const autoIncrement = /AUTOINCREMENT/i.test(table.sql ?? "");
 
     const fields = columns.map((column) =>
-      buildField(
-        column,
-        pkColumns,
-        compositePrimaryKey,
-        autoIncrement
-      )
+      buildField(column, pkColumns, compositePrimaryKey, autoIncrement)
     );
 
     const entityAttributes: Attribute[] = [];
@@ -144,9 +138,7 @@ export function introspectSQLite(
           );
           if (
             field &&
-            !field.attributes.some(
-              (attribute) => attribute.name === "unique"
-            )
+            !field.attributes.some((attribute) => attribute.name === "unique")
           ) {
             field.attributes.push({ name: "unique", params: [] });
           }
@@ -162,9 +154,7 @@ export function introspectSQLite(
         );
         if (
           field &&
-          !field.attributes.some(
-            (attribute) => attribute.name === "index"
-          )
+          !field.attributes.some((attribute) => attribute.name === "index")
         ) {
           field.attributes.push({ name: "index", params: [] });
         }
@@ -174,22 +164,16 @@ export function introspectSQLite(
     }
 
     const foreignKeys = db
-      .prepare(
-        `PRAGMA foreign_key_list(${quoteSqliteIdentifier(table.name)})`
-      )
+      .prepare(`PRAGMA foreign_key_list(${quoteSqliteIdentifier(table.name)})`)
       .all() as ForeignKeyRow[];
-    const foreignKeyGroups = groupBy(foreignKeys, (row) =>
-      String(row.id)
-    );
+    const foreignKeyGroups = groupBy(foreignKeys, (row) => String(row.id));
 
     for (const rows of foreignKeyGroups.values()) {
       if (rows.length !== 1) continue;
 
       const foreignKey = rows[0];
       const targetColumns = tableInfo.get(foreignKey.table) ?? [];
-      const targetPrimaryKeys = targetColumns.filter(
-        (column) => column.pk > 0
-      );
+      const targetPrimaryKeys = targetColumns.filter((column) => column.pk > 0);
       const targetColumn =
         foreignKey.to ??
         (targetPrimaryKeys.length === 1
@@ -214,6 +198,11 @@ export function introspectSQLite(
           name: "fk",
           params: [`> ${foreignKey.table}.${targetColumn}`, ...options],
         });
+        backRelations.push({
+          sourceTable: table.name,
+          sourceColumn: foreignKey.from,
+          targetTable: foreignKey.table,
+        });
       }
     }
 
@@ -223,6 +212,8 @@ export function introspectSQLite(
       attributes: entityAttributes,
     });
   }
+
+  addBackRelations(entities, backRelations);
 
   return [{ name: namespaceName, entities, enums: [] }];
 }
@@ -272,8 +263,7 @@ function buildField(
     name: column.name,
     type,
     typeArgs,
-    nullability:
-      column.notnull === 1 || isPrimaryKey ? "not_null" : "nullable",
+    nullability: column.notnull === 1 || isPrimaryKey ? "not_null" : "nullable",
     attributes,
   };
 }
@@ -283,9 +273,7 @@ function mapSQLiteType(type: string): {
   typeArgs?: string[];
 } {
   const trimmed = type.trim();
-  const match = trimmed.match(
-    /^([A-Za-z_][A-Za-z0-9_ ]*?)(?:\(([^)]*)\))?$/
-  );
+  const match = trimmed.match(/^([A-Za-z_][A-Za-z0-9_ ]*?)(?:\(([^)]*)\))?$/);
 
   if (!match) {
     return { type: "blob" };

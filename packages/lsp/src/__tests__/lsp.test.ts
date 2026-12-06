@@ -110,6 +110,7 @@ describe("completion", () => {
     expect(labels).toContain("db.VarChar");
     expect(labels).toContain("on_create");
     expect(labels).toContain("email");
+    expect(labels).toContain("relation");
   });
 
   it("suggests FK targets after >", () => {

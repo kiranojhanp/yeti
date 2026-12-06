@@ -4,10 +4,12 @@ import {
   buildNamespace,
   groupBy,
   normalizeRule,
+  parseReferenceTarget,
   splitTableKey,
   tableKey,
   type BuiltColumn,
 } from "./build";
+import { addBackRelations, type ForeignKeyRelation } from "./relations";
 
 export interface MSSQLQueryable {
   query<T = Record<string, unknown>>(
@@ -206,9 +208,8 @@ export async function introspectMSSQL(
     tableKey(row.table_schema, row.table_name)
   );
 
-  const tableCommentResult = await db.query<TableCommentRow>(
-    TABLE_COMMENTS_SQL
-  );
+  const tableCommentResult =
+    await db.query<TableCommentRow>(TABLE_COMMENTS_SQL);
   const tableComments = new Map<string, string>();
   for (const row of tableCommentResult.recordset) {
     if (schemaSet.has(row.table_schema) && row.table_comment) {
@@ -219,9 +220,8 @@ export async function introspectMSSQL(
     }
   }
 
-  const columnCommentResult = await db.query<ColumnCommentRow>(
-    COLUMN_COMMENTS_SQL
-  );
+  const columnCommentResult =
+    await db.query<ColumnCommentRow>(COLUMN_COMMENTS_SQL);
   const columnComments = new Map<string, string>();
   for (const row of columnCommentResult.recordset) {
     if (schemaSet.has(row.table_schema) && row.column_comment) {
@@ -235,8 +235,7 @@ export async function introspectMSSQL(
   const indexResult = await db.query<IndexRow>(INDEXES_SQL);
   const indexGroups = groupBy(
     indexResult.recordset.filter((row) => schemaSet.has(row.table_schema)),
-    (row) =>
-      `${row.table_schema}\u0000${row.table_name}\u0000${row.index_name}`
+    (row) => `${row.table_schema}\u0000${row.table_name}\u0000${row.index_name}`
   );
   const primaryKeys = new Map<string, string[]>();
   const uniqueIndexes = new Map<string, string[][]>();
@@ -270,9 +269,7 @@ export async function introspectMSSQL(
 
   const foreignKeyResult = await db.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
   const foreignKeyGroups = groupBy(
-    foreignKeyResult.recordset.filter((row) =>
-      schemaSet.has(row.table_schema)
-    ),
+    foreignKeyResult.recordset.filter((row) => schemaSet.has(row.table_schema)),
     (row) =>
       `${row.table_schema}\u0000${row.table_name}\u0000${row.constraint_name}`
   );
@@ -346,6 +343,24 @@ export async function introspectMSSQL(
         })
       );
     }
+
+    const backRelations: ForeignKeyRelation[] = [];
+    for (const [key, foreignKeys] of foreignKeysByTable) {
+      const [sourceSchema, sourceTable] = splitTableKey(key);
+      if (sourceSchema !== schemaName) continue;
+
+      for (const foreignKey of foreignKeys) {
+        const target = parseReferenceTarget(foreignKey.reference, schemaName);
+        if (!target || target.namespace !== schemaName) continue;
+
+        backRelations.push({
+          sourceTable,
+          sourceColumn: foreignKey.column,
+          targetTable: target.table,
+        });
+      }
+    }
+    addBackRelations(entities, backRelations);
 
     namespaces.push(buildNamespace(schemaName, entities, []));
   }
@@ -424,7 +439,10 @@ function mapMSSQLType(row: ColumnRow): {
       };
     case "money":
     case "smallmoney":
-      return { type: "numeric", typeArgs: [String(row.precision), String(row.scale)] };
+      return {
+        type: "numeric",
+        typeArgs: [String(row.precision), String(row.scale)],
+      };
     case "float":
       return { type: "double" };
     case "real":
@@ -470,10 +488,7 @@ function mapMSSQLType(row: ColumnRow): {
   }
 }
 
-function lengthArgs(
-  row: ColumnRow,
-  unicode = false
-): string[] | undefined {
+function lengthArgs(row: ColumnRow, unicode = false): string[] | undefined {
   if (row.max_length === -1) return ["max"];
   const length = unicode ? row.max_length / 2 : row.max_length;
   return length > 0 ? [String(length)] : undefined;

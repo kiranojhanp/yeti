@@ -1,4 +1,5 @@
 import type { Attribute, Field, Namespace } from "@yeti/parse";
+import { isRelationField } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 const STRING_TYPES = new Set([
@@ -88,6 +89,8 @@ export function validateValidationAttributes(ast: Namespace[]): Diagnostic[] {
   for (const namespace of ast) {
     for (const entity of namespace.entities) {
       for (const field of entity.fields) {
+        if (isRelationField(field)) continue;
+
         for (const attr of field.attributes) {
           validateAttribute(entity.name, field, attr, diagnostics);
         }

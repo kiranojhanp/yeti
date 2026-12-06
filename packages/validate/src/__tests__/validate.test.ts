@@ -965,3 +965,87 @@ namespace app:
     expect(result).toContain("VALIDATE.DUPLICATE_VIEW");
   });
 });
+
+describe("relations", () => {
+  it("accepts paired relations and scalar FKs", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor')
+
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id, onDelete: cascade)
+    author: users @relation('PostAuthor', from: author_id, references: id)
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("reports unknown relation targets", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    author: missing @relation('PostAuthor')
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_RELATION_TARGET");
+  });
+
+  it("warns when a named relation has no back-relation", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author: users @relation('PostAuthor')
+`);
+
+    expect(result).toContain("VALIDATE.UNPAIRED_RELATION");
+  });
+
+  it("reports unknown source and target fields", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author: users @relation('PostAuthor', from: author_id, references: nope)
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_RELATION_SOURCE_FIELD");
+    expect(result).toContain("VALIDATE.UNKNOWN_RELATION_TARGET_FIELD");
+  });
+
+  it("rejects column attributes on relation fields", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor') @default(now())
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_FIELD_ATTRIBUTE");
+  });
+
+  it("accepts paired many-to-many relations", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @manyToMany('PostTags')
+
+  entity tags:
+    id: serial @pk
+    posts: posts[] @manyToMany('PostTags')
+`);
+
+    expect(result).toEqual([]);
+  });
+});

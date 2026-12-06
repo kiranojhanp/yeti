@@ -91,6 +91,8 @@ export const YETI_ATTRIBUTES = [
   "updated_at",
   "on_create",
   "on_update",
+  "relation",
+  "manyToMany",
   "updatedAt",
   "onCreate",
   "onUpdate",

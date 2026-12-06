@@ -1,4 +1,5 @@
 import type { Namespace } from "@yeti/parse";
+import { isRelationField } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 export function validateKeys(ast: Namespace[]): Diagnostic[] {
@@ -24,7 +25,11 @@ export function validateKeys(ast: Namespace[]): Diagnostic[] {
     }
 
     for (const entity of ns.entities) {
-      if (entity.fields.length === 0) {
+      const persisted = entity.fields.filter(
+        (field) => !isRelationField(field)
+      );
+
+      if (persisted.length === 0) {
         diagnostics.push(
           diagnostic(
             "VALIDATE.EMPTY_ENTITY",
@@ -35,7 +40,7 @@ export function validateKeys(ast: Namespace[]): Diagnostic[] {
         );
       }
 
-      const primaryKeys = entity.fields.filter((field) =>
+      const primaryKeys = persisted.filter((field) =>
         field.attributes.some((attr) => attr.name.toLowerCase() === "pk")
       );
       const compositePrimaryKey = (entity.attributes ?? []).some(

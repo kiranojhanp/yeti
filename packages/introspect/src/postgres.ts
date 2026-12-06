@@ -7,6 +7,7 @@ import type {
   Namespace,
   View,
 } from "@yeti/parse";
+import { addBackRelations, type ForeignKeyRelation } from "./relations";
 
 export interface PostgresQueryable {
   query<T = Record<string, unknown>>(
@@ -263,6 +264,29 @@ function tableKey(schema: string, table: string): string {
 function splitTableKey(key: string): [string, string] {
   const [schema, table] = key.split("\u0000");
   return [schema ?? "", table ?? ""];
+}
+
+function parseReferenceTarget(
+  reference: string,
+  defaultNamespace: string
+): { namespace: string; table: string; column: string } | null {
+  const match = reference.match(
+    /^>\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2})$/
+  );
+  if (!match) return null;
+
+  const parts = match[1]!.split(".");
+  return parts.length === 3
+    ? {
+        namespace: parts[0]!,
+        table: parts[1]!,
+        column: parts[2]!,
+      }
+    : {
+        namespace: defaultNamespace,
+        table: parts[0]!,
+        column: parts[1]!,
+      };
 }
 
 function groupBy<T>(rows: T[], keyFn: (row: T) => string): Map<string, T[]> {
@@ -564,6 +588,24 @@ export async function introspectPostgres(
         attributes: entityAttributes,
       });
     }
+
+    const backRelations: ForeignKeyRelation[] = [];
+    for (const [key, foreignKeys] of foreignKeysByTable) {
+      const [sourceSchema, sourceTable] = splitTableKey(key);
+      if (sourceSchema !== schemaName) continue;
+
+      for (const foreignKey of foreignKeys) {
+        const target = parseReferenceTarget(foreignKey.reference, schemaName);
+        if (!target || target.namespace !== schemaName) continue;
+
+        backRelations.push({
+          sourceTable,
+          sourceColumn: foreignKey.column,
+          targetTable: target.table,
+        });
+      }
+    }
+    addBackRelations(entities, backRelations);
 
     const viewKeys = [...viewColumnsByView.keys()]
       .filter((key) => key.startsWith(prefix))

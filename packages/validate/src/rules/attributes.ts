@@ -14,6 +14,8 @@ const FIELD_ONLY = new Set([
   "oncreate",
   "on_update",
   "onupdate",
+  "relation",
+  "manytomany",
   "length",
   "email",
   "url",
@@ -40,6 +42,21 @@ const FIELD_ONLY = new Set([
 ]);
 const ENTITY_ONLY = new Set(["primary_key", "check"]);
 const CONSTRAINT_OPTIONS = new Set(["name", "map"]);
+const RELATION_OPTIONS = new Set([
+  "from",
+  "references",
+  "name",
+  "map",
+  "ondelete",
+  "onupdate",
+]);
+const MANY_TO_MANY_OPTIONS = new Set([
+  "name",
+  "map",
+  "through",
+  "ondelete",
+  "onupdate",
+]);
 const INDEX_OPTIONS = new Set([
   "name",
   "map",
@@ -314,6 +331,15 @@ function validateFieldAttributes(
           )
         );
       }
+    }
+
+    if (name === "relation" || name === "manytomany") {
+      validateConstraintOptions(
+        attr,
+        name === "relation" ? RELATION_OPTIONS : MANY_TO_MANY_OPTIONS,
+        `field "${entity.name}.${field.name}"`,
+        diagnostics
+      );
     }
 
     if (name === "pk" || name === "unique" || name === "index") {

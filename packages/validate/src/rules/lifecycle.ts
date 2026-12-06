@@ -1,4 +1,5 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import { isRelationField } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 const TEMPORAL_TYPES = new Set([
@@ -49,6 +50,8 @@ function validateEntityLifecycle(
   let onUpdateCount = 0;
 
   for (const field of entity.fields) {
+    if (isRelationField(field)) continue;
+
     for (const attr of field.attributes) {
       const name = normalizeAttribute(attr.name);
 

@@ -28,6 +28,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Validation attributes](#validation-attributes)
 - [Physical names](#physical-names)
 - [Relationships](#relationships)
+- [Relation fields](#relation-fields)
 - [Enums](#enums)
 - [Imports](#imports)
 - [Quoted identifiers and strings](#quoted-identifiers-and-strings)
@@ -595,6 +596,35 @@ Supported actions are `cascade`, `restrict`, `set null`, `set default`, and
 
 If you omit `onDelete`, generators emit `ON DELETE SET NULL`. Write the action
 you want explicitly.
+
+## Relation fields
+
+A relation field describes a graph edge. It is not a column; the scalar foreign
+key stays in the schema and is still the source of truth for DDL.
+
+```yeti
+entity users:
+  id: serial @pk
+  posts: posts[] @relation('PostAuthor')
+
+entity posts:
+  id: serial @pk
+  author_id: integer! @fk(> users.id, onDelete: cascade)
+  author: users @relation('PostAuthor', from: author_id, references: id)
+```
+
+- `author` is a single relation and `posts` is the back-relation array.
+- `from` names the foreign-key field on the current entity.
+- `references` names the target field.
+- `@relation('Name')` pairs both sides. A named relation without a matching
+  back-relation is a warning.
+- Relation fields are skipped by SQL generators, diffing, and index/column
+  checks. TypeScript emits them as optional properties (`author?: Users`); Zod
+  emits lazy optional properties only when `relations: true` is passed to
+  `generateZod`.
+
+A relation field cannot also use column attributes such as `@pk`, `@unique`,
+`@default`, `@fk`, or validation attributes. The scalar FK remains separate.
 
 ## Enums
 

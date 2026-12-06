@@ -322,3 +322,39 @@ namespace app:
     expect(output).toContain("}).readonly();");
   });
 });
+
+describe("relation fields", () => {
+  const relationSchema = `
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor')
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    author: users @relation('PostAuthor', from: author_id, references: id)
+`;
+
+  it("emits optional relation properties in TypeScript", () => {
+    const output = generateTypes(ast(relationSchema));
+
+    expect(output).toContain("author?: Users;");
+    expect(output).toContain("posts?: Posts[];");
+    expect(output).not.toContain("author: unknown");
+  });
+
+  it("omits relation fields from Zod by default", () => {
+    const output = generateZod(ast(relationSchema));
+
+    expect(output).not.toContain("author:");
+    expect(output).not.toContain("posts:");
+  });
+
+  it("emits lazy relation fields in Zod when requested", () => {
+    const output = generateZod(ast(relationSchema), { relations: true });
+
+    expect(output).toContain("author: z.lazy(() => Users).optional(),");
+    expect(output).toContain("posts: z.lazy(() => z.array(Posts)).optional(),");
+  });
+});

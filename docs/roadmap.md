@@ -277,7 +277,12 @@ view active_users:
 This is the biggest structural change. It should land after partials and
 metadata, because relations need reusable field bundles and doc comments.
 
-### 3.1 Relation fields and back-relations
+### 3.1 Relation fields and back-relations (done)
+
+Status: `@relation` fields parse, validate, and render as TypeScript optional
+properties. Scalar FKs remain the DDL source of truth. Generators, diff, keys,
+and validation skip relation fields. Zod emits lazy relations when requested.
+Introspection adds array back-relations from foreign keys.
 
 ```yeti
 entity posts:
@@ -290,14 +295,15 @@ entity users:
   posts: posts[] @relation('PostAuthor')
 ```
 
-- A field with `@relation` is not a column. Generators skip it.
-- The scalar FK remains the source of truth for DDL.
+- A field with `@relation` is not a column. Generators skip it. (done)
+- The scalar FK remains the source of truth for DDL. (done)
 - Validation: relation names pair both sides, targets exist, and `from` matches a
-  field on the current entity.
-- TypeScript: relation fields become optional properties.
+  field on the current entity. (done)
+- TypeScript: relation fields become optional properties. (done)
 - Zod: relation fields need `z.lazy()` for cycles; add them only when requested.
-- Diff: ignore relation fields.
-- Introspection: add back-relations from foreign keys.
+  (done via `relations: true`)
+- Diff: ignore relation fields. (done)
+- Introspection: add back-relations from foreign keys. (done)
 
 ### 3.2 Composite foreign keys
 

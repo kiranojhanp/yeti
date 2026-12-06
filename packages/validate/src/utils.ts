@@ -26,6 +26,8 @@ export const KNOWN_ATTRIBUTES = new Set([
   "oncreate",
   "on_update",
   "onupdate",
+  "relation",
+  "manytomany",
   "length",
   "email",
   "url",

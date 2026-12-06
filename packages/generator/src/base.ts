@@ -12,6 +12,7 @@ import {
   collectCompositeTypes,
   expandPartials,
   getEnumPhysicalValues,
+  isRelationField,
   resolveTypeAliases,
   splitAttributeParams,
 } from "@yeti/parse";
@@ -111,9 +112,9 @@ export abstract class BaseSQLGenerator {
   }
 
   protected createTable(entity: Entity): string {
-    const columns = entity.fields.map((field) =>
-      this.generateColumnDefinition(field)
-    );
+    const columns = entity.fields
+      .filter((field) => !isRelationField(field))
+      .map((field) => this.generateColumnDefinition(field));
 
     columns.push(...this.entityConstraintStatements(entity));
 
@@ -123,9 +124,9 @@ export abstract class BaseSQLGenerator {
   }
 
   protected createIndexes(entity: Entity): string[] {
-    const fieldIndexes = entity.fields.flatMap((field) =>
-      this.generateFieldIndexes(entity, field)
-    );
+    const fieldIndexes = entity.fields
+      .filter((field) => !isRelationField(field))
+      .flatMap((field) => this.generateFieldIndexes(entity, field));
 
     const entityIndexes = (entity.attributes ?? [])
       .filter((attr) => attr.name.toLowerCase() === "index")
@@ -151,9 +152,9 @@ export abstract class BaseSQLGenerator {
   }
 
   protected createForeignKeys(entity: Entity): string[] {
-    return entity.fields.flatMap((field) =>
-      this.generateFieldForeignKeys(entity, field)
-    );
+    return entity.fields
+      .filter((field) => !isRelationField(field))
+      .flatMap((field) => this.generateFieldForeignKeys(entity, field));
   }
 
   // --- Protected Helper Methods ---
@@ -382,6 +383,8 @@ export abstract class BaseSQLGenerator {
       }
 
       for (const field of entity.fields) {
+        if (isRelationField(field)) continue;
+
         const fieldNote =
           this.getAttributeParam(field.attributes, "note") ?? field.docComment;
         if (!fieldNote) continue;

@@ -486,3 +486,31 @@ namespace app:
     );
   });
 });
+
+describe("relations", () => {
+  it("ignores relation fields when diffing", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor')
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    author: users @relation('PostAuthor', from: author_id, references: id)
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(result.diagnostics).toEqual([]);
+    expect(result.statements).toEqual([]);
+  });
+});
