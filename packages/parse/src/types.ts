@@ -78,9 +78,21 @@ export type Attribute = {
   loc?: Location;
 };
 
+export type EnumMember = {
+  name: string;
+  /** Physical value stored in the database. Defaults to `name`. */
+  map?: string;
+  /** Documentation note attached to the member. */
+  note?: string;
+  attributes: Attribute[];
+  loc?: Location;
+};
+
 export type Enum = {
   name: string;
   values: string[];
+  /** Member details. Older ASTs may omit this; use `getEnumMembers`. */
+  members?: EnumMember[];
   valueLocs?: (Location | undefined)[];
   comments?: Comment[];
   headerComment?: Comment;

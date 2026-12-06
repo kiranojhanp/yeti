@@ -1,4 +1,5 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import { getEnumPhysicalValues } from "@yeti/parse";
 import { SQLiteDialect, SQLiteGenerator } from "@yeti/sqlite-generator";
 import type {
   DiffDiagnostic,
@@ -50,9 +51,7 @@ function attrParam(
 }
 
 function hasAttr(field: Field, name: string): boolean {
-  return field.attributes.some(
-    (attr) => attr.name.toLowerCase() === name
-  );
+  return field.attributes.some((attr) => attr.name.toLowerCase() === name);
 }
 
 function physicalTable(entity: Entity): string {
@@ -102,10 +101,7 @@ function defaultConstraint(field: Field): string | null {
 }
 
 function indexName(table: string, columns: string[]): string {
-  const base = `${table}_${columns.join("_")}`.replace(
-    /[^A-Za-z0-9_]/g,
-    "_"
-  );
+  const base = `${table}_${columns.join("_")}`.replace(/[^A-Za-z0-9_]/g, "_");
   return `${base}_idx`;
 }
 
@@ -242,9 +238,9 @@ export function diffSQLite(
   for (const flat of newByPhysical.values()) {
     const from = attrParam(flat.entity.attributes, "renamed_from");
     const old = from
-      ? oldByLogical.get(from) ?? oldByPhysical.get(from)
-      : oldByLogical.get(flat.entity.name) ??
-        oldByPhysical.get(flat.entity.name);
+      ? (oldByLogical.get(from) ?? oldByPhysical.get(from))
+      : (oldByLogical.get(flat.entity.name) ??
+        oldByPhysical.get(flat.entity.name));
 
     if (!old) {
       if (from) {
@@ -362,9 +358,9 @@ function diffEntity(
   for (const newField of newEntity.fields) {
     const from = attrParam(newField.attributes, "renamed_from");
     const oldField = from
-      ? oldFields.get(from) ?? oldByPhysicalName.get(from)
-      : oldFields.get(newField.name) ??
-        oldByPhysicalName.get(physicalField(newField));
+      ? (oldFields.get(from) ?? oldByPhysicalName.get(from))
+      : (oldFields.get(newField.name) ??
+        oldByPhysicalName.get(physicalField(newField)));
 
     if (!oldField) {
       if (from) {
@@ -464,7 +460,7 @@ function addColumn(
 
   const enumDef = findEnum(flat.namespace, field.type);
   if (enumDef) {
-    const values = enumDef.values.map(quoteString).join(", ");
+    const values = getEnumPhysicalValues(enumDef).map(quoteString).join(", ");
     parts.push(`CHECK (${q(name)} IN (${values}))`);
   }
 
@@ -478,8 +474,7 @@ function addColumn(
     const parsed = reference ? parseReference(reference) : null;
     if (parsed) {
       const options = parseOptions(fkAttr.params);
-      const onDelete =
-        normalizeAction(options.get("ondelete")) ?? "SET NULL";
+      const onDelete = normalizeAction(options.get("ondelete")) ?? "SET NULL";
       const onUpdate = normalizeAction(options.get("onupdate"));
       parts.push(
         `REFERENCES ${q(parsed.table)} (${q(parsed.column)})` +

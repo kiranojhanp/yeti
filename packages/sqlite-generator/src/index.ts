@@ -1,4 +1,5 @@
 import type { Entity, Field, Namespace } from "@yeti/parse";
+import { getEnumPhysicalValues } from "@yeti/parse";
 import { BaseSQLGenerator } from "@yeti/generator";
 import { SQLiteDialect } from "./dialect";
 import { SQLiteTemplates } from "./templates";
@@ -26,7 +27,7 @@ export class SQLiteGenerator extends BaseSQLGenerator {
       throw new Error(`Enum "${enumDef.name}" must define at least one value`);
     }
 
-    const values = enumDef.values
+    const values = getEnumPhysicalValues(enumDef)
       .map((value) => `'${value.replace(/'/g, "''")}'`)
       .join(", ");
 

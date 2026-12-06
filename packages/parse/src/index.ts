@@ -33,6 +33,7 @@ export type {
   Attribute,
   Entity,
   Enum,
+  EnumMember,
   Field,
   Namespace,
   Location,
@@ -42,4 +43,5 @@ export type {
   ParseResult,
   Comment as CommentNode,
 } from "./types";
+export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
 export type { IToken, CstNode } from "chevrotain";

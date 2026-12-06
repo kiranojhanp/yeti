@@ -65,6 +65,48 @@ describe("nullability", () => {
   });
 });
 
+describe("enum member attributes", () => {
+  test("parses map and note on enum members", () => {
+    const input = `
+namespace app:
+  enum role:
+    member
+    admin @map('ADMIN') @note('Full access')
+    editor @map('EDT')
+`.trim();
+
+    const { ast, errors } = new YetiParser(input).parse();
+    expect(errors).toEqual([]);
+
+    const enumDef = ast[0]?.enums[0];
+    expect(enumDef?.values).toEqual(["member", "admin", "editor"]);
+    expect(enumDef?.members).toEqual([
+      expect.objectContaining({ name: "member", attributes: [] }),
+      expect.objectContaining({
+        name: "admin",
+        map: "ADMIN",
+        note: "Full access",
+      }),
+      expect.objectContaining({ name: "editor", map: "EDT" }),
+    ]);
+  });
+
+  test("supports quoted enum values with attributes", () => {
+    const input = `
+namespace app:
+  enum status:
+    "wait for validation" @map('WAIT')
+    active
+`.trim();
+
+    const { ast, errors } = new YetiParser(input).parse();
+    expect(errors).toEqual([]);
+
+    expect(ast[0]?.enums[0]?.values).toEqual(["wait for validation", "active"]);
+    expect(ast[0]?.enums[0]?.members?.[0]?.map).toBe("WAIT");
+  });
+});
+
 describe("entity-level attributes", () => {
   test("parses composite constraints, map, and note", () => {
     const input = `

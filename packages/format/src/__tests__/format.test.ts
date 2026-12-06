@@ -30,6 +30,23 @@ describe("formatSource", () => {
     expect(formatSource(source).code).toBe(expected);
   });
 
+  it("formats enum member attributes", () => {
+    const source = `namespace app:
+  enum role:
+    admin@note('Full access')@map('ADMIN')
+    member
+`;
+
+    const expected = `namespace app:
+
+  enum role:
+    admin @map('ADMIN') @note('Full access')
+    member
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("is idempotent", () => {
     const source = `namespace app:
   entity users:

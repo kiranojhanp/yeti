@@ -104,9 +104,7 @@ namespace app:
     expect(output).toContain(
       'ALTER TABLE "app"."people" DROP CONSTRAINT "people_email_key";'
     );
-    expect(output).toContain(
-      'ALTER TABLE "app"."people" RENAME TO "users";'
-    );
+    expect(output).toContain('ALTER TABLE "app"."people" RENAME TO "users";');
   });
 });
 
@@ -202,9 +200,7 @@ namespace app:
     expect(sql(result)).toContain(
       'ALTER COLUMN "name" TYPE TEXT USING "name"::TEXT;'
     );
-    expect(sql(result)).toContain(
-      'ALTER COLUMN "name" SET NOT NULL;'
-    );
+    expect(sql(result)).toContain('ALTER COLUMN "name" SET NOT NULL;');
     expect(sql(result)).toContain(
       'ALTER COLUMN "created_at" SET DEFAULT CURRENT_TIMESTAMP;'
     );
@@ -311,9 +307,7 @@ namespace auth:
 
     const result = diffPostgres(oldAst, newAst);
 
-    expect(sql(result)).toContain(
-      'REFERENCES "auth"."people" ("person_id")'
-    );
+    expect(sql(result)).toContain('REFERENCES "auth"."people" ("person_id")');
   });
 
   it("rejects unsupported entity-level constraint changes", () => {
@@ -334,8 +328,7 @@ namespace app:
 
     expect(
       result.diagnostics.some(
-        (diagnostic) =>
-          diagnostic.code === "DIFF.UNSUPPORTED_ENTITY_CONSTRAINT"
+        (diagnostic) => diagnostic.code === "DIFF.UNSUPPORTED_ENTITY_CONSTRAINT"
       )
     ).toBe(true);
   });
@@ -363,6 +356,30 @@ namespace app:
 
     expect(sql(result)).toContain(
       `ALTER TYPE "app"."status" ADD VALUE IF NOT EXISTS 'published';`
+    );
+  });
+
+  it("adds mapped enum values using the physical value", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  enum status:
+    draft
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  enum status:
+    draft
+    published @map('PUBLISHED')
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      `ALTER TYPE "app"."status" ADD VALUE IF NOT EXISTS 'PUBLISHED';`
     );
   });
 

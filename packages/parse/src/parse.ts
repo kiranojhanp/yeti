@@ -11,6 +11,7 @@ import {
   Namespace,
   Entity,
   Enum,
+  EnumMember,
   Field,
   Attribute,
   AttributeParamKind,
@@ -195,7 +196,14 @@ export class YetiCstParser extends CstParser {
     this.CONSUME(Identifier); // enum name
     this.CONSUME(Colon);
     this.MANY(() => {
-      this.CONSUME2(Identifier); // value
+      this.SUBRULE(this.parsedEnumMember);
+    });
+  });
+
+  public parsedEnumMember = this.RULE("parsedEnumMember", () => {
+    this.CONSUME(Identifier); // value
+    this.MANY(() => {
+      this.SUBRULE(this.parsedAttribute);
     });
   });
 
@@ -438,12 +446,38 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedEnum(ctx: any): Enum {
-    const valueTokens = (ctx.Identifier?.slice(1) ?? []) as IToken[];
+    const members: EnumMember[] = (ctx.parsedEnumMember ?? []).map(
+      (node: CstNode) => {
+        const member = this.visit(node);
+        member.loc = toLocation(node.location);
+        return member;
+      }
+    );
 
     return {
       name: tokenText(ctx.Identifier?.[0]),
-      values: valueTokens.map((token) => tokenText(token)),
-      valueLocs: valueTokens.map((token) => tokenLocation(token)),
+      values: members.map((member) => member.name),
+      members,
+      valueLocs: members.map((member) => member.loc),
+    };
+  }
+
+  parsedEnumMember(ctx: any): EnumMember {
+    const attributes: Attribute[] = (ctx.parsedAttribute ?? []).map(
+      (node: CstNode) => {
+        const attr = this.visit(node);
+        attr.loc = toLocation(node.location);
+        return attr;
+      }
+    );
+    const map = attributes.find((attr) => attr.name.toLowerCase() === "map");
+    const note = attributes.find((attr) => attr.name.toLowerCase() === "note");
+
+    return {
+      name: tokenText(ctx.Identifier?.[0]),
+      map: map?.params[0],
+      note: note?.params[0],
+      attributes,
     };
   }
 
@@ -490,7 +524,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (!field.nullability) {
       if (attributes.some((attr) => attr.name.toLowerCase() === "not_null")) {
         field.nullability = "not_null";
-      } else if (attributes.some((attr) => attr.name.toLowerCase() === "null")) {
+      } else if (
+        attributes.some((attr) => attr.name.toLowerCase() === "null")
+      ) {
         field.nullability = "nullable";
       }
     }
@@ -714,10 +750,7 @@ function namespaceTarget(namespace: Namespace): CommentTarget {
   };
 }
 
-function entityTarget(
-  namespace: Namespace,
-  entity: Entity
-): CommentTarget {
+function entityTarget(namespace: Namespace, entity: Entity): CommentTarget {
   const loc = entity.loc!;
 
   return {
@@ -742,10 +775,7 @@ function entityTarget(
   };
 }
 
-function enumTarget(
-  namespace: Namespace,
-  enumDef: Enum
-): CommentTarget {
+function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
   const loc = enumDef.loc!;
 
   return {
@@ -924,8 +954,7 @@ export class YetiParser {
     errors.push(
       ...parserInstance.errors.map((error) => {
         const token =
-          error.token ??
-          (error as { previousToken?: IToken }).previousToken;
+          error.token ?? (error as { previousToken?: IToken }).previousToken;
 
         return {
           message: error.message,
@@ -939,9 +968,7 @@ export class YetiParser {
     try {
       const visitor = new YetiAstVisitor();
       const ast = visitor.visit(cst) || [];
-      const groups = lexResult.groups as
-        | Record<string, IToken[]>
-        | undefined;
+      const groups = lexResult.groups as Record<string, IToken[]> | undefined;
       attachComments(ast, groups?.comments ?? [], this.input);
       return { ast, errors };
     } catch (error) {

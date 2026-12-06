@@ -1,4 +1,5 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import { getEnumPhysicalValues } from "@yeti/parse";
 import { PostgresDialect, PostgresGenerator } from "@yeti/pg-generator";
 
 export interface DiffStatement {
@@ -60,9 +61,7 @@ function attrParam(
 }
 
 function hasAttr(field: Field, name: string): boolean {
-  return field.attributes.some(
-    (attr) => attr.name.toLowerCase() === name
-  );
+  return field.attributes.some((attr) => attr.name.toLowerCase() === name);
 }
 
 function physicalTable(entity: Entity): string {
@@ -75,9 +74,7 @@ function physicalField(field: Field): string {
 
 function physicalColumns(entity: Entity, columns: string[]): string[] {
   return columns.map((column) => {
-    const field = entity.fields.find(
-      (candidate) => candidate.name === column
-    );
+    const field = entity.fields.find((candidate) => candidate.name === column);
     return field ? physicalField(field) : column;
   });
 }
@@ -99,8 +96,7 @@ function typeSql(namespace: Namespace, field: Field): string {
     if (enumDef) {
       resolved = `${q(namespace.name)}.${q(enumDef.name)}`;
     } else {
-      resolved =
-        dialect.typeMap.get(normalized) ?? field.type.toUpperCase();
+      resolved = dialect.typeMap.get(normalized) ?? field.type.toUpperCase();
     }
   }
 
@@ -188,7 +184,9 @@ function normalizeAction(value: string | undefined): string | undefined {
 }
 
 function createEnumSql(namespace: string, enumDef: Enum): string {
-  return `CREATE TYPE ${q(namespace)}.${q(enumDef.name)} AS ENUM (${enumDef.values
+  return `CREATE TYPE ${q(namespace)}.${q(enumDef.name)} AS ENUM (${getEnumPhysicalValues(
+    enumDef
+  )
     .map(quoteString)
     .join(", ")});`;
 }
@@ -213,10 +211,10 @@ interface FkDefinition {
   onUpdate?: string;
 }
 
-function collectForeignKeys(
-  ast: Namespace[]
-): Map<string, FkDefinition> {
-  const namespaces = new Map(ast.map((namespace) => [namespace.name, namespace]));
+function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
+  const namespaces = new Map(
+    ast.map((namespace) => [namespace.name, namespace])
+  );
   const definitions = new Map<string, FkDefinition>();
 
   for (const namespace of ast) {
@@ -308,8 +306,12 @@ export function diffPostgres(
 ): DiffResult {
   const statements: DiffStatement[] = [];
   const diagnostics: DiffDiagnostic[] = [];
-  const oldNamespaces = new Map(oldAst.map((namespace) => [namespace.name, namespace]));
-  const newNamespaces = new Map(newAst.map((namespace) => [namespace.name, namespace]));
+  const oldNamespaces = new Map(
+    oldAst.map((namespace) => [namespace.name, namespace])
+  );
+  const newNamespaces = new Map(
+    newAst.map((namespace) => [namespace.name, namespace])
+  );
 
   // Removed namespaces
   for (const namespace of oldAst) {
@@ -340,7 +342,9 @@ export function diffPostgres(
     const oldEnums = new Map(
       (oldNamespace?.enums ?? []).map((enumDef) => [enumDef.name, enumDef])
     );
-    const newEnumNames = new Set(namespace.enums.map((enumDef) => enumDef.name));
+    const newEnumNames = new Set(
+      namespace.enums.map((enumDef) => enumDef.name)
+    );
 
     for (const enumDef of namespace.enums) {
       const oldEnum = oldEnums.get(enumDef.name);
@@ -354,8 +358,10 @@ export function diffPostgres(
         continue;
       }
 
-      const isPrefix = oldEnum.values.every(
-        (value, index) => enumDef.values[index] === value
+      const oldValues = getEnumPhysicalValues(oldEnum);
+      const newValues = getEnumPhysicalValues(enumDef);
+      const isPrefix = oldValues.every(
+        (value, index) => newValues[index] === value
       );
 
       if (!isPrefix) {
@@ -367,7 +373,7 @@ export function diffPostgres(
         continue;
       }
 
-      for (const value of enumDef.values.slice(oldEnum.values.length)) {
+      for (const value of newValues.slice(oldValues.length)) {
         statements.push({
           sql: `ALTER TYPE ${q(namespace.name)}.${q(enumDef.name)} ADD VALUE IF NOT EXISTS ${quoteString(value)};`,
           phase: PHASE.alterColumns,
@@ -458,10 +464,7 @@ export function diffPostgres(
     }
 
     for (const oldEntity of oldNamespace.entities) {
-      if (
-        !newEntities.has(oldEntity.name) &&
-        !renamedOld.has(oldEntity.name)
-      ) {
+      if (!newEntities.has(oldEntity.name) && !renamedOld.has(oldEntity.name)) {
         statements.push({
           sql: `DROP TABLE ${q(namespace.name)}.${q(physicalTable(oldEntity))};`,
           phase: PHASE.dropTables,
@@ -602,8 +605,12 @@ function diffEntity(
     });
   }
 
-  const oldFields = new Map(oldEntity.fields.map((field) => [field.name, field]));
-  const newFields = new Map(newEntity.fields.map((field) => [field.name, field]));
+  const oldFields = new Map(
+    oldEntity.fields.map((field) => [field.name, field])
+  );
+  const newFields = new Map(
+    newEntity.fields.map((field) => [field.name, field])
+  );
   const renamedOld = new Set<string>();
   const renamedNew = new Set<string>();
 
@@ -655,10 +662,7 @@ function diffEntity(
       continue;
     }
 
-    if (
-      newField.nullability === "not_null" &&
-      !hasAttr(newField, "default")
-    ) {
+    if (newField.nullability === "not_null" && !hasAttr(newField, "default")) {
       diagnostics.push({
         code: "DIFF.NOT_NULL_WITHOUT_DEFAULT",
         message: `Column "${newEntity.name}.${newField.name}" is NOT NULL without a default; adding it will fail on non-empty tables`,
@@ -685,8 +689,7 @@ function diffEntity(
   for (const newField of newEntity.fields) {
     const from = attrParam(newField.attributes, "renamed_from");
     const oldField =
-      oldFields.get(newField.name) ??
-      (from ? oldFields.get(from) : undefined);
+      oldFields.get(newField.name) ?? (from ? oldFields.get(from) : undefined);
 
     if (!oldField) continue;
 

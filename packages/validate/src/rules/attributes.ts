@@ -14,9 +14,66 @@ export function validateAttributes(ast: Namespace[]): Diagnostic[] {
         validateFieldAttributes(entity, field, diagnostics);
       }
     }
+
+    for (const enumDef of ns.enums) {
+      for (const member of enumDef.members ?? []) {
+        for (const attr of member.attributes ?? []) {
+          validateEnumMemberAttribute(
+            enumDef.name,
+            member.name,
+            attr,
+            diagnostics
+          );
+        }
+      }
+    }
   }
 
   return diagnostics;
+}
+
+function validateEnumMemberAttribute(
+  enumName: string,
+  memberName: string,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  const name = attr.name.toLowerCase();
+
+  if (name !== "map" && name !== "note") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_ENUM_ATTRIBUTE",
+        `@${attr.name} is not valid on enum value "${enumName}.${memberName}"`,
+        "warning",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (!attr.params[0]) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.MISSING_ATTRIBUTE_VALUE",
+        `@${name} on "${enumName}.${memberName}" requires a value`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  if (attr.paramKinds?.[0] && attr.paramKinds[0] !== "string") {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_ENUM_ATTRIBUTE",
+        `@${name} on "${enumName}.${memberName}" requires a quoted string`,
+        "error",
+        attr.loc
+      )
+    );
+  }
 }
 
 function validateEntityAttributes(

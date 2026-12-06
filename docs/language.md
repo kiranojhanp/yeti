@@ -319,6 +319,26 @@ Generators map enums to the closest native form:
 
 Enum values must be unique. An empty enum is a validation error.
 
+Map a member to a different physical value in the database, and add a note:
+
+```yeti
+enum role:
+  member
+  admin @map('ADMIN') @note('Full access')
+```
+
+Generators use the mapped value in DDL:
+
+- PostgreSQL: `CREATE TYPE ... AS ENUM ('member', 'ADMIN')`
+- MySQL: inline `ENUM('member', 'ADMIN')`
+- SQLite and SQL Server: `CHECK (... IN ('member', 'ADMIN'))`
+
+TypeScript and Zod use the logical name (`admin`). `@map` and `@note` require
+quoted strings, and two members cannot map to the same physical value. `@note`
+is preserved in the schema and formatter; it is not emitted as a database
+comment because the supported engines do not provide comments on individual
+enum values.
+
 ## Imports
 
 Split a schema across files with `use * from`:

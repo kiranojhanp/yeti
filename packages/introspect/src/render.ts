@@ -1,9 +1,4 @@
-import type {
-  Attribute,
-  Entity,
-  Field,
-  Namespace,
-} from "@yeti/parse";
+import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
 
 const KEYWORDS = new Set([
   "namespace",
@@ -35,6 +30,8 @@ const ENTITY_ATTRIBUTE_ORDER = [
   "map",
 ];
 
+const ENUM_MEMBER_ATTRIBUTE_ORDER = ["map", "note"];
+
 export interface RenderOptions {
   header?: boolean;
 }
@@ -54,8 +51,21 @@ export function renderSchema(
 
     for (const enumDef of namespace.enums) {
       lines.push(`  enum ${renderIdentifier(enumDef.name)}:`);
-      for (const value of enumDef.values) {
-        lines.push(`    ${renderIdentifier(value)}`);
+      const members =
+        enumDef.members ??
+        enumDef.values.map((name) => ({ name, attributes: [] }));
+      for (const member of members) {
+        const attributes = sortAttributes(
+          member.attributes ?? [],
+          ENUM_MEMBER_ATTRIBUTE_ORDER
+        )
+          .map(renderAttribute)
+          .join(" ");
+        lines.push(
+          `    ${renderIdentifier(member.name)}${
+            attributes ? ` ${attributes}` : ""
+          }`
+        );
       }
       lines.push("");
     }
@@ -95,18 +105,13 @@ function renderField(entity: Entity, field: Field): string {
     field.nullability === "not_null" && !isPrimaryKeyField(entity, field)
       ? "!"
       : "";
-  const attributes = sortAttributes(
-    field.attributes,
-    FIELD_ATTRIBUTE_ORDER
-  )
+  const attributes = sortAttributes(field.attributes, FIELD_ATTRIBUTE_ORDER)
     .map(renderAttribute)
     .join(" ");
 
   return `${renderIdentifier(field.name)}: ${renderIdentifier(
     field.type
-  )}${typeArguments}${array}${notNull}${
-    attributes ? ` ${attributes}` : ""
-  }`;
+  )}${typeArguments}${array}${notNull}${attributes ? ` ${attributes}` : ""}`;
 }
 
 function renderAttribute(attribute: Attribute): string {
@@ -158,13 +163,8 @@ function renderDefault(value: string): string {
   return quoteString(value);
 }
 
-function sortAttributes(
-  attributes: Attribute[],
-  order: string[]
-): Attribute[] {
-  const priorities = new Map(
-    order.map((name, index) => [name, index])
-  );
+function sortAttributes(attributes: Attribute[], order: string[]): Attribute[] {
+  const priorities = new Map(order.map((name, index) => [name, index]));
 
   return [...attributes].sort((a, b) => {
     const left = priorities.get(a.name.toLowerCase()) ?? 999;
@@ -175,9 +175,7 @@ function sortAttributes(
 
 function isPrimaryKeyField(entity: Entity, field: Field): boolean {
   if (
-    field.attributes.some(
-      (attribute) => attribute.name.toLowerCase() === "pk"
-    )
+    field.attributes.some((attribute) => attribute.name.toLowerCase() === "pk")
   ) {
     return true;
   }

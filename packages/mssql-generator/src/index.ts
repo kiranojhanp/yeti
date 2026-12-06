@@ -1,9 +1,5 @@
-import type {
-  Attribute,
-  Entity,
-  Field,
-  Namespace,
-} from "@yeti/parse";
+import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import { getEnumPhysicalValues } from "@yeti/parse";
 import { BaseSQLGenerator } from "@yeti/generator";
 import { MSSQLDialect } from "./dialect";
 import { MSSQLTemplates } from "./templates";
@@ -38,14 +34,10 @@ export class MSSQLGenerator extends BaseSQLGenerator {
     }
 
     if (enumDef.values.length === 0) {
-      throw new Error(
-        `Enum "${enumDef.name}" must define at least one value`
-      );
+      throw new Error(`Enum "${enumDef.name}" must define at least one value`);
     }
 
-    const name = this.dialect.quoteIdentifier(
-      this.physicalFieldName(field)
-    );
+    const name = this.dialect.quoteIdentifier(this.physicalFieldName(field));
     const parts = [name, "NVARCHAR(255)"];
 
     for (const attr of field.attributes) {
@@ -54,7 +46,7 @@ export class MSSQLGenerator extends BaseSQLGenerator {
     }
 
     parts.push(
-      `CHECK (${name} IN (${enumDef.values
+      `CHECK (${name} IN (${getEnumPhysicalValues(enumDef)
         .map((value) => quoteString(value))
         .join(", ")}))`
     );
@@ -75,9 +67,7 @@ export class MSSQLGenerator extends BaseSQLGenerator {
       const tableNote = getAttributeParam(entity.attributes, "note");
 
       if (tableNote) {
-        statements.push(
-          extendedPropertyStatement(tableNote, schema, table)
-        );
+        statements.push(extendedPropertyStatement(tableNote, schema, table));
       }
 
       for (const field of entity.fields) {
@@ -105,9 +95,8 @@ function getAttributeParam(
   attributes: Attribute[] | undefined,
   name: string
 ): string | undefined {
-  return attributes?.find(
-    (attribute) => attribute.name.toLowerCase() === name
-  )?.params?.[0];
+  return attributes?.find((attribute) => attribute.name.toLowerCase() === name)
+    ?.params?.[0];
 }
 
 function quoteString(value: string): string {

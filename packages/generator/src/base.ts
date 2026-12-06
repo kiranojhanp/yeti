@@ -1,11 +1,6 @@
 import type { SQLDialect, TemplateProvider } from "./types";
-import type {
-  Attribute,
-  Entity,
-  Enum,
-  Field,
-  Namespace,
-} from "@yeti/parse";
+import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import { getEnumPhysicalValues } from "@yeti/parse";
 
 /**
  * Abstract base class for SQL generators
@@ -53,7 +48,7 @@ export abstract class BaseSQLGenerator {
   }
 
   protected createEnum(enumDef: Enum): string {
-    const values = this.formatEnumValues(enumDef.values);
+    const values = this.formatEnumValues(getEnumPhysicalValues(enumDef));
     const qNamespace = this.dialect.quoteIdentifier(this.namespace);
     const qName = this.dialect.quoteIdentifier(enumDef.name);
     return this.templates.enum(qNamespace, qName, values);
@@ -242,9 +237,7 @@ export abstract class BaseSQLGenerator {
 
     return enums.flatMap((enum_) => {
       if (enum_.values.length === 0) {
-        throw new Error(
-          `Enum "${enum_.name}" must define at least one value`
-        );
+        throw new Error(`Enum "${enum_.name}" must define at least one value`);
       }
       return [this.createEnum(enum_), ""];
     });
@@ -351,10 +344,7 @@ export abstract class BaseSQLGenerator {
     params: string[] = []
   ): string {
     const { targetNamespace, targetTable, targetColumn } =
-      this.parseForeignKeyReference(
-        reference,
-        `${entity.name}.${field.name}`
-      );
+      this.parseForeignKeyReference(reference, `${entity.name}.${field.name}`);
     const target = this.resolvePhysicalReference(
       targetNamespace,
       targetTable,

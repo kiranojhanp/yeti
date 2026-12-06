@@ -77,6 +77,26 @@ export function validateDuplicates(ast: Namespace[]): Diagnostic[] {
         }
         values.add(value);
       }
+
+      if (enumDef.members) {
+        const physicalValues = new Set<string>();
+
+        for (const member of enumDef.members) {
+          const physical = member.map ?? member.name;
+
+          if (physicalValues.has(physical)) {
+            diagnostics.push(
+              diagnostic(
+                "VALIDATE.DUPLICATE_ENUM_VALUE",
+                `Enum "${enumDef.name}" maps more than one member to "${physical}"`,
+                "error",
+                member.loc ?? enumDef.loc
+              )
+            );
+          }
+          physicalValues.add(physical);
+        }
+      }
     }
 
     for (const name of entityNames) {

@@ -403,3 +403,52 @@ namespace app:
     expect(result).not.toContain("VALIDATE.MISSING_PRIMARY_KEY");
   });
 });
+
+describe("enum members", () => {
+  it("accepts @map and @note", () => {
+    const result = codes(`
+namespace app:
+  enum role:
+    member
+    admin @map('ADMIN') @note('Full access')
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("rejects other attributes", () => {
+    const result = codes(`
+namespace app:
+  enum role:
+    admin @pk
+`);
+    expect(result).toContain("VALIDATE.INVALID_ENUM_ATTRIBUTE");
+  });
+
+  it("requires a value on @map and @note", () => {
+    const result = codes(`
+namespace app:
+  enum role:
+    admin @map
+`);
+    expect(result).toContain("VALIDATE.MISSING_ATTRIBUTE_VALUE");
+  });
+
+  it("requires quoted strings on @map", () => {
+    const result = codes(`
+namespace app:
+  enum role:
+    admin @map(42)
+`);
+    expect(result).toContain("VALIDATE.INVALID_ENUM_ATTRIBUTE");
+  });
+
+  it("rejects duplicate physical values", () => {
+    const result = codes(`
+namespace app:
+  enum role:
+    admin @map('ADMIN')
+    owner @map('ADMIN')
+`);
+    expect(result).toContain("VALIDATE.DUPLICATE_ENUM_VALUE");
+  });
+});

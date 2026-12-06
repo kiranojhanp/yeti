@@ -1,4 +1,5 @@
 import type { Attribute, Entity, Field } from "@yeti/parse";
+import { getEnumPhysicalValues } from "@yeti/parse";
 import { BaseSQLGenerator } from "@yeti/generator";
 import { MySQLDialect } from "./dialect";
 import { MySQLTemplates } from "./templates";
@@ -26,7 +27,7 @@ export class MySQLGenerator extends BaseSQLGenerator {
 
       const parts = [
         this.dialect.quoteIdentifier(this.physicalFieldName(field)),
-        `ENUM(${enumDef.values
+        `ENUM(${getEnumPhysicalValues(enumDef)
           .map((value) => quoteString(value))
           .join(", ")})`,
       ];
@@ -69,9 +70,8 @@ function getAttributeParam(
   attributes: Attribute[] | undefined,
   name: string
 ): string | undefined {
-  return attributes?.find(
-    (attribute) => attribute.name.toLowerCase() === name
-  )?.params?.[0];
+  return attributes?.find((attribute) => attribute.name.toLowerCase() === name)
+    ?.params?.[0];
 }
 
 function quoteString(value: string): string {
