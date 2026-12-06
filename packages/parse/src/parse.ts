@@ -13,6 +13,7 @@ import {
   Enum,
   Field,
   Attribute,
+  AttributeParamKind,
   Comment as CommentNode,
   Location,
   Nullability,
@@ -513,9 +514,29 @@ class YetiAstVisitor extends BaseYetiVisitor {
           : ctx.False
             ? "false"
             : "";
-    const params =
-      ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
-    return { name, params };
+    const paramNodes = (ctx.parsedParam ?? []) as CstNode[];
+    const params = paramNodes.map((node) => this.visit(node));
+    const paramKinds = paramNodes.map((node) => this.paramKind(node));
+
+    return { name, params, paramKinds };
+  }
+
+  paramKind(node: CstNode): AttributeParamKind {
+    const children = (node.children ?? {}) as Record<string, CstNode[]>;
+
+    if (children.Colon?.[0] && children.Identifier?.[0]) {
+      return "keyValue";
+    }
+    if (children.StringLiteral?.[0]) return "string";
+    if (children.UrlLiteral?.[0]) return "string";
+    if (children.NumberLiteral?.[0]) return "number";
+    if (children.True || children.False) return "boolean";
+    if (children.Null) return "null";
+    if (children.GreaterThan) return "reference";
+    if (children.LParen) return "expression";
+    if (children.Identifier?.[0]) return "identifier";
+
+    return "string";
   }
 
   parsedParam(ctx: any): string {

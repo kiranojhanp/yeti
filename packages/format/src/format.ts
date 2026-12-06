@@ -1,6 +1,7 @@
 import { YetiParser } from "@yeti/parse";
 import type {
   Attribute,
+  AttributeParamKind,
   CommentNode,
   Entity,
   Enum,
@@ -197,14 +198,18 @@ function renderAttribute(attribute: Attribute): string {
   }
 
   const name = attribute.name.toLowerCase();
-  const params = attribute.params.map((param) =>
-    renderAttributeParam(name, param)
+  const params = attribute.params.map((param, index) =>
+    renderAttributeParam(name, param, attribute.paramKinds?.[index])
   );
 
   return `@${attribute.name}(${params.join(", ")})`;
 }
 
-function renderAttributeParam(attributeName: string, param: string): string {
+function renderAttributeParam(
+  attributeName: string,
+  param: string,
+  kind?: AttributeParamKind
+): string {
   switch (attributeName) {
     case "note":
     case "check":
@@ -218,13 +223,32 @@ function renderAttributeParam(attributeName: string, param: string): string {
     case "fk":
       return param;
     case "default":
-      return renderDefault(param);
+      return renderDefault(param, kind);
     default:
-      return renderDefault(param);
+      return renderDefault(param, kind);
   }
 }
 
-function renderDefault(value: string): string {
+function renderDefault(
+  value: string,
+  kind?: AttributeParamKind
+): string {
+  if (kind === "string") return quoteString(value);
+  if (
+    kind === "number" ||
+    kind === "boolean" ||
+    kind === "null" ||
+    kind === "expression"
+  ) {
+    return value;
+  }
+  if (kind === "identifier") {
+    if (/^(CURRENT_TIMESTAMP|CURRENT_DATE|CURRENT_TIME)$/.test(value)) {
+      return value;
+    }
+    return quoteString(value);
+  }
+
   if (/^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(value)) return value;
   if (value === "true" || value === "false" || value === "null") {
     return value;

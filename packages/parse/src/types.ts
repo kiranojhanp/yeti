@@ -57,9 +57,24 @@ export type Field = {
   loc?: Location;
 };
 
+export type AttributeParamKind =
+  | "string"
+  | "number"
+  | "boolean"
+  | "null"
+  | "identifier"
+  | "reference"
+  | "expression"
+  | "keyValue";
+
 export type Attribute = {
   name: string;
   params: string[];
+  /**
+   * Parallel to `params`. Older ASTs and hand-built ASTs may omit this;
+   * consumers should fall back to string heuristics when it is missing.
+   */
+  paramKinds?: AttributeParamKind[];
   loc?: Location;
 };
 

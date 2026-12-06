@@ -91,6 +91,19 @@ namespace app:
     expect(result.errors.length).toBeGreaterThan(0);
   });
 
+  it("preserves string defaults that look like keywords or numbers", () => {
+    const source = `namespace app:
+  entity t:
+    a: text @default('null')
+    b: integer @default(42)
+`;
+
+    const code = formatSource(source).code;
+
+    expect(code).toContain("@default('null')");
+    expect(code).toContain("@default(42)");
+  });
+
   it("handles empty input", () => {
     expect(formatSource("").code).toBe("");
   });

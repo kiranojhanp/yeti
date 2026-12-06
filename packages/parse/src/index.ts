@@ -37,6 +37,7 @@ export type {
   Namespace,
   Location,
   Nullability,
+  AttributeParamKind,
   YetiError,
   ParseResult,
   Comment as CommentNode,
