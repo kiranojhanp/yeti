@@ -39,8 +39,6 @@ export const heroContent = {
 export type FeatureIconKey =
   | "parser"
   | "postgres"
-  | "migrations"
-  | "sqlite"
   | "vscode"
   | "extensible";
 
@@ -60,18 +58,6 @@ export const featuresSectionContent = {
       description:
         "@yeti/pg-generator converts your schema to valid PostgreSQL. Enum types, foreign key ordering, double-quoted identifiers, and SQL injection-safe defaults are all handled. You write the schema. It writes the SQL.",
       iconKey: "postgres",
-    },
-    {
-      title: "Hash-verified migrations",
-      description:
-        "@yeti/migration-core validates SHA-256 hashes on every applied migration. Sequence gaps, out-of-order applies, and tampered files all stop the run before anything reaches your database.",
-      iconKey: "migrations",
-    },
-    {
-      title: "SQLite adapter",
-      description:
-        "@yeti/sqlite-migration runs each migration as an immediate transaction, WAL-mode safe, with process-level locking to prevent concurrent runs. Works with better-sqlite3 out of the box.",
-      iconKey: "sqlite",
     },
     {
       title: "VS Code extension",
@@ -95,7 +81,7 @@ export const comparisonContent = {
   titlePrefix: "How Yeti stacks up against",
   titleEmphasis: "the alternatives",
   yetiColumnSubtitle: "you are here",
-  tools: ["Yeti", "DBML", "Prisma", "Drizzle", "Liquibase", "Flyway", "Atlas"],
+  tools: ["Yeti", "DBML", "Prisma", "Drizzle"],
   rows: [
     {
       label: "Pure schema DSL",
@@ -104,9 +90,6 @@ export const comparisonContent = {
         DBML: "yes",
         Prisma: "yes",
         Drizzle: "no",
-        Liquibase: "no",
-        Flyway: "no",
-        Atlas: "yes",
       },
       notes: { Prisma: "PSL (ORM-coupled, not standalone)" },
     },
@@ -117,40 +100,6 @@ export const comparisonContent = {
         DBML: "yes",
         Prisma: "no",
         Drizzle: "no",
-        Liquibase: "yes",
-        Flyway: "yes",
-        Atlas: "yes",
-      },
-    },
-    {
-      label: "Migration engine",
-      values: {
-        Yeti: "yes",
-        DBML: "no",
-        Prisma: "yes",
-        Drizzle: "yes",
-        Liquibase: "yes",
-        Flyway: "yes",
-        Atlas: "yes",
-      },
-    },
-    {
-      label: "Hash-verified migrations",
-      values: {
-        Yeti: "yes",
-        DBML: "no",
-        Prisma: "partial",
-        Drizzle: "no",
-        Liquibase: "partial",
-        Flyway: "partial",
-        Atlas: "partial",
-      },
-      notes: {
-        Yeti: "SHA-256 per file",
-        Prisma: "Checksum only",
-        Liquibase: "MD5, partial",
-        Flyway: "Breaks on whitespace",
-        Atlas: "Directory-level",
       },
     },
     {
@@ -160,9 +109,6 @@ export const comparisonContent = {
         DBML: "no",
         Prisma: "yes",
         Drizzle: "note",
-        Liquibase: "no",
-        Flyway: "no",
-        Atlas: "no",
       },
       notes: { Drizzle: "TS only, not schema-aware" },
     },
@@ -173,9 +119,6 @@ export const comparisonContent = {
         DBML: "no",
         Prisma: "no",
         Drizzle: "note",
-        Liquibase: "no",
-        Flyway: "no",
-        Atlas: "no",
       },
       notes: { Drizzle: "TS only, not schema-aware" },
     },
@@ -186,9 +129,6 @@ export const comparisonContent = {
         DBML: "no",
         Prisma: "no",
         Drizzle: "note",
-        Liquibase: "no",
-        Flyway: "no",
-        Atlas: "no",
       },
       notes: { Drizzle: "TS only, not schema-aware" },
     },
@@ -199,9 +139,6 @@ export const comparisonContent = {
         DBML: "yes",
         Prisma: "yes",
         Drizzle: "yes",
-        Liquibase: "no",
-        Flyway: "no",
-        Atlas: "yes",
       },
     },
     {
@@ -211,45 +148,27 @@ export const comparisonContent = {
         DBML: "yes",
         Prisma: "note",
         Drizzle: "note",
-        Liquibase: "note",
-        Flyway: "note",
-        Atlas: "note",
       },
       notes: {
         Yeti: "MIT",
         DBML: "MIT",
         Prisma: "Apache 2.0",
         Drizzle: "Apache 2.0",
-        Liquibase: "Open-core",
-        Flyway: "Restricted (Redgate)",
-        Atlas: "EULA (CE is Apache 2.0)",
       },
     },
   ],
   blurbs: {
     DBML: {
-      headline: "Great DSL. No migrations.",
-      body: "DBML is the closest thing to what Yeti is building: clean, ORM-free schema syntax. But it stops at documentation. No migration engine, no editor tooling beyond basic highlighting. Yeti is what DBML would be if it took migrations seriously.",
+      headline: "Great DSL. Documentation-first.",
+      body: "DBML is the closest thing to what Yeti is building: clean, ORM-free schema syntax. But it stops at documentation. There's no VS Code extension with real language features — no autocomplete, no go-to-definition. Yeti is what DBML would be if it took editor tooling seriously.",
     },
     Prisma: {
       headline: "Best ORM DX. Tied to Prisma.",
-      body: "The schema format exists to serve Prisma Client, not you. Step outside what Prisma supports and you're writing raw SQL anyway, with two sources of truth. Migrate also needs a shadow database just to diff.",
+      body: "The schema format exists to serve Prisma Client, not you. Step outside what Prisma supports and you're writing raw SQL anyway, with two sources of truth. The schema is ORM config that happens to describe a database.",
     },
     Drizzle: {
       headline: "TypeScript, not a DSL.",
       body: "The schema is TypeScript code: pgTable, mysqlTable. Switching databases means rewriting the schema. The editor experience is IntelliSense, not schema-aware tooling. No go-to-definition for entities you defined in your own file.",
-    },
-    Liquibase: {
-      headline: "Changelog, not a schema.",
-      body: "60+ databases and battle-tested since 2006. But Liquibase has no schema, just a changelog of every change ever made. To understand the current state you replay history or inspect a live database. Enterprise features are commercial.",
-    },
-    Flyway: {
-      headline: "Simple model, commercial ceiling.",
-      body: "Numbered SQL files applied in order, a clean mental model. But no schema definition, no rollbacks without paying, and checksum validation breaks if someone edits whitespace in an applied file. Now owned by Redgate.",
-    },
-    Atlas: {
-      headline: "Most powerful. Steepest curve.",
-      body: "Declarative schema-as-code, 50+ migration linting checks, Kubernetes operator. Genuinely impressive. But it uses HCL syntax, the default binary has a EULA, and the best features are behind Atlas Cloud.",
     },
   },
   help: {
@@ -296,22 +215,6 @@ export const testimonialsSectionContent = {
   items: [
     {
       quote:
-        "I've written the same CREATE TABLE users migration so many times I could do it in my sleep. And I still always forget to add the index until after I've already run it.",
-      boldParts: ["CREATE TABLE users", "forget to add the index"],
-      name: "Every backend developer",
-      title: "every new project",
-      avatarColors: "from-[#DBE3E9] to-[#E1E5AC]",
-    },
-    {
-      quote:
-        "We had three different engineers touch the same migration file after it was already applied in staging. The migration system didn't notice. Production noticed.",
-      boldParts: ["migration system didn't notice", "Production noticed"],
-      name: "Common story",
-      title: "teams without hash verification",
-      avatarColors: "from-[#C5CFD6] to-[#DBE3E9]",
-    },
-    {
-      quote:
         "The ORM schema looked great until we had to do something the ORM didn't support. Then we were writing raw SQL anyway, but now we had two sources of truth for the database structure.",
       boldParts: ["two sources of truth"],
       name: "The moment",
@@ -334,46 +237,6 @@ export const testimonialsSectionContent = {
       title: "a common realization",
       avatarColors: "from-[#C5CFD6] to-[#E1E5AC]",
     },
-    {
-      quote:
-        "The migration took 200 milliseconds to run and three hours to write because no one remembered whether we'd already added that column in staging or just talked about adding it in staging.",
-      boldParts: ["just talked about adding it"],
-      name: "The gap",
-      title: "between conversations and commits",
-      avatarColors: "from-[#E1E5AC] to-[#DBE3E9]",
-    },
-    {
-      quote:
-        "We use the ORM schema as the source of truth, but we also have raw SQL in three migration files that the ORM doesn't know about, and a column we added directly to production six months ago that no one documented.",
-      boldParts: ["added directly to production", "no one documented"],
-      name: "The actual state",
-      title: "of most production databases",
-      avatarColors: "from-[#DBE3E9] to-[#C5CFD6]",
-    },
-    {
-      quote:
-        "I read the Flyway docs, then the Liquibase docs, then the Atlas docs. An hour later I was still configuring the configuration file for the configuration.",
-      boldParts: ["configuring the configuration file for the configuration"],
-      name: "The setup tax",
-      title: "on every migration tool",
-      avatarColors: "from-[#C5CFD6] to-[#DBE3E9]",
-    },
-    {
-      quote:
-        "The rollback strategy was 'write a down migration.' The down migration was untested. We found out it was wrong at 2am when we needed it.",
-      boldParts: ["untested", "we needed it"],
-      name: "How rollbacks go",
-      title: "in practice",
-      avatarColors: "from-[#E1E5AC] to-[#C5CFD6]",
-    },
-    {
-      quote:
-        "I wanted to see what the current schema looked like so I diffed the last fifteen migration files, ran them through my head in sequence, and then just looked at the database directly because that was faster.",
-      boldParts: ["just looked at the database directly"],
-      name: "Schema visibility",
-      title: "without a schema language",
-      avatarColors: "from-[#DBE3E9] to-[#E1E5AC]",
-    },
   ],
 } as const;
 
@@ -390,8 +253,6 @@ export const pricingSectionContent = {
       "@yeti/parse (the parser)",
       "@yeti/generator (base SQL generator)",
       "@yeti/pg-generator (PostgreSQL DDL)",
-      "@yeti/migration-core (migration engine)",
-      "@yeti/sqlite-migration (SQLite adapter)",
       "VS Code extension",
       "MIT licensed",
     ],
@@ -411,12 +272,12 @@ export const faqSectionContent = {
     {
       question: "What databases does Yeti support?",
       answer:
-        "PostgreSQL is the primary target today, with a full generator and migration system. SQLite is supported for migrations via @yeti/sqlite-migration. More adapters are planned, and the generator architecture was designed to make adding new targets straightforward.",
+        "PostgreSQL is the primary target today, with a full generator. More adapters are planned, and the generator architecture was designed to make adding new targets straightforward.",
     },
     {
       question: "Is this an ORM?",
       answer:
-        "No. Yeti handles schema definition and migrations, nothing else. It doesn't touch queries, models, or your application code. Use it with any ORM, with raw SQL, or on its own.",
+        "No. Yeti handles schema definition only. It doesn't touch queries, models, or your application code. Use it with any ORM, with raw SQL, or on its own.",
     },
     {
       question: "Does Yeti generate TypeScript types?",
@@ -431,7 +292,7 @@ export const faqSectionContent = {
     {
       question: "Can I use Yeti without VS Code?",
       answer:
-        "Yes. The editor extension is optional. The parser, generator, and migration system are standalone npm packages that work in any Node.js or Bun project.",
+        "Yes. The editor extension is optional. The parser and generator are standalone npm packages that work in any Node.js or Bun project.",
     },
     {
       question: "Who maintains this?",
@@ -459,7 +320,7 @@ export const footerContent = {
   secondaryCta: { label: "Get in touch", href: siteLinks.email },
   stats: [
     { value: "MIT", label: "Licensed" },
-    { value: "5+", label: "Packages" },
+    { value: "4", label: "Packages" },
     { value: "100%", label: "Free" },
   ],
   copyright: "© 2026 Yeti. MIT licensed.",

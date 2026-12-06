@@ -23,7 +23,6 @@
 - **Built-in constraints** — types, defaults, and relationships live in the schema
 - **Relationship support** — one-to-one, one-to-many, and many-to-many work out of the box
 - **Index definitions** — declare indexes directly on fields
-- **Migration management** — a built-in system for tracking and applying schema changes
 - **VS Code integration** — syntax highlighting for `.yeti` files
 
 ---
@@ -59,7 +58,7 @@ namespace todo_app:
 
 ## Architecture & Workflow
 
-Yeti turns schema files into SQL through three stages: parsing, code generation, and migration.
+Yeti turns schema files into SQL through two stages: parsing and code generation.
 
 ```mermaid
 graph TD
@@ -74,17 +73,13 @@ graph TD
 
     subgraph Generation
         Generator -->|Postgres| PG[Postgres SQL]
-        Generator -->|SQLite| SQLite[SQLite SQL]
-    end
-
-    subgraph Deployment
-        PG -->|Apply| Migration[Migration System]
-        SQLite -->|Apply| Migration
-        Migration -->|Update| DB[(Database)]
+        Generator -->|Future dialects| Other[MySQL / SQLite SQL]
     end
 
     Schema --> Parser
 ```
+
+The generated SQL is plain DDL. Apply it with whatever SQL client or deployment tool you already use.
 
 ### 1. Parsing (`@yeti/parse`)
 
@@ -101,15 +96,6 @@ The generator walks the AST and produces database-specific SQL.
 - `BaseSQLGenerator` provides the core traversal logic as an abstract class
 - Concrete implementations like `PostgresGenerator` supply a `SQLDialect` and `TemplateProvider` for database-specific syntax — data types, quoting rules, and so on
 - Output covers tables, foreign keys, and indexes as DDL strings
-
-### 3. Migration (`@yeti/migration-core`)
-
-The migration system applies generated SQL to your database in a controlled way.
-
-- `MigrationSystem` tracks which migrations have run and applies them in order
-- Database-specific adapters (like `@yeti/sqlite-migration`) handle the actual connection and execution
-- Applied history is validated against migration files to catch inconsistencies
-- Concurrent runs are protected with `better-lock`
 
 ---
 
