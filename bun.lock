@@ -82,11 +82,14 @@
       "dependencies": {
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
+        "@yeti/sqlite-generator": "*",
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.6.1",
+        "@types/better-sqlite3": "^7.6.12",
         "@types/bun": "latest",
         "@yeti/typescript-config": "*",
+        "better-sqlite3": "^11.8.1",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",

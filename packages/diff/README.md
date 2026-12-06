@@ -1,21 +1,27 @@
 # @yeti/diff
 
-Schema diffing for Yeti. Produces PostgreSQL `ALTER` statements suitable for a
-DbUp-style migration runner.
+Schema diffing for Yeti. Produces PostgreSQL and SQLite `ALTER` statements
+suitable for a DbUp-style migration runner.
 
 ```ts
 import { YetiParser } from "@yeti/parse";
-import { diffPostgres } from "@yeti/diff";
+import { diffPostgres, diffSQLite } from "@yeti/diff";
 
 const oldAst = new YetiParser(oldSource).parse().ast;
 const newAst = new YetiParser(newSource).parse().ast;
 
 const { statements, diagnostics } = diffPostgres(oldAst, newAst);
+// or: diffSQLite(oldAst, newAst)
+
 const sql = statements.map((statement) => statement.sql).join("\n\n");
 ```
 
 Statements carry a `destructive` flag. Renames are explicit via
 `@renamed_from('old_name')` on an entity or field; the differ never guesses.
 
-Unsupported changes (for example, altering an existing composite check
-constraint) produce error diagnostics instead of being silently ignored.
+PostgreSQL supports in-place changes for types, nullability, defaults, keys,
+indexes, enums, comments, and foreign keys. SQLite supports table/column
+renames, added/dropped columns, added/dropped tables, and index changes.
+Changes SQLite cannot alter in place (types, nullability, defaults, keys) are
+reported as `DIFF.SQLITE_REBUILD_REQUIRED` error diagnostics so a table rebuild
+can be written deliberately.

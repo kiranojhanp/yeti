@@ -1,7 +1,7 @@
 {
   "name": "@yeti/diff",
   "version": "0.0.4",
-  "description": "Schema diffing for Yeti, producing migration-ready SQL.",
+  "description": "Schema diffing for Yeti, producing migration-ready PostgreSQL and SQLite SQL.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -27,7 +27,8 @@
     "schema",
     "diff",
     "migration",
-    "postgres"
+    "postgres",
+    "sqlite"
   ],
   "engines": {
     "node": ">=18"
@@ -41,12 +42,15 @@
   },
   "dependencies": {
     "@yeti/parse": "*",
-    "@yeti/pg-generator": "*"
+    "@yeti/pg-generator": "*",
+    "@yeti/sqlite-generator": "*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@types/better-sqlite3": "^7.6.12",
     "@types/bun": "latest",
     "@yeti/typescript-config": "*",
+    "better-sqlite3": "^11.8.1",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",
     "vitest": "^4.0.18"
