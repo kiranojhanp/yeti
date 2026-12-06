@@ -49,7 +49,7 @@ jobs:
 
       - name: Verify package contents
         run: |
-          for pkg in parse generator pg-generator; do
+          for pkg in parse generator pg-generator sqlite-generator cli; do
             (cd "packages/$pkg" && npm pack --dry-run 2>&1 | grep -q "dist/index") || {
               echo "::error::packages/$pkg is missing dist/ in its npm tarball"
               exit 1

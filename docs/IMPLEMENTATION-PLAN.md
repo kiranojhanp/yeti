@@ -11,7 +11,9 @@ shippable, includes tests, and leaves the repo in a working state.
   (numeric/null literals, default expression handling, keyword-prefixed and
   quoted identifiers, defensive visitor, located/coded errors, URL defaults)
   complete with tests. Phase 2.1–2.4 (cross-namespace FKs, enum/type fixes,
-  `@index`, referential actions) complete with tests.
+  `@index`, referential actions) complete with tests. Phase 3.1–3.3
+  (`@yeti/cli`, `@yeti/sqlite-generator`, PostgreSQL/SQLite integration tests)
+  complete with tests.
 
 ---
 

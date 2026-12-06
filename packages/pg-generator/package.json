@@ -44,6 +44,7 @@
     "@yeti/generator": "*"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/bun": "latest",
     "@yeti/parse": "*",
     "@yeti/typescript-config": "*",
