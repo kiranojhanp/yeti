@@ -126,32 +126,33 @@ bun run yeti format schema.yeti --write
 
 ## Language at a glance
 
-| You want to…                       | Write                                                     |
-| ---------------------------------- | --------------------------------------------------------- |
-| Give a field a type                | `email: varchar(255)`                                     |
-| Mark it required                   | `email: varchar(255)!` or `@not_null`                     |
-| Set a default                      | `@default(now())`, `@default('member')`, `@default(true)` |
-| Make it a key                      | `@pk`, `@unique`, or `@index`                             |
-| Add a relation                     | `author_id: integer! @fk(> users.id, onDelete: cascade)`  |
-| Use an enum                        | `role: role!` plus an `enum role:` block                  |
-| Add a composite key                | `entity post_tags @primary_key(post_id, tag_id):`         |
-| Add a composite unique constraint  | `@unique(country, number)`                                |
-| Name a constraint or index         | `@unique(email, name: 'users_email_key')`                 |
-| Choose an index type or sort       | `@index(created_at, type: hash, sort: desc)`              |
-| Use a database-native type         | `@db.VarChar(255)`, `@db.Timestamptz(3)`                  |
-| Add a check                        | `@check('total >= 0')`                                    |
-| Map a physical name                | `@map('users_tbl')` on an entity or field                 |
-| Add a note                         | `@note('Customer invoices')`                              |
-| Document a declaration             | `/// Login email.`                                        |
-| Mark an application-managed update | `updated_at: timestamp @updated_at`                       |
-| Validate a field for Zod           | `@email`, `@length(8, 64)`, `@gte(0)`                     |
-| Reuse fields across entities       | `partial timestamps:` + `~timestamps`                     |
-| Name a reusable field type         | `type email = varchar(255)`                               |
-| Declare a PostgreSQL composite     | `type address:` with fields                               |
-| Add a read-only view               | `view active_users:` + `sql('SELECT ...')`                |
-| Describe a relation edge           | `author: users @relation('PostAuthor', from: author_id)`  |
-| Add a composite foreign key        | `@fk((order_id, region), > orders.(id, region))`          |
-| Split the schema across files      | `use * from './base'`                                     |
+| You want to…                       | Write                                                       |
+| ---------------------------------- | ----------------------------------------------------------- |
+| Give a field a type                | `email: varchar(255)`                                       |
+| Mark it required                   | `email: varchar(255)!` or `@not_null`                       |
+| Set a default                      | `@default(now())`, `@default('member')`, `@default(true)`   |
+| Make it a key                      | `@pk`, `@unique`, or `@index`                               |
+| Add a relation                     | `author_id: integer! @fk(> users.id, onDelete: cascade)`    |
+| Use an enum                        | `role: role!` plus an `enum role:` block                    |
+| Add a composite key                | `entity post_tags @primary_key(post_id, tag_id):`           |
+| Add a composite unique constraint  | `@unique(country, number)`                                  |
+| Name a constraint or index         | `@unique(email, name: 'users_email_key')`                   |
+| Choose an index type or sort       | `@index(created_at, type: hash, sort: desc)`                |
+| Use a database-native type         | `@db.VarChar(255)`, `@db.Timestamptz(3)`                    |
+| Add a check                        | `@check('total >= 0')`                                      |
+| Map a physical name                | `@map('users_tbl')` on an entity or field                   |
+| Add a note                         | `@note('Customer invoices')`                                |
+| Document a declaration             | `/// Login email.`                                          |
+| Mark an application-managed update | `updated_at: timestamp @updated_at`                         |
+| Validate a field for Zod           | `@email`, `@length(8, 64)`, `@gte(0)`                       |
+| Reuse fields across entities       | `partial timestamps:` + `~timestamps`                       |
+| Name a reusable field type         | `type email = varchar(255)`                                 |
+| Declare a PostgreSQL composite     | `type address:` with fields                                 |
+| Add a read-only view               | `view active_users:` + `sql('SELECT ...')`                  |
+| Describe a relation edge           | `author: users @relation('PostAuthor', >, from: author_id)` |
+| Add a composite foreign key        | `@fk((order_id, region), > orders.(id, region))`            |
+| Add a many-to-many relation        | `tags: tags[] @relation(<>)`                                |
+| Split the schema across files      | `use * from './base'`                                       |
 
 Indentation is for humans. Yeti is whitespace-insensitive; the formatter applies two-space indentation for you.
 

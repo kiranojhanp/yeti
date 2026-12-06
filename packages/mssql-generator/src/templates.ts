@@ -64,7 +64,7 @@ export class MSSQLTemplates implements TemplateProvider {
 
     return (
       `ALTER TABLE ${params.namespace}.${params.tableName} ` +
-      `ADD CONSTRAINT ${params.fieldName} ` +
+      `ADD CONSTRAINT ${params.constraintName ?? params.fieldName} ` +
       `FOREIGN KEY (${params.fieldName}) ` +
       `REFERENCES ${params.targetNamespace}.${params.targetTable} (${params.targetColumn}) ` +
       `ON DELETE ${onDelete}${onUpdate};`

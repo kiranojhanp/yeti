@@ -1,7 +1,9 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
+  expandManyToMany,
   getCompositeForeignKeys,
   getEnumPhysicalValues,
+  getRelationForField,
   isPersistedField,
   splitAttributeParams,
 } from "@yeti/parse";
@@ -334,6 +336,7 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
         if (!targetField) continue;
 
         const options = parseOptions(fk.params);
+        const relation = getRelationForField(entity, field.name);
         const key = `${namespace.name}.${entity.name}.${field.name}`;
 
         definitions.set(key, {
@@ -341,12 +344,17 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
           namespace: namespace.name,
           sourceTablePhysical: physicalTable(entity),
           sourceColumnsPhysical: [physicalField(field)],
-          constraintName: physicalField(field),
+          constraintName: relation?.map ?? physicalField(field),
           targetNamespace: targetNamespaceName,
           targetTablePhysical: physicalTable(targetEntity),
           targetColumnsPhysical: [physicalField(targetField)],
-          onDelete: normalizeAction(options.get("ondelete")) ?? "SET NULL",
-          onUpdate: normalizeAction(options.get("onupdate")),
+          onDelete:
+            normalizeAction(relation?.onDelete) ??
+            normalizeAction(options.get("ondelete")) ??
+            "SET NULL",
+          onUpdate:
+            normalizeAction(relation?.onUpdate) ??
+            normalizeAction(options.get("onupdate")),
         });
       }
 
@@ -433,8 +441,13 @@ export function diffPostgres(
   oldAst: Namespace[],
   newAst: Namespace[]
 ): DiffResult {
-  oldAst = withoutRelations(oldAst);
-  newAst = withoutRelations(newAst);
+  const oldExpanded = expandManyToMany(oldAst).ast;
+  const newExpanded = expandManyToMany(newAst).ast;
+  const oldForeignKeys = collectForeignKeys(oldExpanded);
+  const newForeignKeys = collectForeignKeys(newExpanded);
+
+  oldAst = withoutRelations(oldExpanded);
+  newAst = withoutRelations(newExpanded);
 
   const statements: DiffStatement[] = [];
   const diagnostics: DiffDiagnostic[] = [];
@@ -663,9 +676,6 @@ export function diffPostgres(
   }
 
   // Foreign keys
-  const oldForeignKeys = collectForeignKeys(oldAst);
-  const newForeignKeys = collectForeignKeys(newAst);
-
   for (const [key, oldFk] of oldForeignKeys) {
     const newFk = newForeignKeys.get(key);
     if (!newFk || fkSignature(oldFk) !== fkSignature(newFk)) {

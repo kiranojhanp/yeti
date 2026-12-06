@@ -57,6 +57,8 @@ describe("playground compiler", () => {
     expect(result.types).toContain("export interface Address");
     expect(result.types).toContain("export interface PublishedPosts");
     expect(result.types).toContain("readonly title: string;");
+    expect(result.types).toContain("posts?: Posts[];");
+    expect(result.types).toContain("author?: Users;");
     expect(result.types).toContain("Free-form biography.");
     expect(result.types).toContain("created_at: string;");
     expect(result.zod).toContain("export const Users = z.object(");
@@ -65,6 +67,7 @@ describe("playground compiler", () => {
     expect(result.zod).toContain("z.enum(");
     expect(result.zod).toContain("created_at: z.string(),");
     expect(result.sql).toContain('CREATE TYPE "app"."address" AS (');
+    expect(result.sql).toContain('CREATE TABLE "app"."posts_tags"');
     expect(result.sql).toContain(
       'CREATE VIEW "app"."published_posts" AS SELECT'
     );

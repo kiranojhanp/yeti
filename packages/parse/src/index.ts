@@ -21,6 +21,8 @@ export {
   RBracket,
   Comma,
   At,
+  ManyToManyOp,
+  LessThan,
   GreaterThan,
   Dot,
   Slash,
@@ -57,8 +59,10 @@ export type {
 } from "./types";
 export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
 export { expandPartials } from "./partials";
+export { expandManyToMany } from "./many-to-many";
 export {
   getRelation,
+  getRelationForField,
   getEntityAttributes,
   isRelationField,
   isManyToManyField,

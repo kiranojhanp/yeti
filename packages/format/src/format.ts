@@ -381,6 +381,8 @@ function renderAttributeParam(
     return `'''\n${inner}\n${" ".repeat(indent)}'''`;
   }
 
+  if (kind === "operator") return param;
+
   const option = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]*)$/);
   const optionAttributes = new Set([
     "fk",

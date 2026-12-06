@@ -248,6 +248,37 @@ namespace app:
     expect(formatSource(once).code).toBe(once);
   });
 
+  it("preserves relation operators", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    posts:posts[] @relation('PostAuthor',<)
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    author: users @relation('PostAuthor',>,from: author_id,references: id)
+    tags: tags[] @relation(<>)
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor', <)
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    author: users @relation('PostAuthor', >, from: author_id, references: id)
+    tags: tags[] @relation(<>)
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
+
   it("preserves entity-body attributes", () => {
     const source = `namespace app:
   entity orders:

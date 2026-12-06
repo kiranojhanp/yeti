@@ -37,3 +37,25 @@ describe("relation fields", () => {
     );
   });
 });
+
+describe("relation metadata", () => {
+  it("uses the relation map and referential actions for the FK", () => {
+    const sql = new PostgresGenerator().generateSQL(
+      ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor', <)
+
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users @relation('PostAuthor', >, from: author_id, map: 'posts_author_fk', onDelete: restrict, onUpdate: cascade)
+`)
+    );
+
+    expect(sql).toContain(
+      'ADD CONSTRAINT "posts_author_fk" FOREIGN KEY ("author_id") REFERENCES "app"."users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE'
+    );
+  });
+});

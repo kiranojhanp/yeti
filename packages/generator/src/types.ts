@@ -45,6 +45,7 @@ export interface FKParams {
   namespace: string;
   tableName: string;
   fieldName: string;
+  constraintName?: string;
   targetNamespace: string;
   targetTable: string;
   targetColumn: string;

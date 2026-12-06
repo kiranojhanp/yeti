@@ -76,6 +76,7 @@ export type AttributeParamKind =
   | "reference"
   | "expression"
   | "tuple"
+  | "operator"
   | "keyValue";
 
 export type Attribute = {

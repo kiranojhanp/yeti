@@ -110,6 +110,11 @@ export const RBracket = createToken({ name: "RBracket", pattern: /\]/ });
 export const Comma = createToken({ name: "Comma", pattern: /,/ });
 export const At = createToken({ name: "At", pattern: /@/ });
 export const GreaterThan = createToken({ name: "GreaterThan", pattern: />/ });
+export const LessThan = createToken({ name: "LessThan", pattern: /</ });
+export const ManyToManyOp = createToken({
+  name: "ManyToManyOp",
+  pattern: /<>/,
+});
 export const Dot = createToken({ name: "Dot", pattern: /\./ });
 export const Slash = createToken({ name: "Slash", pattern: /\// }); // New Token
 export const Question = createToken({ name: "Question", pattern: /\?/ });
@@ -175,6 +180,8 @@ export const allTokens = [
   RBracket,
   Comma,
   At,
+  ManyToManyOp,
+  LessThan,
   GreaterThan,
   Dot,
   Slash,
@@ -409,7 +416,10 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(Null) },
       { ALT: () => this.CONSUME(NumberLiteral) },
       { ALT: () => this.CONSUME(UrlLiteral) },
+      { ALT: () => this.CONSUME(ManyToManyOp) },
+      { ALT: () => this.CONSUME(LessThan) },
       { ALT: () => this.SUBRULE(this.parsedReference) },
+      { ALT: () => this.CONSUME(GreaterThan) },
       { ALT: () => this.SUBRULE(this.parsedTuple) },
       // Identifier start: simple identifier, key: value option, or function call.
       {
@@ -925,6 +935,11 @@ class YetiAstVisitor extends BaseYetiVisitor {
     }
     if (children.parsedReference?.[0]) return "reference";
     if (children.parsedTuple?.[0]) return "tuple";
+    if (children.ManyToManyOp?.[0]) return "operator";
+    if (children.LessThan?.[0]) return "operator";
+    if (children.GreaterThan?.[0] && !children.parsedReference?.[0]) {
+      return "operator";
+    }
     if (children.MultilineStringLiteral?.[0]) return "string";
     if (children.StringLiteral?.[0]) return "string";
     if (children.UrlLiteral?.[0]) return "string";
@@ -972,6 +987,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (ctx.Null) return "null";
     if (ctx.NumberLiteral?.[0]) return ctx.NumberLiteral[0].image;
     if (ctx.UrlLiteral?.[0]) return ctx.UrlLiteral[0].image;
+    if (ctx.ManyToManyOp?.[0]) return "<>";
+    if (ctx.LessThan?.[0]) return "<";
+    if (ctx.GreaterThan?.[0]) return ">";
 
     if (ctx.parsedReference?.[0]) {
       return this.visit(ctx.parsedReference[0]);

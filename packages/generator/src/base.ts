@@ -10,10 +10,12 @@ import type {
 } from "@yeti/parse";
 import {
   collectCompositeTypes,
+  expandManyToMany,
   expandPartials,
   getCompositeForeignKeys,
   getEntityAttributes,
   getEnumPhysicalValues,
+  getRelationForField,
   isRelationField,
   resolveTypeAliases,
   splitAttributeParams,
@@ -38,7 +40,9 @@ export abstract class BaseSQLGenerator {
 
   // --- Public API ---
   public generateSQL(ast: Namespace[]): string {
-    const expanded = resolveTypeAliases(expandPartials(ast).ast).ast;
+    const expanded = resolveTypeAliases(
+      expandManyToMany(expandPartials(ast).ast).ast
+    ).ast;
 
     this.entityIndex = new Map(
       expanded.map((namespace) => [
@@ -526,21 +530,24 @@ export abstract class BaseSQLGenerator {
     );
 
     const options = this.parseAttributeOptions(params);
+    const relation = getRelationForField(entity, field.name);
+    const constraintName = relation?.map ?? this.physicalFieldName(field);
 
     // Pre-quote all identifiers before passing to the template.
     return this.templates.foreignKey({
       namespace: this.dialect.quoteIdentifier(this.namespace),
       tableName: this.dialect.quoteIdentifier(this.physicalTableName(entity)),
       fieldName: this.dialect.quoteIdentifier(this.physicalFieldName(field)),
+      constraintName: this.dialect.quoteIdentifier(constraintName),
       targetNamespace: this.dialect.quoteIdentifier(targetNamespace),
       targetTable: this.dialect.quoteIdentifier(target.table),
       targetColumn: this.dialect.quoteIdentifier(target.column),
       onDelete: this.normalizeReferentialAction(
-        options.get("ondelete"),
+        relation?.onDelete ?? options.get("ondelete"),
         "onDelete"
       ),
       onUpdate: this.normalizeReferentialAction(
-        options.get("onupdate"),
+        relation?.onUpdate ?? options.get("onupdate"),
         "onUpdate"
       ),
     });

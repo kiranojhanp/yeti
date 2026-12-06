@@ -228,12 +228,12 @@ Relation fields become optional properties in TypeScript:
 ```yeti
 entity users:
   id: serial @pk
-  posts: posts[] @relation('PostAuthor')
+  posts: posts[] @relation('PostAuthor', <)
 
 entity posts:
   id: serial @pk
   author_id: integer! @fk(> users.id)
-  author: users @relation('PostAuthor', from: author_id, references: id)
+  author: users @relation('PostAuthor', >, from: author_id, references: id)
 ```
 
 ```ts

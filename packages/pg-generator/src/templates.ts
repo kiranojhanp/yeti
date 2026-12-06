@@ -70,6 +70,7 @@ export class PostgresTemplates implements TemplateProvider {
       namespace,
       tableName,
       fieldName,
+      constraintName,
       targetNamespace,
       targetTable,
       targetColumn,
@@ -82,7 +83,7 @@ export class PostgresTemplates implements TemplateProvider {
 
     return (
       `ALTER TABLE ${namespace}.${tableName} ` +
-      `ADD CONSTRAINT ${fieldName} ` +
+      `ADD CONSTRAINT ${constraintName} ` +
       `FOREIGN KEY (${fieldName}) ` +
       `REFERENCES ${targetNamespace}.${targetTable} (${targetColumn}) ` +
       `ON DELETE ${deleteAction}${updateAction};`

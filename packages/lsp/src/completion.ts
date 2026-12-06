@@ -23,7 +23,6 @@ const ATTRIBUTES = [
   "on_create",
   "on_update",
   "relation",
-  "manyToMany",
   "updatedAt",
   "onCreate",
   "onUpdate",

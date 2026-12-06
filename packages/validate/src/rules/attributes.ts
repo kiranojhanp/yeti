@@ -14,7 +14,6 @@ const FIELD_ONLY = new Set([
   "on_update",
   "onupdate",
   "relation",
-  "manytomany",
   "length",
   "email",
   "url",
@@ -45,12 +44,6 @@ const FK_OPTIONS = new Set(["name", "map", "ondelete", "onupdate"]);
 const RELATION_OPTIONS = new Set([
   "from",
   "references",
-  "name",
-  "map",
-  "ondelete",
-  "onupdate",
-]);
-const MANY_TO_MANY_OPTIONS = new Set([
   "name",
   "map",
   "through",
@@ -359,10 +352,10 @@ function validateFieldAttributes(
       );
     }
 
-    if (name === "relation" || name === "manytomany") {
+    if (name === "relation") {
       validateConstraintOptions(
         attr,
-        name === "relation" ? RELATION_OPTIONS : MANY_TO_MANY_OPTIONS,
+        RELATION_OPTIONS,
         `field "${entity.name}.${field.name}"`,
         diagnostics
       );

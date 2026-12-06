@@ -32,22 +32,23 @@ namespace app:
 
     ~timestamps
 
+    posts: posts[] @relation('PostAuthor', <)
+
   /// Blog posts.
   entity posts @unique(author_id, title, name: 'posts_author_title_key'):
     id: integer @pk @default(autoincrement())
     author_id: integer! @fk(> users.id, onDelete: cascade)
+    author: users @relation('PostAuthor', >, from: author_id, references: id)
     title: varchar(200)!
     body: text
     published_at: timestamp @index(name: 'posts_published_idx', sort: desc)
+    tags: tags[] @relation('PostTags', <>)
     ~timestamps
 
   entity tags:
     id: integer @pk @default(autoincrement())
     name: varchar(64)! @unique(name: 'tags_name_key') @length(1, 64)
-
-  entity post_tags @primary_key(post_id, tag_id, name: 'post_tags_pkey'):
-    post_id: integer! @fk(> posts.id, onDelete: cascade)
-    tag_id: integer! @fk(> tags.id, onDelete: cascade)
+    posts: posts[] @relation('PostTags', <>)
 
   /// Published posts, exposed as a read-only view.
   view published_posts:

@@ -1,5 +1,9 @@
 import type { Namespace } from "@yeti/parse";
-import { expandPartials, resolveTypeAliases } from "@yeti/parse";
+import {
+  expandManyToMany,
+  expandPartials,
+  resolveTypeAliases,
+} from "@yeti/parse";
 import { validateAttributes } from "./rules/attributes";
 import { validateDuplicates } from "./rules/duplicates";
 import { validateKeys } from "./rules/keys";
@@ -21,10 +25,12 @@ export function validate(
   options: ValidateOptions = {}
 ): Diagnostic[] {
   const withPartials = expandPartials(ast);
-  const expanded = resolveTypeAliases(withPartials.ast);
+  const withManyToMany = expandManyToMany(withPartials.ast);
+  const expanded = resolveTypeAliases(withManyToMany.ast);
 
   return [
     ...withPartials.errors,
+    ...withManyToMany.errors,
     ...expanded.errors,
     ...validateDuplicates(expanded.ast),
     ...validateAttributes(expanded.ast),

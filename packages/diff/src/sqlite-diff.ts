@@ -1,5 +1,6 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
+  expandManyToMany,
   getEnumPhysicalValues,
   isPersistedField,
   splitAttributeParams,
@@ -245,8 +246,8 @@ export function diffSQLite(
 ): DiffResult {
   const statements: DiffStatement[] = [];
   const diagnostics: DiffDiagnostic[] = [];
-  const oldByPhysical = flatten(oldAst);
-  const newByPhysical = flatten(newAst);
+  const oldByPhysical = flatten(expandManyToMany(oldAst).ast);
+  const newByPhysical = flatten(expandManyToMany(newAst).ast);
   const oldByLogical = new Map(
     [...oldByPhysical.values()].map((flat) => [flat.entity.name, flat])
   );

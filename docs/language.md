@@ -29,6 +29,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Physical names](#physical-names)
 - [Relationships](#relationships)
 - [Relation fields](#relation-fields)
+- [Many-to-many relations](#many-to-many-relations)
 - [Enums](#enums)
 - [Imports](#imports)
 - [Quoted identifiers and strings](#quoted-identifiers-and-strings)
@@ -605,17 +606,21 @@ key stays in the schema and is still the source of truth for DDL.
 ```yeti
 entity users:
   id: serial @pk
-  posts: posts[] @relation('PostAuthor')
+  posts: posts[] @relation('PostAuthor', <)
 
 entity posts:
   id: serial @pk
   author_id: integer! @fk(> users.id, onDelete: cascade)
-  author: users @relation('PostAuthor', from: author_id, references: id)
+  author: users @relation('PostAuthor', >, from: author_id, references: id)
 ```
 
-- `author` is a single relation and `posts` is the back-relation array.
+- `author` is a many-to-one relation and `posts` is the one-to-many back-relation.
+- The `<`, `>`, and `<>` operators mirror DBML cardinality: `<` is
+  one-to-many, `>` is many-to-one, and `<>` is many-to-many.
 - `from` names the foreign-key field on the current entity.
 - `references` names the target field.
+- `map:` sets the physical foreign-key constraint name.
+- `onDelete:` and `onUpdate:` on a relation override the scalar `@fk` actions.
 - `@relation('Name')` pairs both sides. A named relation without a matching
   back-relation is a warning.
 - Relation fields are skipped by SQL generators, diffing, and index/column
@@ -656,6 +661,47 @@ names are used:
 both tuples have the same length, that every column exists, and that the paired
 columns have compatible types. SQLite cannot add foreign keys with `ALTER TABLE`,
 so composite FK DDL is skipped there.
+
+## Many-to-many relations
+
+Use the `<>` operator in `@relation` on matching array fields:
+
+```yeti
+entity posts:
+  id: serial @pk
+  tags: tags[] @relation('PostTags', <>)
+
+entity tags:
+  id: serial @pk
+  posts: posts[] @relation('PostTags', <>)
+```
+
+Yeti generates one join table named `posts_tags` with `posts_id` and `tags_id`
+columns, a composite primary key, cascade foreign keys, and an index on the
+second key. Both sides must use the same relation name and target.
+
+Use `map:` to rename the join table:
+
+```yeti
+tags: tags[] @relation(<>, map: 'post_tag_links')
+```
+
+Use `through:` when the join table needs extra columns. The entity is generated
+normally and must exist:
+
+```yeti
+entity posts:
+  tags: tags[] @relation(<>, through: post_tags)
+
+entity post_tags:
+  post_id: integer! @fk(> posts.id)
+  tag_id: integer! @fk(> tags.id)
+  @primary_key(post_id, tag_id)
+```
+
+Self relations use `source_id` and `target_id` columns. Implicit many-to-many
+needs a single-column primary key on both entities. Relation fields are still
+skipped by DDL, and TypeScript/Zod expose them as array properties.
 
 ## Enums
 

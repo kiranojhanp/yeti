@@ -1,5 +1,10 @@
 import type { Entity, Field, Namespace } from "@yeti/parse";
-import { getRelation, isPersistedField, type RelationInfo } from "@yeti/parse";
+import {
+  getEntityAttributes,
+  getRelation,
+  isPersistedField,
+  type RelationInfo,
+} from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 const COLUMN_ONLY_ATTRIBUTES = new Set([
@@ -55,15 +60,25 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
 
         if (relation.name) {
           const key = relation.name.toLowerCase();
-          if (relationNames.has(key)) {
-            diagnostics.push(
-              diagnostic(
-                "VALIDATE.DUPLICATE_RELATION_NAME",
-                `Relation "${relation.name}" is used more than once on entity "${entity.name}"`,
-                "error",
-                field.loc
-              )
-            );
+          const existing = relationNames.get(key);
+          if (existing) {
+            const existingRelation = getRelation(existing);
+            const selfPair =
+              relation.kind === "manyToMany" &&
+              existingRelation?.kind === "manyToMany" &&
+              relation.target === entity.name &&
+              existingRelation.target === entity.name;
+
+            if (!selfPair) {
+              diagnostics.push(
+                diagnostic(
+                  "VALIDATE.DUPLICATE_RELATION_NAME",
+                  `Relation "${relation.name}" is used more than once on entity "${entity.name}"`,
+                  "error",
+                  field.loc
+                )
+              );
+            }
           }
           relationNames.set(key, field);
         }
@@ -85,7 +100,14 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
         if (relation.kind === "relation") {
           validateScalarRelation(entity, field, relation, target, diagnostics);
         } else {
-          validateManyToMany(entity, field, relation, target, diagnostics);
+          validateManyToMany(
+            namespace,
+            entity,
+            field,
+            relation,
+            target,
+            diagnostics
+          );
         }
       }
     }
@@ -103,7 +125,7 @@ function validateRelationField(
   for (const attribute of field.attributes) {
     const name = attribute.name.toLowerCase().replace(/_/g, "");
 
-    if (name === "relation" || name === "manytomany") continue;
+    if (name === "relation") continue;
 
     if (COLUMN_ONLY_ATTRIBUTES.has(name)) {
       diagnostics.push(
@@ -123,6 +145,17 @@ function validateRelationField(
         "VALIDATE.MANY_TO_MANY_NOT_ARRAY",
         `Many-to-many relation "${entity.name}.${field.name}" should use an array type`,
         "warning",
+        field.loc
+      )
+    );
+  }
+
+  if (relation.kind === "manyToMany" && relation.through && relation.map) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.CONFLICTING_M2M_TARGET",
+        `Many-to-many relation "${entity.name}.${field.name}" cannot use both through: and map:`,
+        "error",
         field.loc
       )
     );
@@ -183,12 +216,49 @@ function validateScalarRelation(
 }
 
 function validateManyToMany(
+  namespace: Namespace,
   entity: Entity,
   field: Field,
   relation: RelationInfo,
   target: Entity,
   diagnostics: Diagnostic[]
 ): void {
+  if (relation.through) {
+    const through = namespace.entities.find(
+      (candidate) => candidate.name === relation.through
+    );
+
+    if (!through) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.UNKNOWN_THROUGH_ENTITY",
+          `Many-to-many relation "${entity.name}.${field.name}" references unknown through entity "${relation.through}"`,
+          "error",
+          field.loc
+        )
+      );
+    } else {
+      const foreignKeys =
+        through.fields.filter((candidate) =>
+          candidate.attributes.some((attr) => attr.name.toLowerCase() === "fk")
+        ).length +
+        getEntityAttributes(through).filter(
+          (attr) => attr.name.toLowerCase() === "fk"
+        ).length;
+
+      if (foreignKeys < 2) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.INVALID_THROUGH_ENTITY",
+            `Through entity "${through.name}" should define foreign keys to both sides of the relation`,
+            "warning",
+            through.loc
+          )
+        );
+      }
+    }
+  }
+
   if (!hasPairedRelation(target, entity, relation)) {
     diagnostics.push(
       diagnostic(

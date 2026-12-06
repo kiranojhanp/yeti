@@ -288,11 +288,11 @@ Introspection adds array back-relations from foreign keys.
 entity posts:
   id: serial @pk
   author_id: integer! @fk(> users.id, onDelete: cascade)
-  author: users @relation('PostAuthor', from: author_id, references: id)
+  author: users @relation('PostAuthor', >, from: author_id, references: id)
 
 entity users:
   id: serial @pk
-  posts: posts[] @relation('PostAuthor')
+  posts: posts[] @relation('PostAuthor', <)
 ```
 
 - A field with `@relation` is not a column. Generators skip it. (done)
@@ -328,28 +328,38 @@ entity order_items:
 - Introspection: PostgreSQL, MySQL, and SQL Server already expose composite FKs.
   (done; SQLite too)
 
-### 3.3 Implicit many-to-many
+### 3.3 Implicit many-to-many (done)
+
+Status: matching `@relation(<>)` fields synthesize a join entity for SQL and diff.
+The join table has two FK columns, a composite primary key, cascade actions, and
+an index on the second key. `map:` renames the table, `through:` uses an explicit
+join entity, and self relations use `source_id`/`target_id`.
 
 ```yeti
 entity posts:
-  tags: tags[] @manyToMany
+  tags: tags[] @relation(<>)
 
 entity tags:
-  posts: posts[] @manyToMany
+  posts: posts[] @relation(<>)
 ```
 
 - Generate a join table named `posts_tags` unless `@map` or `through` overrides
-  it.
+  it. (done)
 - Allow an explicit `through` entity when the join table needs extra columns.
-- Validation: both sides agree on the relation name and target.
-- Diff: create/drop the join table and its indexes.
+  (done)
+- Validation: both sides agree on the relation name and target. (done)
+- Diff: create/drop the join table and its indexes. (done)
 
-### 3.4 Relation metadata
+### 3.4 Relation metadata (done)
 
-- Relation `map` for the foreign-key constraint name.
-- Referential actions on both sides.
-- Self-relations with names.
-- `@relation` fields in TypeScript/Zod.
+Status: relation `map:` names the foreign-key constraint, relation referential
+actions override the scalar `@fk` options, named self-relations pair like any
+other relation, and TypeScript/Zod expose relation fields.
+
+- Relation `map` for the foreign-key constraint name. (done)
+- Referential actions on both sides. (done on the FK side)
+- Self-relations with names. (done)
+- `@relation` fields in TypeScript/Zod. (done)
 
 ## Phase 4 — Application semantics
 

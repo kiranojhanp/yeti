@@ -585,3 +585,81 @@ namespace app:
     expect(sqlText).toContain('REFERENCES "app"."orders" ("region", "id")');
   });
 });
+
+describe("implicit many-to-many", () => {
+  const base = `
+namespace app:
+  entity posts:
+    id: serial @pk
+  entity tags:
+    id: serial @pk
+`;
+
+  it("creates the join table when a many-to-many relation is added", () => {
+    const newAst = ast(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation('PostTags', <>)
+  entity tags:
+    id: serial @pk
+    posts: posts[] @relation('PostTags', <>)
+`);
+
+    const result = diffPostgres(ast(base), newAst);
+    const sqlText = sql(result);
+
+    expect(result.diagnostics).toEqual([]);
+    expect(sqlText).toContain('CREATE TABLE "app"."posts_tags"');
+    expect(sqlText).toContain(
+      'FOREIGN KEY ("posts_id") REFERENCES "app"."posts" ("id")'
+    );
+  });
+
+  it("drops the join table when the relation is removed", () => {
+    const oldAst = ast(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation('PostTags', <>)
+  entity tags:
+    id: serial @pk
+    posts: posts[] @relation('PostTags', <>)
+`);
+
+    const result = diffPostgres(oldAst, ast(base));
+    const sqlText = sql(result);
+
+    expect(sqlText).toContain('DROP TABLE "app"."posts_tags"');
+  });
+});
+
+describe("relation metadata", () => {
+  it("recreates a foreign key when the relation map or actions change", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id, onDelete: cascade)
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor', <)
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users @relation('PostAuthor', >, from: author_id, map: 'posts_author_fk', onDelete: restrict)
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const sqlText = sql(result);
+
+    expect(sqlText).toContain('DROP CONSTRAINT "author_id";');
+    expect(sqlText).toContain('ADD CONSTRAINT "posts_author_fk"');
+    expect(sqlText).toContain("ON DELETE RESTRICT");
+  });
+});

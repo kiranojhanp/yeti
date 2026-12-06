@@ -1039,11 +1039,11 @@ namespace app:
 namespace app:
   entity posts:
     id: serial @pk
-    tags: tags[] @manyToMany('PostTags')
+    tags: tags[] @relation('PostTags', <>)
 
   entity tags:
     id: serial @pk
-    posts: posts[] @manyToMany('PostTags')
+    posts: posts[] @relation('PostTags', <>)
 `);
 
     expect(result).toEqual([]);
@@ -1118,5 +1118,93 @@ namespace app:
 `);
 
     expect(result).toContain("VALIDATE.FK_TYPE_MISMATCH");
+  });
+});
+
+describe("many-to-many relations", () => {
+  it("accepts an implicit join table", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation('PostTags', <>)
+  entity tags:
+    id: serial @pk
+    posts: posts[] @relation('PostTags', <>)
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("accepts self many-to-many relations", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    followers: users[] @relation('UserFollows', <>)
+    following: users[] @relation('UserFollows', <>)
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("reports unknown through entities", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation(<>, through: missing)
+  entity tags:
+    id: serial @pk
+    posts: posts[] @relation(<>, through: missing)
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_THROUGH_ENTITY");
+  });
+
+  it("warns when a through entity has no foreign keys", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation(<>, through: post_tags)
+  entity tags:
+    id: serial @pk
+    posts: posts[] @relation(<>, through: post_tags)
+  entity post_tags:
+    note: text
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_THROUGH_ENTITY");
+  });
+
+  it("reports conflicting join-table maps", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation(<>, map: 'one_join')
+  entity tags:
+    id: serial @pk
+    posts: posts[] @relation(<>, map: 'two_join')
+`);
+
+    expect(result).toContain("VALIDATE.M2M_CONFLICTING_MAP");
+  });
+
+  it("requires a single-column primary key for implicit joins", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation(<>)
+  entity tags:
+    a: integer!
+    b: integer!
+    posts: posts[] @relation(<>)
+    @primary_key(a, b)
+`);
+
+    expect(result).toContain("VALIDATE.M2M_TARGET_KEY");
   });
 });
