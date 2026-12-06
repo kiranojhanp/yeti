@@ -26,3 +26,7 @@ defaults, primary keys, unique constraints, indexes, foreign keys with
 referential actions, and table/column comments. SQL Server introspection covers
 schemas, identity columns, defaults, primary keys, unique constraints, indexes,
 foreign keys with referential actions, and extended-property notes.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

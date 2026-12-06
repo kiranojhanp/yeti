@@ -16,3 +16,7 @@ Nullability follows the schema: fields are `T | null` unless they are marked
 `!` / `@not_null` or are part of the primary key. Enums become string unions
 (TypeScript) or `z.enum(...)` (Zod). When a schema has multiple namespaces,
 type names are prefixed with the namespace to avoid collisions.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Yeti web
 
-## Getting Started
+The Yeti marketing site and the browser playground.
 
-First, run the development server:
+- Production: <https://kiranojhanp.github.io/yeti/>
+- Playground: <https://kiranojhanp.github.io/yeti/playground/>
+
+## What is here
+
+| Path                          | Purpose                                                |
+| ----------------------------- | ------------------------------------------------------ |
+| `src/app/page.tsx`            | Landing page                                           |
+| `src/app/playground/page.tsx` | Playground page                                        |
+| `src/components/playground`   | Monaco editor, live compiler, diagnostics, share links |
+| `src/content/site-content.ts` | Copy and links for the landing page                    |
+| `src/components`              | Landing page sections                                  |
+
+The playground uses the real `@yeti/parse`, `@yeti/validate`, and generator
+packages. It does not call a server. Monaco and its workers load from jsDelivr.
+
+## Development
+
+Install from the repository root, then run the web app:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+cd apps/web
+bun run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000/playground>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`next.config.ts` sets `basePath: "/yeti"` in production and no base path in
+development. The production site is a static export, so there are no server
+routes or API handlers.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+```bash
+bun run test     # playground compiler tests
+bun run lint
+bun run build    # static export to out/
+```
 
-To learn more about Next.js, take a look at the following resources:
+The compiler tests cover all four dialects, parse errors, and generator
+failures.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deployment
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`.github/workflows/ci.yml` builds the workspace and deploys `apps/web/out` to
+GitHub Pages on every push to `main`. Pages serves the site under `/yeti`, and
+`trailingSlash: true` makes routes export as `<route>/index.html` so
+`/yeti/playground/` resolves reliably.
 
-## Deploy on Vercel
+## Editing copy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Most landing-page text lives in `src/content/site-content.ts`. Keep claims
+concrete and current: the supported dialects, package names, and limitations
+should match the root [README](../../README.md) and [docs](../../docs/README.md).

@@ -17,3 +17,7 @@ SQLite notes:
 - Foreign keys are emitted inline in `CREATE TABLE`.
 - `serial` primary keys become `INTEGER PRIMARY KEY AUTOINCREMENT`.
 - Output starts with `PRAGMA foreign_keys = ON;`.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

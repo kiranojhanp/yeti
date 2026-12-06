@@ -46,3 +46,7 @@ yeti types schema.yeti --plugin ./timestamps.mjs
 ```
 
 Plugins compose in order: each plugin sees the AST produced by the previous one.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

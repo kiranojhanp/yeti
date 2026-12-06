@@ -21,3 +21,7 @@ Imports are relative to the importing file and may omit the `.yeti` extension.
 `use * from './file'` and `import './file'` are supported. Imported namespaces
 are merged; duplicate names are reported by `@yeti/validate`. Cycles and missing
 files produce `PROJECT.IMPORT_CYCLE` / `PROJECT.IMPORT_NOT_FOUND` diagnostics.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

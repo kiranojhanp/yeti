@@ -25,3 +25,7 @@ renames, added/dropped columns, added/dropped tables, and index changes.
 Changes SQLite cannot alter in place (types, nullability, defaults, keys) are
 reported as `DIFF.SQLITE_REBUILD_REQUIRED` error diagnostics so a table rebuild
 can be written deliberately.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

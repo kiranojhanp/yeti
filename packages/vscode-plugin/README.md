@@ -1,66 +1,75 @@
-# Yeti
+# Yeti for VS Code
 
-> [!WARNING]
-> This project is under active development and still in its early stages.
->
-> - **Expect frequent changes:** The API, features, and structure will shift as the project matures.
-> - **Bugs are likely:** You may hit unexpected issues or instability.
-> - **Documentation is incomplete:** Some docs are missing or behind the code.
->
-> Feedback is welcome as work continues.
+Schema-aware editing for `.yeti` files. The extension starts a bundled Yeti
+language server and adds a command for generating SQL.
 
----
+## Install
 
-**Yeti** is a lightweight database markup language for defining schemas and relationships. Write your entities, fields, constraints, and relationships in a concise, readable format — Yeti handles the SQL.
+Install **Yeti Language** from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin).
 
-![Yeti code](./images/yeti-code.png)
-
----
+The extension activates when you open a `.yeti` file. It does not require the
+CLI on your `PATH`.
 
 ## Features
 
-- **Readable syntax** — schemas are plain text that reads like what it describes
-- **Built-in constraints** — types, defaults, and relationships live in the schema
-- **Relationship support** — one-to-one, one-to-many, and many-to-many work out of the box
-- **Index definitions** — declare indexes directly on fields
-- **Language server** — live diagnostics, completion, hover, go-to-definition, rename, document symbols, and formatting powered by `@yeti/lsp`
+- **Diagnostics** from the parser and semantic validator
+- **Completion** for keywords, types, attributes, entities, enums, and
+  foreign-key targets
+- **Hover** for entities, enums, fields, and enum values
+- **Go to definition**
+- **Rename symbol**
+- **Document symbols**
+- **Formatting** with the canonical formatter
+- **Generate SQL** from the command palette or the editor title bar
 
----
+## Commands
 
-## Example Schema
+| Command              | What it does                                                              |
+| -------------------- | ------------------------------------------------------------------------- |
+| `Yeti: Generate SQL` | Generate PostgreSQL DDL for the active schema and open it in a new editor |
+
+## Example
 
 ```yeti
 namespace todo_app:
-
-  # Users Table (for managing users)
   entity users:
     id: serial @pk
-    username: varchar
-    email: varchar @unique
-    created_at: timestamp @default(now())
+    email: varchar(255)! @unique
+    created_at: timestamp! @default(now())
 
-  # Tasks Table (for storing tasks)
   entity tasks:
     id: serial @pk
-    user_id: integer @fk(> users.id)  # Relating tasks to users
-    title: varchar
-    description: text
-    status: task_status  # Enum for task status
-    created_at: timestamp @default(now())
-    due_date: timestamp
+    user_id: integer! @fk(> users.id, onDelete: cascade)
+    title: varchar(200)!
+    status: task_status! @default('pending')
 
-  # Enum for task status
   enum task_status:
     pending
     in_progress
     completed
 ```
 
-## Contributing
+## Requirements
 
-Issues and pull requests are welcome.
+- VS Code 1.96 or newer.
+- No separate server install. The language server is bundled in the extension.
 
----
+## Development
+
+From the repository root:
+
+```bash
+bun install
+bun run build --filter=yeti-vscode-plugin
+```
+
+Then open `packages/vscode-plugin` in VS Code and press `F5` to launch the
+Extension Development Host. The build produces `dist/extension.js` and
+`dist/server.js`; both are required.
+
+See [`@yeti/lsp`](../lsp) for the server and [Editor setup](../../docs/editor.md)
+for the other editor integrations.
 
 ## License
 

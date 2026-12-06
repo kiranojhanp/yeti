@@ -26,3 +26,7 @@ yeti parse schema.yeti
 
 Exit codes: `0` success, `1` internal error, `2` usage error, `3` schema
 findings (parse/validation errors).
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

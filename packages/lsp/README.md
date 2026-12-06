@@ -17,3 +17,7 @@ The server speaks LSP over stdio and provides:
 - Document symbols
 
 It can also be started with `yeti lsp`.
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

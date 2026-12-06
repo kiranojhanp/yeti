@@ -1,15 +1,94 @@
 # @yeti/parse
 
-Yeti schema parser. Reads `.yeti` files and produces an AST of namespaces, entities, enums, and their attributes.
+Turn `.yeti` schema text into a typed AST. The parser keeps going after a
+syntax error and reports every error with a line and column.
 
-## Setup
-
-```bash
-bun install
-```
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not
+published to npm yet; build from a source checkout.
 
 ## Usage
 
-```bash
-bun run index.ts
+```ts
+import { YetiParser } from "@yeti/parse";
+
+const source = `
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+`;
+
+const { ast, errors } = new YetiParser(source).parse();
+
+if (errors.length > 0) {
+  for (const error of errors) {
+    console.error(
+      `${error.loc?.startLine}:${error.loc?.startColumn} ${error.code} ${error.message}`
+    );
+  }
+}
+
+console.log(ast[0]?.entities[0]?.fields[0]?.name); // "id"
 ```
+
+## What you get
+
+```ts
+interface ParseResult {
+  ast: Namespace[];
+  errors: YetiError[];
+}
+
+interface YetiError {
+  message: string;
+  severity: "error" | "warning";
+  code?: string;
+  loc?: {
+    startLine: number;
+    startColumn: number;
+    endLine: number;
+    endColumn: number;
+    file?: string;
+  };
+}
+```
+
+The AST contains `Namespace`, `Entity`, `Field`, `Enum`, and `Attribute` nodes.
+Every node carries an optional source location. Attribute parameters carry a
+`paramKinds` array so consumers can tell `'42'` from `42` and `now()` from a
+string.
+
+See [Language](../../docs/language.md) for the syntax and
+[Architecture](../../docs/architecture.md#parsing) for the parser internals.
+
+## Error recovery
+
+The parser uses Chevrotain's recovery mode. If one field is malformed, the rest
+of the file still produces an AST and diagnostics. That is why the CLI can show
+several errors at once instead of stopping at the first one.
+
+## Comments
+
+Comments are tokenized separately and attached to the AST after parsing:
+
+```ts
+import { YetiLexer } from "@yeti/parse";
+
+const { tokens, groups, errors } = YetiLexer.tokenize(source);
+```
+
+`groups.comments` contains the comment tokens. The formatter uses them to keep
+comments in place. This is lower-level than most users need.
+
+## Language tooling
+
+`parserInstance`, `YetiCstParser`, and the exported token types are available for
+editor integrations that build on the CST instead of the AST. The VS Code
+extension and language server use the higher-level parser.
+
+## Related packages
+
+- [`@yeti/validate`](../validate) — semantic checks
+- [`@yeti/format`](../format) — canonical formatting
+- [`@yeti/generator`](../generator) — SQL generation
+- [Documentation index](../../docs/README.md)

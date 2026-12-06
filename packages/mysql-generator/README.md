@@ -18,3 +18,7 @@ MySQL specifics:
 - `boolean` → `TINYINT(1)` with `1`/`0` defaults
 - Field and table notes become `COMMENT` clauses
 - Arrays are rejected
+
+---
+
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).
