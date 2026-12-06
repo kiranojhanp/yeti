@@ -1,10 +1,10 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
+  analyzeRelations,
   expandManyToMany,
   getCompositeForeignKeys,
   getEnumPhysicalValues,
   getRelationForField,
-  isPersistedField,
   splitAttributeParams,
 } from "@yeti/parse";
 import { PostgresDialect, PostgresGenerator } from "@yeti/pg-generator";
@@ -80,18 +80,22 @@ function physicalTable(entity: Entity): string {
  * so they never produce column or constraint changes.
  */
 function withoutRelations(ast: Namespace[]): Namespace[] {
-  return ast.map((namespace) => ({
-    ...namespace,
-    entities: namespace.entities.map((entity) => ({
-      ...entity,
-      attributes: [
-        ...(entity.attributes ?? []),
-        ...(entity.bodyAttributes ?? []),
-      ],
-      bodyAttributes: [],
-      fields: entity.fields.filter(isPersistedField),
-    })),
-  }));
+  return ast.map((namespace) => {
+    const relations = analyzeRelations(namespace);
+
+    return {
+      ...namespace,
+      entities: namespace.entities.map((entity) => ({
+        ...entity,
+        attributes: [
+          ...(entity.attributes ?? []),
+          ...(entity.bodyAttributes ?? []),
+        ],
+        bodyAttributes: [],
+        fields: entity.fields.filter((field) => !relations.has(field)),
+      })),
+    };
+  });
 }
 
 function physicalField(field: Field): string {

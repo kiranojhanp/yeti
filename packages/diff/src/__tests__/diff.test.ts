@@ -600,10 +600,10 @@ namespace app:
 namespace app:
   entity posts:
     id: serial @pk
-    tags: tags[] @relation('PostTags', <>)
+    tags: tags[]
   entity tags:
     id: serial @pk
-    posts: posts[] @relation('PostTags', <>)
+    posts: posts[]
 `);
 
     const result = diffPostgres(ast(base), newAst);
@@ -621,10 +621,10 @@ namespace app:
 namespace app:
   entity posts:
     id: serial @pk
-    tags: tags[] @relation('PostTags', <>)
+    tags: tags[]
   entity tags:
     id: serial @pk
-    posts: posts[] @relation('PostTags', <>)
+    posts: posts[]
 `);
 
     const result = diffPostgres(oldAst, ast(base));

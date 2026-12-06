@@ -1,9 +1,6 @@
 import type { Attribute, Entity, Field, Namespace, YetiError } from "./types";
-import {
-  getEntityAttributes,
-  getRelation,
-  isPersistedField,
-} from "./relations";
+import { analyzeRelations } from "./relations-analysis";
+import { getEntityAttributes } from "./relations";
 
 interface JoinRelation {
   namespace: Namespace;
@@ -34,11 +31,12 @@ function expandNamespace(namespace: Namespace, errors: YetiError[]): Namespace {
   const entities = new Map(
     namespace.entities.map((entity) => [entity.name, entity])
   );
+  const resolvedRelations = analyzeRelations(namespace);
   const relations = new Map<string, JoinRelation>();
 
   for (const source of namespace.entities) {
     for (const field of source.fields) {
-      const relation = getRelation(field);
+      const relation = resolvedRelations.get(field);
       if (!relation || relation.kind !== "manyToMany") continue;
 
       const target = entities.get(relation.target);
@@ -99,8 +97,8 @@ function expandNamespace(namespace: Namespace, errors: YetiError[]): Namespace {
   for (const relation of relations.values()) {
     if (relation.through) continue;
 
-    const sourceKey = primaryKeyField(relation.source);
-    const targetKey = primaryKeyField(relation.target);
+    const sourceKey = primaryKeyField(relation.source, resolvedRelations);
+    const targetKey = primaryKeyField(relation.target, resolvedRelations);
 
     if (!sourceKey || !targetKey) {
       errors.push({
@@ -162,10 +160,13 @@ function joinTableName(source: Entity, target: Entity): string {
   return [source.name, target.name].sort().join("_");
 }
 
-function primaryKeyField(entity: Entity): Field | undefined {
+function primaryKeyField(
+  entity: Entity,
+  relations: Map<Field, unknown>
+): Field | undefined {
   const field = entity.fields.find(
     (candidate) =>
-      isPersistedField(candidate) &&
+      !relations.has(candidate) &&
       candidate.attributes.some((attr) => attr.name.toLowerCase() === "pk")
   );
 
@@ -178,7 +179,7 @@ function primaryKeyField(entity: Entity): Field | undefined {
 
   return entity.fields.find(
     (candidate) =>
-      candidate.name === composite.params[0] && isPersistedField(candidate)
+      candidate.name === composite.params[0] && !relations.has(candidate)
   );
 }
 

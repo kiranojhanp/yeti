@@ -22,6 +22,8 @@ export interface RelationInfo {
   map?: string;
   onDelete?: string;
   onUpdate?: string;
+  /** True when the relation was inferred from the field type. */
+  inferred?: boolean;
 }
 
 function normalizeAttributeName(name: string): string {
@@ -33,8 +35,8 @@ function isOperator(value: string): value is "<" | ">" | "<>" {
 }
 
 /**
- * A relation field is a field with `@relation`. It describes a graph edge and
- * is not a database column. The `<>` operator marks a many-to-many relation.
+ * Read explicit `@relation` metadata. Entity-typed fields without an attribute
+ * are inferred by `analyzeRelations`.
  */
 export function getRelation(field: Field): RelationInfo | undefined {
   const attr = field.attributes.find(

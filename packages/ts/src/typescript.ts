@@ -1,5 +1,5 @@
 import type { Namespace } from "@yeti/parse";
-import { expandPartials, getRelation } from "@yeti/parse";
+import { analyzeRelations, expandPartials } from "@yeti/parse";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,
@@ -109,9 +109,10 @@ export function generateTypes(
       lines.push(`export interface ${name} {`);
 
       const includeRelations = options.relations ?? true;
+      const relations = analyzeRelations(namespace);
 
       for (const field of entity.fields) {
-        if (getRelation(field)) continue;
+        if (relations.has(field)) continue;
 
         const fieldNote =
           field.docComment ??
@@ -133,7 +134,7 @@ export function generateTypes(
 
       if (includeRelations) {
         for (const field of entity.fields) {
-          const relation = getRelation(field);
+          const relation = relations.get(field);
           if (!relation) continue;
 
           const target =

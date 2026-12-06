@@ -13,12 +13,12 @@ namespace app:
   entity posts:
     id: serial @pk
     title: varchar(200)!
-    tags: tags[] @relation('PostTags', <>)
+    tags: tags[]
 
   entity tags:
     id: serial @pk
     name: varchar(64)!
-    posts: posts[] @relation('PostTags', <>)
+    posts: posts[]
 `;
 
 describe("implicit many-to-many", () => {
@@ -58,7 +58,7 @@ describe("implicit many-to-many", () => {
 namespace app:
   entity posts:
     id: serial @pk
-    tags: tags[] @relation(<>, map: 'post_tag_links')
+    tags: tags[] @relation(map: 'post_tag_links')
   entity tags:
     id: serial @pk
     posts: posts[] @relation(<>)
@@ -75,10 +75,10 @@ namespace app:
 namespace app:
   entity posts:
     id: serial @pk
-    tags: tags[] @relation(<>, through: post_tags)
+    tags: tags[] @relation(through: post_tags)
   entity tags:
     id: serial @pk
-    posts: posts[] @relation(<>, through: post_tags)
+    posts: posts[] @relation(through: post_tags)
   entity post_tags:
     post_id: integer! @fk(> posts.id, onDelete: cascade)
     tag_id: integer! @fk(> tags.id, onDelete: cascade)
@@ -96,8 +96,8 @@ namespace app:
 namespace app:
   entity users:
     id: serial @pk
-    followers: users[] @relation('UserFollows', <>)
-    following: users[] @relation('UserFollows', <>)
+    followers: users[] @relation('UserFollows')
+    following: users[] @relation('UserFollows')
 `)
     );
 

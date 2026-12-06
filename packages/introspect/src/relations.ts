@@ -34,7 +34,7 @@ export function addBackRelations(
       name,
       type: source.name,
       isArray: true,
-      attributes: [{ name: "relation", params: [] }],
+      attributes: [],
     });
   }
 }

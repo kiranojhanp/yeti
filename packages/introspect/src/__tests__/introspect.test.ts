@@ -81,7 +81,7 @@ describe("PostgreSQL introspection", () => {
         "user_id: integer! @fk(> users.id, onDelete: cascade)"
       );
       expect(source).toContain("body: text @index");
-      expect(source).toContain("posts: posts[] @relation");
+      expect(source).toContain("posts: posts[]");
       expect(source).toContain(
         "@fk((order_id, region), > orders.(id, region), onDelete: cascade, name: 'order_items_order_fk')"
       );

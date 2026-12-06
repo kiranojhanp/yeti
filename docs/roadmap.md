@@ -279,23 +279,26 @@ metadata, because relations need reusable field bundles and doc comments.
 
 ### 3.1 Relation fields and back-relations (done)
 
-Status: `@relation` fields parse, validate, and render as TypeScript optional
-properties. Scalar FKs remain the DDL source of truth. Generators, diff, keys,
-and validation skip relation fields. Zod emits lazy relations when requested.
-Introspection adds array back-relations from foreign keys.
+Status: entity-typed fields are inferred as relations, validated, and rendered as
+TypeScript optional properties. Scalar FKs remain the DDL source of truth.
+Generators, diff, keys, and validation skip relation fields. Zod emits lazy
+relations when requested. Introspection adds array back-relations from foreign
+keys. `@relation` is optional and used for metadata or disambiguation.
 
 ```yeti
 entity posts:
   id: serial @pk
   author_id: integer! @fk(> users.id, onDelete: cascade)
-  author: users @relation('PostAuthor', >, from: author_id, references: id)
+  author: users
 
 entity users:
   id: serial @pk
-  posts: posts[] @relation('PostAuthor', <)
+  posts: posts[]
 ```
 
-- A field with `@relation` is not a column. Generators skip it. (done)
+- A field whose type is an entity is a relation field and is not a column.
+  Generators skip it; `@relation` is only needed for metadata or
+  disambiguation. (done)
 - The scalar FK remains the source of truth for DDL. (done)
 - Validation: relation names pair both sides, targets exist, and `from` matches a
   field on the current entity. (done)
@@ -330,17 +333,18 @@ entity order_items:
 
 ### 3.3 Implicit many-to-many (done)
 
-Status: matching `@relation(<>)` fields synthesize a join entity for SQL and diff.
-The join table has two FK columns, a composite primary key, cascade actions, and
-an index on the second key. `map:` renames the table, `through:` uses an explicit
-join entity, and self relations use `source_id`/`target_id`.
+Status: matching entity arrays synthesize a join entity for SQL and diff. No
+attribute is required; `<>` can force the relation when only one side is
+declared. The join table has two FK columns, a composite primary key, cascade
+actions, and an index on the second key. `map:` renames the table, `through:`
+uses an explicit join entity, and self relations use `source_id`/`target_id`.
 
 ```yeti
 entity posts:
-  tags: tags[] @relation(<>)
+  tags: tags[]
 
 entity tags:
-  posts: posts[] @relation(<>)
+  posts: posts[]
 ```
 
 - Generate a join table named `posts_tags` unless `@map` or `through` overrides

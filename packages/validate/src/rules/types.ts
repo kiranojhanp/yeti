@@ -1,5 +1,5 @@
 import type { Field, Namespace } from "@yeti/parse";
-import { isRelationField } from "@yeti/parse";
+import { analyzeRelations } from "@yeti/parse";
 import { diagnostic, findEnum, KNOWN_TYPES, type Diagnostic } from "../utils";
 
 export function validateTypes(
@@ -12,6 +12,7 @@ export function validateTypes(
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
+    const relations = analyzeRelations(ns);
     const namespaceKnown = new Set(known);
     for (const type of ns.types ?? []) {
       namespaceKnown.add(type.name.toLowerCase());
@@ -19,7 +20,7 @@ export function validateTypes(
 
     for (const entity of ns.entities) {
       for (const field of entity.fields) {
-        if (isRelationField(field)) continue;
+        if (relations.has(field)) continue;
 
         checkFieldType(
           ns,

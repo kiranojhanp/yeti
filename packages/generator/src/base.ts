@@ -9,6 +9,7 @@ import type {
   View,
 } from "@yeti/parse";
 import {
+  analyzeRelations,
   collectCompositeTypes,
   expandManyToMany,
   expandPartials,
@@ -16,7 +17,6 @@ import {
   getEntityAttributes,
   getEnumPhysicalValues,
   getRelationForField,
-  isRelationField,
   resolveTypeAliases,
   splitAttributeParams,
   type CompositeForeignKey,
@@ -31,6 +31,7 @@ export abstract class BaseSQLGenerator {
   protected namespace: string = "";
   protected enums: Map<string, Enum> = new Map();
   protected compositeTypes: Map<string, CompositeType> = new Map();
+  protected relations: Set<Field> = new Set();
   protected entityIndex: Map<string, Map<string, Entity>> = new Map();
 
   constructor(
@@ -120,7 +121,7 @@ export abstract class BaseSQLGenerator {
 
   protected createTable(entity: Entity): string {
     const columns = entity.fields
-      .filter((field) => !isRelationField(field))
+      .filter((field) => !this.relations.has(field))
       .map((field) => this.generateColumnDefinition(field));
 
     columns.push(...this.entityConstraintStatements(entity));
@@ -132,7 +133,7 @@ export abstract class BaseSQLGenerator {
 
   protected createIndexes(entity: Entity): string[] {
     const fieldIndexes = entity.fields
-      .filter((field) => !isRelationField(field))
+      .filter((field) => !this.relations.has(field))
       .flatMap((field) => this.generateFieldIndexes(entity, field));
 
     const entityIndexes = getEntityAttributes(entity)
@@ -160,7 +161,7 @@ export abstract class BaseSQLGenerator {
 
   protected createForeignKeys(entity: Entity): string[] {
     const fieldForeignKeys = entity.fields
-      .filter((field) => !isRelationField(field))
+      .filter((field) => !this.relations.has(field))
       .flatMap((field) => this.generateFieldForeignKeys(entity, field));
     const compositeForeignKeys = getCompositeForeignKeys(entity).map(
       (foreignKey) => this.createCompositeForeignKey(entity, foreignKey)
@@ -380,6 +381,7 @@ export abstract class BaseSQLGenerator {
       this.enums.set(enum_.name.toLowerCase(), enum_);
     });
     this.compositeTypes = collectCompositeTypes(namespace);
+    this.relations = new Set(analyzeRelations(namespace).keys());
   }
 
   private generateCompositeTypeStatements(namespace: Namespace): string[] {
@@ -456,7 +458,7 @@ export abstract class BaseSQLGenerator {
       }
 
       for (const field of entity.fields) {
-        if (isRelationField(field)) continue;
+        if (this.relations.has(field)) continue;
 
         const fieldNote =
           this.getAttributeParam(field.attributes, "note") ?? field.docComment;

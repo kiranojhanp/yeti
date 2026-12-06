@@ -328,12 +328,12 @@ describe("relation fields", () => {
 namespace app:
   entity users:
     id: serial @pk
-    posts: posts[] @relation('PostAuthor')
+    posts: posts[]
 
   entity posts:
     id: serial @pk
     author_id: integer!
-    author: users @relation('PostAuthor', from: author_id, references: id)
+    author: users
 `;
 
   it("emits optional relation properties in TypeScript", () => {

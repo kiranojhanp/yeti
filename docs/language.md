@@ -600,23 +600,36 @@ you want explicitly.
 
 ## Relation fields
 
-A relation field describes a graph edge. It is not a column; the scalar foreign
-key stays in the schema and is still the source of truth for DDL.
+A field whose type is an entity is a relation field. It is not a column; the
+scalar foreign key stays in the schema and is still the source of truth for DDL.
 
 ```yeti
 entity users:
   id: serial @pk
-  posts: posts[] @relation('PostAuthor', <)
+  posts: posts[]
 
 entity posts:
   id: serial @pk
   author_id: integer! @fk(> users.id, onDelete: cascade)
-  author: users @relation('PostAuthor', >, from: author_id, references: id)
+  author: users
 ```
 
-- `author` is a many-to-one relation and `posts` is the one-to-many back-relation.
+That is all you need. Yeti infers:
+
+- `author: users` is a many-to-one relation.
+- `posts: posts[]` is the one-to-many back-relation.
+- Two entity arrays that point at each other are many-to-many.
+
+`@relation` is optional. Use it when you need metadata or disambiguation:
+
+```yeti
+author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk', onDelete: restrict)
+posts: posts[] @relation('PostAuthor', <)
+```
+
 - The `<`, `>`, and `<>` operators mirror DBML cardinality: `<` is
-  one-to-many, `>` is many-to-one, and `<>` is many-to-many.
+  one-to-many, `>` is many-to-one, and `<>` is many-to-many. They are optional
+  when the field shape is unambiguous.
 - `from` names the foreign-key field on the current entity.
 - `references` names the target field.
 - `map:` sets the physical foreign-key constraint name.
@@ -664,26 +677,33 @@ so composite FK DDL is skipped there.
 
 ## Many-to-many relations
 
-Use the `<>` operator in `@relation` on matching array fields:
+Two entity arrays that point at each other are a many-to-many relation:
 
 ```yeti
 entity posts:
   id: serial @pk
-  tags: tags[] @relation('PostTags', <>)
+  tags: tags[]
 
 entity tags:
   id: serial @pk
-  posts: posts[] @relation('PostTags', <>)
+  posts: posts[]
 ```
 
 Yeti generates one join table named `posts_tags` with `posts_id` and `tags_id`
 columns, a composite primary key, cascade foreign keys, and an index on the
-second key. Both sides must use the same relation name and target.
+second key. No attribute is required.
+
+Use the `<>` operator to force many-to-many when only one side is declared or
+to disambiguate multiple relations:
+
+```yeti
+tags: tags[] @relation('PostTags', <>)
+```
 
 Use `map:` to rename the join table:
 
 ```yeti
-tags: tags[] @relation(<>, map: 'post_tag_links')
+tags: tags[] @relation(map: 'post_tag_links')
 ```
 
 Use `through:` when the join table needs extra columns. The entity is generated
@@ -691,7 +711,7 @@ normally and must exist:
 
 ```yeti
 entity posts:
-  tags: tags[] @relation(<>, through: post_tags)
+  tags: tags[] @relation(through: post_tags)
 
 entity post_tags:
   post_id: integer! @fk(> posts.id)

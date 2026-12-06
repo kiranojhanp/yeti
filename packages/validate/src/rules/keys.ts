@@ -1,5 +1,5 @@
 import type { Namespace } from "@yeti/parse";
-import { getEntityAttributes, isRelationField } from "@yeti/parse";
+import { analyzeRelations, getEntityAttributes } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 export function validateKeys(ast: Namespace[]): Diagnostic[] {
@@ -24,10 +24,10 @@ export function validateKeys(ast: Namespace[]): Diagnostic[] {
       );
     }
 
+    const relations = analyzeRelations(ns);
+
     for (const entity of ns.entities) {
-      const persisted = entity.fields.filter(
-        (field) => !isRelationField(field)
-      );
+      const persisted = entity.fields.filter((field) => !relations.has(field));
 
       if (persisted.length === 0) {
         diagnostics.push(

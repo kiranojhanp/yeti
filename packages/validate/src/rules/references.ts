@@ -1,5 +1,5 @@
 import type { Entity, Field, Namespace } from "@yeti/parse";
-import { getCompositeForeignKeys, isPersistedField } from "@yeti/parse";
+import { analyzeRelations, getCompositeForeignKeys } from "@yeti/parse";
 import {
   diagnostic,
   normalizeReferentialAction,
@@ -119,6 +119,8 @@ function validateCompositeReferences(
   namespaces: Map<string, Namespace>,
   diagnostics: Diagnostic[]
 ): void {
+  const relations = analyzeRelations(ns);
+
   for (const fk of getCompositeForeignKeys(entity)) {
     const targetNamespaceName = fk.targetNamespace ?? ns.name;
     const targetNamespace = namespaces.get(targetNamespaceName);
@@ -164,8 +166,7 @@ function validateCompositeReferences(
     for (const column of fk.localColumns) {
       if (
         !entity.fields.some(
-          (candidate) =>
-            candidate.name === column && isPersistedField(candidate)
+          (candidate) => candidate.name === column && !relations.has(candidate)
         )
       ) {
         diagnostics.push(

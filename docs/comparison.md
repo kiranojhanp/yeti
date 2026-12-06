@@ -17,7 +17,7 @@ close the gaps.
 
 | Capability                                                       |         Yeti          |     Prisma (repo)     |         DBML         |           ZenStack            |
 | ---------------------------------------------------------------- | :-------------------: | :-------------------: | :------------------: | :---------------------------: |
-| Back-relations / relation fields                                 |   Yes (`@relation`)   |          Yes          |         Yes          |              Yes              |
+| Back-relations / relation fields                                 |    Yes (inferred)     |          Yes          |         Yes          |              Yes              |
 | Implicit many-to-many                                            | Yes (`@relation(<>)`) |          Yes          |         Yes          |              Yes              |
 | Composite foreign keys                                           |      Yes (`@fk`)      |          Yes          |         Yes          |              Yes              |
 | Relation names / FK map                                          |   Yes (`@relation`)   |          Yes          |         Yes          |              Yes              |

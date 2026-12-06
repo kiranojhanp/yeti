@@ -1,5 +1,5 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
-import { isRelationField } from "@yeti/parse";
+import { analyzeRelations } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 const TEMPORAL_TYPES = new Set([
@@ -33,8 +33,9 @@ export function validateLifecycle(ast: Namespace[]): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const namespace of ast) {
+    const relations = analyzeRelations(namespace);
     for (const entity of namespace.entities) {
-      validateEntityLifecycle(entity, diagnostics);
+      validateEntityLifecycle(entity, relations, diagnostics);
     }
   }
 
@@ -43,6 +44,7 @@ export function validateLifecycle(ast: Namespace[]): Diagnostic[] {
 
 function validateEntityLifecycle(
   entity: Entity,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   let updatedAtCount = 0;
@@ -50,7 +52,7 @@ function validateEntityLifecycle(
   let onUpdateCount = 0;
 
   for (const field of entity.fields) {
-    if (isRelationField(field)) continue;
+    if (relations.has(field)) continue;
 
     for (const attr of field.attributes) {
       const name = normalizeAttribute(attr.name);

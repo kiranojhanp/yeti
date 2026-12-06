@@ -1,8 +1,8 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
+  analyzeRelations,
   expandManyToMany,
   getEnumPhysicalValues,
-  isPersistedField,
   splitAttributeParams,
 } from "@yeti/parse";
 import { SQLiteDialect, SQLiteGenerator } from "@yeti/sqlite-generator";
@@ -179,6 +179,8 @@ function flatten(ast: Namespace[]): Map<string, FlatEntity> {
   const byPhysical = new Map<string, FlatEntity>();
 
   for (const namespace of ast) {
+    const relations = analyzeRelations(namespace);
+
     for (const entity of namespace.entities) {
       const physical = physicalTable(entity);
       byPhysical.set(physical, {
@@ -190,7 +192,7 @@ function flatten(ast: Namespace[]): Map<string, FlatEntity> {
             ...(entity.bodyAttributes ?? []),
           ],
           bodyAttributes: [],
-          fields: entity.fields.filter(isPersistedField),
+          fields: entity.fields.filter((field) => !relations.has(field)),
         },
         physical,
       });

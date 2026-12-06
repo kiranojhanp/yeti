@@ -12,12 +12,12 @@ const schema = `
 namespace app:
   entity users:
     id: serial @pk
-    posts: posts[] @relation('PostAuthor')
+    posts: posts[]
 
   entity posts:
     id: serial @pk
     author_id: integer! @fk(> users.id, onDelete: cascade)
-    author: users @relation('PostAuthor', from: author_id, references: id)
+    author: users
 `;
 
 describe("relation fields", () => {

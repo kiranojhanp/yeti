@@ -1,8 +1,7 @@
 import type { Entity, Field, Namespace } from "@yeti/parse";
 import {
+  analyzeRelations,
   getEntityAttributes,
-  getRelation,
-  isPersistedField,
   type RelationInfo,
 } from "@yeti/parse";
 import { diagnostic, type Diagnostic } from "../utils";
@@ -48,12 +47,13 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
     const entities = new Map(
       namespace.entities.map((entity) => [entity.name, entity])
     );
+    const relations = analyzeRelations(namespace);
 
     for (const entity of namespace.entities) {
       const relationNames = new Map<string, Field>();
 
       for (const field of entity.fields) {
-        const relation = getRelation(field);
+        const relation = relations.get(field);
         if (!relation) continue;
 
         validateRelationField(entity, field, relation, diagnostics);
@@ -62,7 +62,7 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
           const key = relation.name.toLowerCase();
           const existing = relationNames.get(key);
           if (existing) {
-            const existingRelation = getRelation(existing);
+            const existingRelation = relations.get(existing);
             const selfPair =
               relation.kind === "manyToMany" &&
               existingRelation?.kind === "manyToMany" &&
@@ -98,7 +98,14 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
         }
 
         if (relation.kind === "relation") {
-          validateScalarRelation(entity, field, relation, target, diagnostics);
+          validateScalarRelation(
+            entity,
+            field,
+            relation,
+            target,
+            relations,
+            diagnostics
+          );
         } else {
           validateManyToMany(
             namespace,
@@ -106,6 +113,7 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
             field,
             relation,
             target,
+            relations,
             diagnostics
           );
         }
@@ -167,12 +175,13 @@ function validateScalarRelation(
   field: Field,
   relation: RelationInfo,
   target: Entity,
+  relations: Map<Field, RelationInfo>,
   diagnostics: Diagnostic[]
 ): void {
   if (relation.from) {
     const source = entity.fields.find(
       (candidate) =>
-        candidate.name === relation.from && isPersistedField(candidate)
+        candidate.name === relation.from && !relations.has(candidate)
     );
     if (!source) {
       diagnostics.push(
@@ -189,7 +198,7 @@ function validateScalarRelation(
   if (relation.references) {
     const referenced = target.fields.find(
       (candidate) =>
-        candidate.name === relation.references && isPersistedField(candidate)
+        candidate.name === relation.references && !relations.has(candidate)
     );
     if (!referenced) {
       diagnostics.push(
@@ -203,7 +212,10 @@ function validateScalarRelation(
     }
   }
 
-  if (relation.name && !hasPairedRelation(target, entity, relation)) {
+  if (
+    relation.name &&
+    !hasPairedRelation(target, entity, relation, relations)
+  ) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNPAIRED_RELATION",
@@ -221,6 +233,7 @@ function validateManyToMany(
   field: Field,
   relation: RelationInfo,
   target: Entity,
+  relations: Map<Field, RelationInfo>,
   diagnostics: Diagnostic[]
 ): void {
   if (relation.through) {
@@ -259,7 +272,7 @@ function validateManyToMany(
     }
   }
 
-  if (!hasPairedRelation(target, entity, relation)) {
+  if (!hasPairedRelation(target, entity, relation, relations)) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNPAIRED_RELATION",
@@ -274,10 +287,11 @@ function validateManyToMany(
 function hasPairedRelation(
   target: Entity,
   source: Entity,
-  relation: RelationInfo
+  relation: RelationInfo,
+  relations: Map<Field, RelationInfo>
 ): boolean {
   return target.fields.some((candidate) => {
-    const paired = getRelation(candidate);
+    const paired = relations.get(candidate);
     if (!paired) return false;
     if (paired.target !== source.name) return false;
 

@@ -1208,3 +1208,50 @@ namespace app:
     expect(result).toContain("VALIDATE.M2M_TARGET_KEY");
   });
 });
+
+describe("inferred relations", () => {
+  it("accepts relations inferred from entity types", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[]
+
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("accepts many-to-many inferred from two arrays", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[]
+
+  entity tags:
+    id: serial @pk
+    posts: posts[]
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("still rejects column attributes on inferred relations", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author: users @default('x')
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_FIELD_ATTRIBUTE");
+  });
+});
