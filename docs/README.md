@@ -26,6 +26,9 @@ Pick the task you want to do. Each guide is self-contained. The root
 | ------------------------------------------------------ | ------------------------------------------------------------ |
 | Add a foreign key with `ON DELETE CASCADE`             | [Language: relationships](language.md#relationships)         |
 | Add a composite primary key or unique constraint       | [Language: entity attributes](language.md#entity-attributes) |
+| Reuse audit fields across entities                     | [Language: partials](language.md#partials)                   |
+| Name a reusable field type or add a composite type     | [Language: type aliases](language.md#type-aliases)           |
+| Expose a read-only query as a view                     | [Language: views](language.md#views)                         |
 | Map a table or column to a different physical name     | [Language: physical names](language.md#physical-names)       |
 | Rename a table or column in a generated diff           | [Diffing: renames](diffing.md#renames)                       |
 | Pull a PostgreSQL schema and edit it                   | [Introspection: PostgreSQL](introspection.md#postgresql)     |

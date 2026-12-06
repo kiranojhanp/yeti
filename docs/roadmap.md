@@ -192,7 +192,11 @@ entity users:
   for `@check`. (done)
 - LSP/Monaco: completion and hover. (completion done; hover remaining)
 
-## Phase 2 — Reuse and views
+## Phase 2 — Reuse and views (done)
+
+Status: partials, type aliases, composite types, and views are implemented across
+the parser, formatter, generators, TypeScript/Zod output, validation, LSP, and
+introspection. Remaining follow-ups are noted in each section.
 
 ### 2.1 Partials and mixins (done)
 
