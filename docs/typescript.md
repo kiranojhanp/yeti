@@ -15,6 +15,7 @@ share one source of truth between DDL and application code.
 - [Zod schemas](#zod-schemas)
 - [Doc comments](#doc-comments)
 - [Lifecycle metadata](#lifecycle-metadata)
+- [Validation](#validation)
 - [Options](#options)
 
 ## Generate types
@@ -245,6 +246,38 @@ export interface Users {
 
 The same notes appear in Zod output. `yeti types` does not generate separate
 create/update input schemas yet.
+
+## Validation
+
+Validation attributes add Zod constraints. They do not change TypeScript types.
+
+```yeti
+entity users:
+  email: text! @email
+  name: text! @length(2, 50)
+  age: integer! @gte(0) @lte(120)
+```
+
+```ts
+export const Users = z.object({
+  email: z.string().email(),
+  name: z.string().min(2).max(50),
+  age: z.number().int().gte(0).lte(120),
+});
+```
+
+Each validator accepts an optional message as the last parameter:
+
+```yeti
+email: text! @email('Enter a valid email')
+```
+
+```ts
+email: z.string().email({ message: "Enter a valid email" }),
+```
+
+See [Language: validation attributes](language.md#validation-attributes) for the
+full list.
 
 ## Options
 

@@ -1,4 +1,5 @@
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import { applyValidation } from "./validation";
 
 const INTEGER_TYPES = new Set([
   "serial",
@@ -203,7 +204,7 @@ export function zodFieldType(
   namespace: Namespace,
   names: TypeNames
 ): string {
-  const base = zodBaseType(field, namespace, names);
+  const base = applyValidation(field, zodBaseType(field, namespace, names));
   return isNotNull(entity, field) ? base : `${base}.nullable()`;
 }
 

@@ -164,7 +164,9 @@ use a function your target database provides.
 `INT IDENTITY(1,1)`. `@default(dbgenerated('...'))` emits the expression as raw
 SQL. `cuid()`, `nanoid()`, and `ulid()` are application-generated, so no SQL
 default is emitted. `@updated_at`, `@on_create`, and `@on_update` are
-application-managed and do not change DDL.
+application-managed and do not change DDL. Validation attributes such as
+`@email` and `@length` are also application/Zod-only; use `@check` for database
+enforcement.
 
 ## Constraint and index options
 

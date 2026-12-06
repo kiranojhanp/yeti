@@ -166,7 +166,11 @@ entity users:
 - Introspection: never invents `@on_create`/`@on_update`; only DB defaults
   survive. (done)
 
-### 1.6 Validation attributes
+### 1.6 Validation attributes (done)
+
+Status: all listed validators parse, validate target types and parameters, and
+chain into Zod before `.nullable()`. Completion covers every validator. Optional
+messages are supported. Hover text and branded TypeScript types remain.
 
 ```yeti
 entity users:
@@ -178,13 +182,15 @@ entity users:
 
 - Add `@length`, `@email`, `@url`, `@uuid`, `@regex`, `@startsWith`, `@endsWith`,
   `@contains`, `@gt`, `@gte`, `@lt`, `@lte`, `@trim`, `@lower`, `@upper`,
-  `@date`, `@time`, `@datetime`, and `@phone`.
+  `@date`, `@time`, `@datetime`, and `@phone`. (done)
 - Validator: enforce target types (string, number, list) and required params.
-- Zod: append the matching Zod methods before `.nullable()`.
+  (done)
+- Zod: append the matching Zod methods before `.nullable()`. (done)
 - TypeScript: no type change, but emit JSDoc and optional branded types later.
+  (remaining)
 - DDL: validation is application-level; do not emit checks unless the user asks
-  for `@check`.
-- LSP/Monaco: completion and hover.
+  for `@check`. (done)
+- LSP/Monaco: completion and hover. (completion done; hover remaining)
 
 ## Phase 2 — Reuse and views
 

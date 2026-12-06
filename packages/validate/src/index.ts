@@ -5,6 +5,7 @@ import { validateKeys } from "./rules/keys";
 import { validateLifecycle } from "./rules/lifecycle";
 import { validateReferences } from "./rules/references";
 import { validateTypes } from "./rules/types";
+import { validateValidationAttributes } from "./rules/validation-attributes";
 import type { Diagnostic } from "./utils";
 
 export interface ValidateOptions {
@@ -22,6 +23,7 @@ export function validate(
     ...validateReferences(ast),
     ...validateKeys(ast),
     ...validateLifecycle(ast),
+    ...validateValidationAttributes(ast),
   ];
 }
 

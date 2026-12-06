@@ -21,6 +21,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Field attributes](#field-attributes)
 - [Entity attributes](#entity-attributes)
 - [Constraint and index options](#constraint-and-index-options)
+- [Validation attributes](#validation-attributes)
 - [Physical names](#physical-names)
 - [Relationships](#relationships)
 - [Enums](#enums)
@@ -375,6 +376,40 @@ Expression indexes and partial indexes (`where: ...`) are not supported yet.
 
 Field-level `@pk`, `@unique`, and `@index` accept the same options, but no
 columns. `@check` is an entity attribute today.
+
+## Validation attributes
+
+Validation attributes describe application-level rules. They do not change DDL;
+they flow into generated Zod schemas.
+
+```yeti
+entity users:
+  email: varchar(255)! @email
+  password: varchar(100)! @length(8, 100)
+  age: integer @gte(0) @lte(120)
+  handle: varchar(32)! @regex('^[a-z0-9_]+$') @lower
+  tags: text[] @length(1, 5)
+```
+
+| Attribute                                              | Applies to     | Zod output                                    |
+| ------------------------------------------------------ | -------------- | --------------------------------------------- |
+| `@length(min, max?)`                                   | String or list | `.min(min)` / `.max(max)`                     |
+| `@email`, `@url`, `@uuid`                              | String         | `.email()`, `.url()`, `.uuid()`               |
+| `@date`, `@time`, `@datetime`                          | String         | `.date()`, `.time()`, `.datetime()`           |
+| `@phone`                                               | String         | E.164 regex                                   |
+| `@regex('pattern')`                                    | String         | `.regex(new RegExp(...))`                     |
+| `@startsWith('x')`, `@endsWith('x')`, `@contains('x')` | String         | `.startsWith`, `.endsWith`, `.includes`       |
+| `@gt(n)`, `@gte(n)`, `@lt(n)`, `@lte(n)`               | Number         | `.gt`, `.gte`, `.lt`, `.lte`                  |
+| `@trim`, `@lower`, `@upper`                            | String         | `.trim()`, `.toLowerCase()`, `.toUpperCase()` |
+
+Each validator accepts an optional message as the last quoted parameter:
+
+```yeti
+email: text! @email('Enter a valid email')
+```
+
+`@starts_with` and `@ends_with` are aliases. Validation attributes are ignored by
+`yeti generate`; use `@check` when you need the database to enforce a rule.
 
 ## Physical names
 

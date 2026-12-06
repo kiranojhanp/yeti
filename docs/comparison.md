@@ -34,7 +34,7 @@ close the gaps.
 | Doc comments / multiline notes                                   |   Yes   |          Yes          |         Yes          |              Yes              |
 | Project / groups / metadata / dependencies / records             |   No    |          No           |         Yes          |            Partial            |
 | Lifecycle defaults (`@updatedAt`, `@onCreate`, `@onUpdate`, IDs) | Partial |          Yes          |          No          |              Yes              |
-| Validation attributes                                            |   No    |          No           |     Checks only      |              Yes              |
+| Validation attributes                                            |   Zod   |          No           |     Checks only      |              Yes              |
 | Access policies / RLS / auth                                     |   No    |      Yes (repo)       |          No          |              Yes              |
 | Computed fields / procedures / custom attributes                 |   No    |        Partial        |          No          |              Yes              |
 | `@ignore` / `@omit` / `@sensitive`                               |   No    |          Yes          |          No          |              Yes              |

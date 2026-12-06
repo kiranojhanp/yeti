@@ -685,3 +685,103 @@ namespace app:
     expect(result).toContain("VALIDATE.INVALID_DEFAULT");
   });
 });
+
+describe("validation attributes", () => {
+  it("accepts valid string, number, and list validators", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: text! @email
+    name: text! @length(2, 100)
+    site: text @url
+    token: uuid! @uuid
+    code: text! @regex('^[a-z]+$')
+    handle: text! @startsWith('@') @contains('_') @trim @lower
+    age: integer @gte(0) @lte(120)
+    tags: text[] @length(1, 5)
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("accepts snake_case aliases", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    handle: text! @starts_with('@') @ends_with('!')
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("accepts an optional message", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: text! @email('Enter a valid email')
+    age: integer @gt(0, 'Must be positive')
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("rejects validators on the wrong field type", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: integer @email
+`);
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_TARGET");
+  });
+
+  it("requires arguments for value validators", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    code: text @regex
+`);
+    expect(result).toContain("VALIDATE.MISSING_VALIDATION_PARAM");
+  });
+
+  it("rejects invalid argument kinds", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    age: integer @gt('zero')
+`);
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("rejects invalid regex patterns", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    code: text @regex('[')
+`);
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("rejects parameters on no-argument validators", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @trim(1)
+`);
+    expect(result).toContain("VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS");
+  });
+
+  it("rejects a length range where min is greater than max", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @length(10, 2)
+`);
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+});

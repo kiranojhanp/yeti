@@ -17,6 +17,9 @@ Nullability follows the schema: fields are `T | null` unless they are marked
 (TypeScript) or `z.enum(...)` (Zod). When a schema has multiple namespaces,
 type names are prefixed with the namespace to avoid collisions.
 
+Validation attributes such as `@email`, `@length`, and `@gte` become Zod
+validators. `///` doc comments and lifecycle attributes become JSDoc.
+
 ---
 
 Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not published to npm yet. See the [documentation index](../../docs/README.md) and [contributing guide](../../CONTRIBUTING.md).

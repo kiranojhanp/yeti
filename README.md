@@ -144,6 +144,7 @@ bun run yeti format schema.yeti --write
 | Add a note                         | `@note('Customer invoices')`                              |
 | Document a declaration             | `/// Login email.`                                        |
 | Mark an application-managed update | `updated_at: timestamp @updated_at`                       |
+| Validate a field for Zod           | `@email`, `@length(8, 64)`, `@gte(0)`                     |
 | Split the schema across files      | `use * from './base'`                                     |
 
 Indentation is for humans. Yeti is whitespace-insensitive; the formatter applies two-space indentation for you.

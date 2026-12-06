@@ -9,7 +9,6 @@ import {
   renderJsDoc,
   zodFieldType,
 } from "./utils";
-
 export function generateZod(
   ast: Namespace[],
   options: GenerateOptions = {}

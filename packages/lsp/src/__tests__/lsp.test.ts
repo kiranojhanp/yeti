@@ -109,6 +109,7 @@ describe("completion", () => {
     expect(labels).toContain("renamed_from");
     expect(labels).toContain("db.VarChar");
     expect(labels).toContain("on_create");
+    expect(labels).toContain("email");
   });
 
   it("suggests FK targets after >", () => {
