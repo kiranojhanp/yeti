@@ -172,6 +172,58 @@ describe("yeti types", () => {
   });
 });
 
+describe("multi-file schemas", () => {
+  it("generates from imported files", () => {
+    const projectDir = mkdtempSync(join(tmpdir(), "yeti-cli-project-"));
+    writeFileSync(
+      join(projectDir, "base.yeti"),
+      `namespace app:
+  entity users:
+    id: serial @pk
+`
+    );
+
+    const main = join(projectDir, "main.yeti");
+    writeFileSync(
+      main,
+      `use * from './base'
+
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+`
+    );
+
+    const result = run(["generate", main]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('CREATE TABLE "app"."users"');
+    expect(result.stdout).toContain('CREATE TABLE "app"."posts"');
+  });
+
+  it("reports imported-file diagnostics with the source path", () => {
+    const projectDir = mkdtempSync(join(tmpdir(), "yeti-cli-project-"));
+    const bad = join(projectDir, "bad.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity t:
+    x: ;;;
+`
+    );
+
+    const main = join(projectDir, "main.yeti");
+    writeFileSync(main, `use * from './bad'\n`);
+
+    const result = run(["validate", main]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain(bad);
+    expect(result.stderr).toContain("PARSE.LEXER_ERROR");
+  });
+});
+
 describe("yeti pull", () => {
   function createDatabase() {
     const dbPath = join(

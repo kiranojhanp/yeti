@@ -82,6 +82,23 @@ namespace billing:
 - `@map` — physical table/column names
 - `@note` — emits `COMMENT ON` for PostgreSQL
 
+## Multi-file schemas
+
+```yeti
+# schema/main.yeti
+use * from './base'
+
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+```
+
+Imports are relative to the importing file and may omit the `.yeti` extension.
+`use * from './file'` and `import './file'` are both supported. Namespaces from
+imported files are merged; missing files and cycles are reported as
+`PROJECT.*` diagnostics. All CLI commands accept the entry file.
+
 ## CLI
 
 ```bash
