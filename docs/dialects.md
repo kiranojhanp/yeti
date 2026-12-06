@@ -159,6 +159,13 @@ in your application. SQL Server has no `gen_random_uuid()`; use `uuid()` so the
 generator emits `NEWID()`. Arbitrary function calls are passed through, so only
 use a function your target database provides.
 
+`@default(autoincrement())` uses the dialect's identity form: `SERIAL`,
+`INT AUTO_INCREMENT`, `INTEGER PRIMARY KEY AUTOINCREMENT`, or
+`INT IDENTITY(1,1)`. `@default(dbgenerated('...'))` emits the expression as raw
+SQL. `cuid()`, `nanoid()`, and `ulid()` are application-generated, so no SQL
+default is emitted. `@updated_at`, `@on_create`, and `@on_update` are
+application-managed and do not change DDL.
+
 ## Constraint and index options
 
 `name`/`map` sets the physical constraint or index name on every dialect. Index

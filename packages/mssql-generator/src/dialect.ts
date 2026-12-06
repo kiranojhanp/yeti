@@ -1,5 +1,10 @@
 import type { Attribute, AttributeParamKind } from "@yeti/parse";
-import { namedConstraint } from "@yeti/generator";
+import {
+  isApplicationDefault,
+  isAutoincrement,
+  namedConstraint,
+  unwrapDbGenerated,
+} from "@yeti/generator";
 import type { SQLDialect } from "@yeti/generator";
 
 export class MSSQLDialect implements SQLDialect {
@@ -99,6 +104,12 @@ export class MSSQLDialect implements SQLDialect {
 
     const trimmed = value.trim();
     const lower = trimmed.toLowerCase();
+
+    const dbGenerated = unwrapDbGenerated(trimmed);
+    if (dbGenerated) return `DEFAULT ${dbGenerated}`;
+    if (isAutoincrement(trimmed) || isApplicationDefault(trimmed)) {
+      return null;
+    }
 
     if (kind === "string") {
       return `DEFAULT '${trimmed.replace(/'/g, "''")}'`;

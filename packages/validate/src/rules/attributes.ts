@@ -2,7 +2,19 @@ import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
 import { splitAttributeParams } from "@yeti/parse";
 import { diagnostic, KNOWN_ATTRIBUTES, type Diagnostic } from "../utils";
 
-const FIELD_ONLY = new Set(["pk", "default", "fk", "not_null", "null"]);
+const FIELD_ONLY = new Set([
+  "pk",
+  "default",
+  "fk",
+  "not_null",
+  "null",
+  "updated_at",
+  "updatedat",
+  "on_create",
+  "oncreate",
+  "on_update",
+  "onupdate",
+]);
 const ENTITY_ONLY = new Set(["primary_key", "check"]);
 const CONSTRAINT_OPTIONS = new Set(["name", "map"]);
 const INDEX_OPTIONS = new Set([

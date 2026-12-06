@@ -2,6 +2,7 @@ import type { Namespace } from "@yeti/parse";
 import { validateAttributes } from "./rules/attributes";
 import { validateDuplicates } from "./rules/duplicates";
 import { validateKeys } from "./rules/keys";
+import { validateLifecycle } from "./rules/lifecycle";
 import { validateReferences } from "./rules/references";
 import { validateTypes } from "./rules/types";
 import type { Diagnostic } from "./utils";
@@ -20,6 +21,7 @@ export function validate(
     ...validateTypes(ast, options.knownTypes),
     ...validateReferences(ast),
     ...validateKeys(ast),
+    ...validateLifecycle(ast),
   ];
 }
 

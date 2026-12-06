@@ -31,3 +31,17 @@ export function indexOptions(attr: Attribute): IndexOptions {
         : options.clustered === "true",
   };
 }
+
+export function unwrapDbGenerated(value: string): string | undefined {
+  const match = value.trim().match(/^dbgenerated\(([\s\S]*)\)$/i);
+  const expression = match?.[1]?.trim();
+  return expression ? expression : undefined;
+}
+
+export function isAutoincrement(value: string): boolean {
+  return value.trim().toLowerCase() === "autoincrement()";
+}
+
+export function isApplicationDefault(value: string): boolean {
+  return /^(cuid|nanoid|ulid)\s*\(/i.test(value.trim());
+}

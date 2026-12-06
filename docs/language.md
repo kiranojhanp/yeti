@@ -17,6 +17,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Arrays](#arrays)
 - [Nullability](#nullability)
 - [Defaults](#defaults)
+- [Lifecycle attributes](#lifecycle-attributes)
 - [Field attributes](#field-attributes)
 - [Entity attributes](#entity-attributes)
 - [Constraint and index options](#constraint-and-index-options)
@@ -279,20 +280,55 @@ different:
 `now()` and `uuid()` are translated per dialect. Other function calls are
 passed through.
 
+Generated defaults have special handling:
+
+| Default                                  | Behavior                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `@default(autoincrement())`              | Uses the dialect's serial/identity type on an integer field               |
+| `@default(dbgenerated('expr'))`          | Emits `DEFAULT expr` with the expression as raw SQL                       |
+| `@default(cuid())`, `nanoid()`, `ulid()` | Application-generated; no SQL default is emitted, and the validator warns |
+| `@default(env('NAME'))`                  | Rejected; `env()` is for datasource configuration, not column defaults    |
+
+## Lifecycle attributes
+
+Lifecycle attributes describe values your application writes. They do not change
+the generated DDL.
+
+```yeti
+entity users:
+  id: integer! @pk @default(autoincrement())
+  created_at: timestamp! @default(now())
+  updated_at: timestamp! @updated_at
+  token: uuid! @on_create(uuid())
+  seen_at: timestamp @on_update(now())
+```
+
+- `@updated_at` requires a `timestamp`, `datetime`, `timestamptz`, `date`, or
+  `time` field. Use it at most once per entity.
+- `@on_create(expr)` and `@on_update(expr)` require one expression and cannot be
+  used on list fields.
+- Generated TypeScript and Zod emit a JSDoc note describing the behavior.
+- PostgreSQL, MySQL, SQLite, and SQL Server do not get update triggers
+  automatically. Treat `@updated_at` and `@on_update` as application-managed.
+- Prisma-style aliases `@updatedAt`, `@onCreate`, and `@onUpdate` are accepted.
+
 ## Field attributes
 
-| Attribute              | Meaning               | Example                              |
-| ---------------------- | --------------------- | ------------------------------------ |
-| `@pk`                  | Primary key           | `id: serial @pk`                     |
-| `@unique`              | Unique constraint     | `email: varchar @unique`             |
-| `@index`               | Create an index       | `email: varchar @index`              |
-| `@default(...)`        | Default value         | `@default(now())`                    |
-| `@fk(...)`             | Foreign key           | `@fk(> users.id, onDelete: cascade)` |
-| `@map('...')`          | Physical column name  | `@map('email_address')`              |
-| `@note('...')`         | Documentation note    | `@note('Login email')`               |
-| `@not_null`            | Required field        | `@not_null`                          |
-| `@null`                | Explicitly nullable   | `@null`                              |
-| `@renamed_from('...')` | Rename hint for diffs | `@renamed_from('old_email')`         |
+| Attribute              | Meaning                      | Example                                |
+| ---------------------- | ---------------------------- | -------------------------------------- |
+| `@pk`                  | Primary key                  | `id: serial @pk`                       |
+| `@unique`              | Unique constraint            | `email: varchar @unique`               |
+| `@index`               | Create an index              | `email: varchar @index`                |
+| `@default(...)`        | Default value                | `@default(now())`                      |
+| `@fk(...)`             | Foreign key                  | `@fk(> users.id, onDelete: cascade)`   |
+| `@map('...')`          | Physical column name         | `@map('email_address')`                |
+| `@note('...')`         | Documentation note           | `@note('Login email')`                 |
+| `@not_null`            | Required field               | `@not_null`                            |
+| `@null`                | Explicitly nullable          | `@null`                                |
+| `@updated_at`          | App-managed update timestamp | `updated_at: timestamp @updated_at`    |
+| `@on_create(expr)`     | App-managed create value     | `token: uuid @on_create(uuid())`       |
+| `@on_update(expr)`     | App-managed update value     | `seen_at: timestamp @on_update(now())` |
+| `@renamed_from('...')` | Rename hint for diffs        | `@renamed_from('old_email')`           |
 
 ## Entity attributes
 

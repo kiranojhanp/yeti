@@ -20,6 +20,12 @@ export const KNOWN_ATTRIBUTES = new Set([
   "renamed_from",
   "not_null",
   "null",
+  "updated_at",
+  "updatedat",
+  "on_create",
+  "oncreate",
+  "on_update",
+  "onupdate",
 ]);
 
 /**

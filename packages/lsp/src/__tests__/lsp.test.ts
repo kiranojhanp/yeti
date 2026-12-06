@@ -108,6 +108,7 @@ describe("completion", () => {
     expect(labels).toContain("unique");
     expect(labels).toContain("renamed_from");
     expect(labels).toContain("db.VarChar");
+    expect(labels).toContain("on_create");
   });
 
   it("suggests FK targets after >", () => {

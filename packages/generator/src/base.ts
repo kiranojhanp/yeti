@@ -1,7 +1,7 @@
 import type { SQLDialect, TemplateProvider } from "./types";
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
-import { indexOptions } from "./constraint";
+import { indexOptions, isAutoincrement } from "./constraint";
 
 /**
  * Abstract base class for SQL generators
@@ -124,9 +124,10 @@ export abstract class BaseSQLGenerator {
       this.dialect.quoteIdentifier(this.physicalFieldName(field)),
       this.resolveFieldType(field),
     ];
+    const constraintType = this.hasAutoincrement(field) ? "serial" : field.type;
 
     field.attributes.forEach((attr) => {
-      const constraint = this.dialect.generateConstraint(attr, field.type);
+      const constraint = this.dialect.generateConstraint(attr, constraintType);
       if (constraint) parts.push(constraint);
     });
 
@@ -467,6 +468,33 @@ export abstract class BaseSQLGenerator {
     }
 
     const normalized = field.type.toLowerCase();
+    const autoincrement = this.hasAutoincrement(field);
+
+    if (autoincrement) {
+      let serial: string | undefined;
+
+      if (normalized === "bigint") {
+        serial =
+          this.dialect.typeMap.get("bigserial") ?? this.dialect.serialType;
+      } else if (normalized === "smallint") {
+        serial =
+          this.dialect.typeMap.get("smallserial") ?? this.dialect.serialType;
+      } else if (
+        normalized === "integer" ||
+        normalized === "int" ||
+        normalized === "serial"
+      ) {
+        serial = this.dialect.serialType;
+      }
+
+      if (serial) {
+        if (field.isArray) {
+          throw new Error(`Arrays are not supported by ${this.dialect.name}`);
+        }
+        return serial;
+      }
+    }
+
     let resolved: string;
 
     if (normalized === "serial") {
@@ -502,6 +530,14 @@ export abstract class BaseSQLGenerator {
 
   private formatEnumValues(values: string[]): string {
     return values.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ");
+  }
+
+  private hasAutoincrement(field: Field): boolean {
+    return field.attributes.some(
+      (attr) =>
+        attr.name.toLowerCase() === "default" &&
+        isAutoincrement(attr.params[0] ?? "")
+    );
   }
 
   private resolveNativeType(field: Field): string | undefined {

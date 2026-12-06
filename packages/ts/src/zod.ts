@@ -3,6 +3,7 @@ import type { GenerateOptions } from "./types";
 import {
   attrParam,
   buildTypeNames,
+  lifecycleNote,
   pascalCase,
   propertyName,
   renderJsDoc,
@@ -60,7 +61,9 @@ export function generateZod(
 
       for (const field of entity.fields) {
         const fieldNote =
-          field.docComment ?? attrParam(field.attributes, "note");
+          field.docComment ??
+          attrParam(field.attributes, "note") ??
+          lifecycleNote(field);
         if (fieldNote) {
           lines.push(...renderJsDoc(fieldNote).map((line) => `  ${line}`));
         }

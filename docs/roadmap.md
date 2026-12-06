@@ -140,24 +140,31 @@ entity users:
 - TypeScript/Zod: emit JSDoc from doc comments and `@note`. (done)
 - LSP: hover shows doc comments. (done)
 
-### 1.5 Lifecycle and generated defaults
+### 1.5 Lifecycle and generated defaults (partial)
+
+Status: `@updated_at`, `@on_create`, and `@on_update` (and camelCase aliases)
+parse, validate, and emit JSDoc in TypeScript/Zod. `autoincrement()` and
+`dbgenerated()` map to DDL; `cuid()`/`nanoid()`/`ulid()` are application
+generated and emit no SQL default. Automatic `@updated_at` triggers and separate
+create/update input types remain.
 
 ```yeti
 entity users:
-  id: uuid! @id @onCreate(uuid())
+  id: uuid! @pk @on_create(uuid())
   created_at: timestamp! @default(now())
-  updated_at: timestamp! @updatedAt
+  updated_at: timestamp! @updated_at
 ```
 
-- Add `@onCreate`, `@onUpdate`, `@updatedAt`, `cuid()`, `nanoid()`, `ulid()`,
-  `uuid()`, `dbgenerated()`, and `env()` as known attributes/functions.
-- DDL: `@default(now())` stays a database default. `@onCreate`/`@onUpdate` are
+- Add `@on_create`, `@on_update`, `@updated_at`, `cuid()`, `nanoid()`, `ulid()`,
+  `uuid()`, `dbgenerated()`, and `env()` as known attributes/functions. (done)
+- DDL: `@default(now())` stays a database default. `@on_create`/`@on_update` are
   application metadata; emit them in generated TypeScript or a comment, not in
-  DDL. `@updatedAt` needs a per-dialect trigger strategy, or a diagnostic saying
-  it is application-managed.
-- Validation: reject `@onCreate` on list fields, duplicate `@onUpdate`, and
-  generated values on unsupported types.
-- Introspection: never invents `@onCreate`/`@onUpdate`; only DB defaults survive.
+  DDL. `@updated_at` needs a per-dialect trigger strategy, or a diagnostic saying
+  it is application-managed. (metadata done; triggers remaining)
+- Validation: reject `@on_create` on list fields, duplicate `@on_update`, and
+  generated values on unsupported types. (done)
+- Introspection: never invents `@on_create`/`@on_update`; only DB defaults
+  survive. (done)
 
 ### 1.6 Validation attributes
 
