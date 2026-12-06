@@ -127,6 +127,50 @@ describe("yeti CLI", () => {
   });
 });
 
+describe("yeti types", () => {
+  it("generates TypeScript types", () => {
+    const result = run(["types", schema]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("export interface Users {");
+    expect(result.stdout).toContain("id: number;");
+  });
+
+  it("generates Zod schemas", () => {
+    const result = run(["types", schema, "--zod"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('import { z } from "zod";');
+    expect(result.stdout).toContain("export const Users = z.object({");
+  });
+
+  it("writes generated types to a file", () => {
+    const out = join(dir, "types.ts");
+    const result = run(["types", schema, "-o", out]);
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(out, "utf8")).toContain("export interface Users");
+  });
+
+  it("returns exit code 3 for invalid schemas", () => {
+    const bad = join(dir, "types-bad.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity t:
+    id: serial @pk
+  entity t:
+    id: serial @pk
+`
+    );
+
+    const result = run(["types", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+});
+
 describe("yeti diff", () => {
   const oldSchema = join(dir, "diff-old.yeti");
   const newSchema = join(dir, "diff-new.yeti");

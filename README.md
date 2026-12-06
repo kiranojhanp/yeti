@@ -94,6 +94,10 @@ yeti validate schema.yeti
 # Print the parsed AST
 yeti parse schema.yeti
 
+# Generate TypeScript types or Zod schemas
+yeti types schema.yeti -o types.ts
+yeti types schema.yeti --zod -o schemas.ts
+
 # Produce a migration script between two schemas
 yeti diff old.yeti new.yeti -o 002_change.sql
 yeti diff old.yeti new.yeti --allow-destructive --transaction

@@ -37,6 +37,7 @@
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",
     "@yeti/sqlite-generator": "*",
+    "@yeti/ts": "*",
     "@yeti/validate": "*",
     "commander": "^12.1.0"
   },

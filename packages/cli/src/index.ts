@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { runDiff } from "./commands/diff";
 import { runGenerate } from "./commands/generate";
 import { runParse } from "./commands/parse";
+import { runTypes } from "./commands/types";
 import { runValidate } from "./commands/validate";
 
 const program = new Command();
@@ -47,6 +48,29 @@ program
   .action((file: string, options: { json?: boolean }) => {
     process.exitCode = runParse(file, options);
   });
+
+program
+  .command("types <file>")
+  .description("Generate TypeScript types or Zod schemas")
+  .option("--zod", "generate Zod schemas instead of TypeScript types")
+  .option("-o, --out-file <path>", "write output to a file")
+  .option("--no-header", "omit the generated-by header")
+  .option("--namespace-prefix", "prefix type names with the namespace")
+  .option("--json", "emit JSON")
+  .action(
+    (
+      file: string,
+      options: {
+        zod?: boolean;
+        outFile?: string;
+        header?: boolean;
+        namespacePrefix?: boolean;
+        json?: boolean;
+      }
+    ) => {
+      process.exitCode = runTypes(file, options);
+    }
+  );
 
 program
   .command("diff <old> <new>")
