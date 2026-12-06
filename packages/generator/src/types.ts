@@ -23,6 +23,7 @@ export interface IndexOptions {
 export interface TemplateProvider {
   schema: (namespace: string) => string;
   enum: (namespace: string, name: string, values: string) => string;
+  compositeType?: (namespace: string, name: string, fields: string) => string;
   table: (namespace: string, name: string, columns: string) => string;
   index: (
     namespace: string,

@@ -45,28 +45,24 @@ export function compile(source: string, dialect: Dialect): CompileResult {
     return { ast, diagnostics, sql: "", types: "", zod: "" };
   }
 
-  try {
-    return {
-      ast,
-      diagnostics,
-      sql: generators[dialect]().generateSQL(ast),
-      types: generateTypes(ast),
-      zod: generateZod(ast),
-    };
-  } catch (error) {
-    return {
-      ast,
-      diagnostics: [
-        ...diagnostics,
-        {
-          message: error instanceof Error ? error.message : String(error),
-          severity: "error",
-          code: "GENERATE.ERROR",
-        },
-      ],
-      sql: "",
-      types: "",
-      zod: "",
-    };
-  }
+  const generate = (label: string, run: () => string): string => {
+    try {
+      return run();
+    } catch (error) {
+      diagnostics.push({
+        message: `${label}: ${error instanceof Error ? error.message : String(error)}`,
+        severity: "error",
+        code: "GENERATE.ERROR",
+      });
+      return "";
+    }
+  };
+
+  return {
+    ast,
+    diagnostics,
+    sql: generate("SQL", () => generators[dialect]().generateSQL(ast)),
+    types: generate("TypeScript", () => generateTypes(ast)),
+    zod: generate("Zod", () => generateZod(ast)),
+  };
 }

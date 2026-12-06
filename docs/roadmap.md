@@ -221,7 +221,14 @@ entity users:
 - Diff/introspection: expanded fields are indistinguishable from written fields.
   (done)
 
-### 2.2 Type aliases and composite types
+### 2.2 Type aliases and composite types (done)
+
+Status: `type name = ...` aliases resolve into columns before SQL generation and
+round-trip through the formatter. `type name:` composite blocks emit PostgreSQL
+`CREATE TYPE`, become TypeScript interfaces and Zod objects, and are read back
+by PostgreSQL introspection. Other dialects report a generation error for
+composites. Alias cycles, duplicate names, and attributes on composite fields
+are validation errors.
 
 ```yeti
 type email = varchar(255)
@@ -231,11 +238,13 @@ type address:
   postal_code: varchar(16)
 ```
 
-- Type aliases resolve during validation and generation.
+- Type aliases resolve during validation and generation. (done)
 - Composite types map to PostgreSQL `CREATE TYPE`; other dialects emit a
-  diagnostic or flatten into JSON/text only when explicitly asked.
+  diagnostic. (done)
 - TypeScript/Zod: aliases become named types; composite types become objects.
+  (done)
 - Introspection: PostgreSQL composite types map back; other dialects do not.
+  (done for PostgreSQL)
 
 ### 2.3 Views
 

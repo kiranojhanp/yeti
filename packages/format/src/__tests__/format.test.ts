@@ -203,6 +203,29 @@ namespace app:
     expect(formatSource("").code).toBe("");
   });
 
+  it("preserves and formats type declarations", () => {
+    const source = `namespace app:
+  type email=varchar( 255 )
+  type address:
+    street:text!
+    city: text
+`;
+
+    const expected = `namespace app:
+
+  type email = varchar(255)
+
+  type address:
+    street: text!
+    city: text
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
+
   it("preserves and formats partials", () => {
     const source = `namespace app:
   partial timestamps:

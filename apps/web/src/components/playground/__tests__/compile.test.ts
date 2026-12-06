@@ -7,16 +7,29 @@ describe("playground compiler", () => {
     for (const dialect of DIALECTS) {
       const result = compile(sampleSchema, dialect.id);
 
-      expect(result.diagnostics).toEqual([]);
-      expect(result.sql.length).toBeGreaterThan(0);
+      if (dialect.id === "postgres") {
+        expect(result.diagnostics).toEqual([]);
+        expect(result.sql.length).toBeGreaterThan(0);
+      } else {
+        // Composite types are PostgreSQL-only; SQL is skipped but the other
+        // outputs stay available.
+        expect(result.diagnostics).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ code: "GENERATE.ERROR" }),
+          ])
+        );
+        expect(result.types.length).toBeGreaterThan(0);
+        expect(result.zod.length).toBeGreaterThan(0);
+      }
     }
   });
 
   it("emits dialect-specific SQL", () => {
-    const postgres = compile(sampleSchema, "postgres").sql;
-    const mysql = compile(sampleSchema, "mysql").sql;
-    const sqlite = compile(sampleSchema, "sqlite").sql;
-    const mssql = compile(sampleSchema, "mssql").sql;
+    const schema = `namespace app:\n  entity users:\n    id: integer @pk\n    name: varchar(50)!`;
+    const postgres = compile(schema, "postgres").sql;
+    const mysql = compile(schema, "mysql").sql;
+    const sqlite = compile(schema, "sqlite").sql;
+    const mssql = compile(schema, "mssql").sql;
 
     expect(postgres).toContain('CREATE TABLE "app"."users"');
     expect(mysql).toContain("CREATE TABLE `app`.`users`");
@@ -29,6 +42,8 @@ describe("playground compiler", () => {
 
     expect(result.types).toContain("export interface Users");
     expect(result.types).toContain("export type Role");
+    expect(result.types).toContain("export type Slug = string;");
+    expect(result.types).toContain("export interface Address");
     expect(result.types).toContain("Free-form biography.");
     expect(result.types).toContain("created_at: string;");
     expect(result.zod).toContain("export const Users = z.object(");
@@ -36,6 +51,7 @@ describe("playground compiler", () => {
     expect(result.zod).toContain(".min(2).max(80)");
     expect(result.zod).toContain("z.enum(");
     expect(result.zod).toContain("created_at: z.string(),");
+    expect(result.sql).toContain('CREATE TYPE "app"."address" AS (');
   });
 
   it("reports parse errors and skips output", () => {
@@ -67,7 +83,8 @@ describe("playground compiler", () => {
       ])
     );
     expect(result.sql).toBe("");
-    expect(result.types).toBe("");
-    expect(result.zod).toBe("");
+    // A dialect-specific SQL failure must not blank the other outputs.
+    expect(result.types).toContain("export interface T");
+    expect(result.zod).toContain("export const T = z.object(");
   });
 });

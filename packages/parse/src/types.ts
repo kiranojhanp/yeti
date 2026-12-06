@@ -28,6 +28,7 @@ export type Namespace = {
   entities: Entity[];
   enums: Enum[];
   partials?: Partial[];
+  types?: TypeDeclaration[];
   docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
@@ -100,6 +101,32 @@ export type Partial = {
   trailingComments?: Comment[];
   loc?: Location;
 };
+
+export type TypeAlias = {
+  kind: "alias";
+  name: string;
+  type: string;
+  typeArgs?: string[];
+  isArray?: boolean;
+  docComment?: string;
+  comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
+  loc?: Location;
+};
+
+export type CompositeType = {
+  kind: "composite";
+  name: string;
+  fields: Field[];
+  docComment?: string;
+  comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
+  loc?: Location;
+};
+
+export type TypeDeclaration = TypeAlias | CompositeType;
 
 export type EnumMember = {
   name: string;

@@ -11,19 +11,23 @@ import type { MSSQLQueryable } from "../mssql";
 import { renderSchema } from "../render";
 
 describe("PostgreSQL introspection", () => {
-  it(
-    "reconstructs a schema",
-    async () => {
-      const db = new PGlite();
+  it("reconstructs a schema", async () => {
+    const db = new PGlite();
 
-      try {
-        await db.exec(`
+    try {
+      await db.exec(`
           CREATE SCHEMA app;
           CREATE TYPE app.status AS ENUM ('active', 'inactive');
+          CREATE TYPE app.address AS (
+            street TEXT,
+            city TEXT,
+            postal_code VARCHAR(16)
+          );
           CREATE TABLE app.users (
             id SERIAL PRIMARY KEY,
             email VARCHAR(255) NOT NULL UNIQUE,
             status app.status,
+            home app.address,
             tags TEXT[],
             balance NUMERIC(10, 2),
             created_at TIMESTAMP NOT NULL DEFAULT now()
@@ -40,37 +44,35 @@ describe("PostgreSQL introspection", () => {
           COMMENT ON COLUMN app.users.email IS 'Login email';
         `);
 
-        const ast = await introspectPostgres(db, { schemas: ["app"] });
-        const source = renderSchema(ast);
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
 
-        expect(source).toContain("namespace app:");
-        expect(source).toContain("enum status:");
-        expect(source).toContain(
-          "entity users @note('Application users'):"
-        );
-        expect(source).toContain("id: serial @pk");
-        expect(source).toContain(
-          "email: varchar(255)! @unique @note('Login email')"
-        );
-        expect(source).toContain("status: status");
-        expect(source).toContain("tags: text[]");
-        expect(source).toContain("balance: numeric(10, 2)");
-        expect(source).toContain(
-          "created_at: timestamp! @default(now())"
-        );
-        expect(source).toContain(
-          "user_id: integer! @fk(> users.id, onDelete: cascade)"
-        );
-        expect(source).toContain("body: text @index");
+      expect(source).toContain("namespace app:");
+      expect(source).toContain("enum status:");
+      expect(source).toContain("type address:");
+      expect(source).toContain("street: text");
+      expect(source).toContain("postal_code: varchar(16)");
+      expect(source).toContain("entity users @note('Application users'):");
+      expect(source).toContain("id: serial @pk");
+      expect(source).toContain(
+        "email: varchar(255)! @unique @note('Login email')"
+      );
+      expect(source).toContain("status: status");
+      expect(source).toContain("home: address");
+      expect(source).toContain("tags: text[]");
+      expect(source).toContain("balance: numeric(10, 2)");
+      expect(source).toContain("created_at: timestamp! @default(now())");
+      expect(source).toContain(
+        "user_id: integer! @fk(> users.id, onDelete: cascade)"
+      );
+      expect(source).toContain("body: text @index");
 
-        const parsed = new YetiParser(source).parse();
-        expect(parsed.errors).toEqual([]);
-      } finally {
-        await db.close();
-      }
-    },
-    30_000
-  );
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
 });
 
 describe("SQLite introspection", () => {
@@ -107,9 +109,7 @@ describe("SQLite introspection", () => {
       expect(source).toContain("email: text! @unique");
       expect(source).toContain("active: boolean! @default(true)");
       expect(source).toContain("status: text");
-      expect(source).toContain(
-        "created_at: text! @default(now())"
-      );
+      expect(source).toContain("created_at: text! @default(now())");
       expect(source).toContain(
         "user_id: integer! @fk(> users.id, onDelete: cascade)"
       );
@@ -409,9 +409,7 @@ describe("MySQL introspection", () => {
           rows = result.constraints;
         } else if (sql.includes("information_schema.statistics")) {
           rows = result.indexes;
-        } else if (
-          sql.includes("information_schema.referential_constraints")
-        ) {
+        } else if (sql.includes("information_schema.referential_constraints")) {
           rows = result.referential;
         } else if (sql.includes("referenced_table_name")) {
           rows = result.foreignKeys;
@@ -435,18 +433,14 @@ describe("MySQL introspection", () => {
     );
     expect(source).toContain("status: users_status @default('active')");
     expect(source).toContain("balance: decimal(10, 2) @default(0.00)");
-    expect(source).toContain(
-      "created_at: timestamp! @index @default(now())"
-    );
+    expect(source).toContain("created_at: timestamp! @index @default(now())");
     expect(source).toContain("tenant_id: integer!");
     expect(source).toContain("id: bigserial @pk");
     expect(source).toContain(
       "user_id: integer! @fk(> users.id, onDelete: cascade)"
     );
     expect(source).toContain("body: text @index");
-    expect(source).toContain(
-      "entity posts @index(user_id, status):"
-    );
+    expect(source).toContain("entity posts @index(user_id, status):");
 
     const parsed = new YetiParser(source).parse();
     expect(parsed.errors).toEqual([]);
@@ -755,9 +749,7 @@ describe("MSSQL introspection", () => {
     expect(source).toContain("is_active: boolean! @default(true)");
     expect(source).toContain("status: varchar(255)! @default('active')");
     expect(source).toContain("balance: numeric(10, 2) @default(0.00)");
-    expect(source).toContain(
-      "created_at: timestamp! @index @default(now())"
-    );
+    expect(source).toContain("created_at: timestamp! @index @default(now())");
     expect(source).toContain("external_id: uuid @default(uuid())");
     expect(source).toContain("id: bigserial @pk");
     expect(source).toContain(
@@ -765,9 +757,7 @@ describe("MSSQL introspection", () => {
     );
     expect(source).toContain("body: varchar(max) @index");
     expect(source).toContain("tenant_id: smallint!");
-    expect(source).toContain(
-      "entity posts @index(user_id, tenant_id):"
-    );
+    expect(source).toContain("entity posts @index(user_id, tenant_id):");
 
     const parsed = new YetiParser(source).parse();
     expect(parsed.errors).toEqual([]);

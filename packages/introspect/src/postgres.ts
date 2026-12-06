@@ -1,5 +1,6 @@
 import type {
   Attribute,
+  CompositeType,
   Entity,
   Enum,
   Field,
@@ -86,6 +87,15 @@ interface ColumnCommentRow {
   comment: string;
 }
 
+interface CompositeTypeRow {
+  schema_name: string;
+  type_name: string;
+  field_name: string;
+  field_type: string;
+  field_udt: string;
+  position: number;
+}
+
 const SCHEMAS_SQL = `
   SELECT schema_name
     FROM information_schema.schemata
@@ -103,6 +113,23 @@ const ENUMS_SQL = `
     JOIN pg_enum e ON t.oid = e.enumtypid
     JOIN pg_namespace n ON n.oid = t.typnamespace
    ORDER BY n.nspname, t.typname, e.enumsortorder
+`;
+
+const COMPOSITE_TYPES_SQL = `
+  SELECT n.nspname AS schema_name,
+         t.typname AS type_name,
+         a.attname AS field_name,
+         format_type(a.atttypid, a.atttypmod) AS field_type,
+         at.typname AS field_udt,
+         a.attnum AS position
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    JOIN pg_attribute a ON a.attrelid = t.typrelid
+    JOIN pg_type at ON at.oid = a.atttypid
+   WHERE t.typtype = 'c'
+     AND a.attnum > 0
+     AND NOT a.attisdropped
+   ORDER BY n.nspname, t.typname, a.attnum
 `;
 
 const COLUMNS_SQL = `
@@ -217,10 +244,7 @@ function splitTableKey(key: string): [string, string] {
   return [schema ?? "", table ?? ""];
 }
 
-function groupBy<T>(
-  rows: T[],
-  keyFn: (row: T) => string
-): Map<string, T[]> {
+function groupBy<T>(rows: T[], keyFn: (row: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
 
   for (const row of rows) {
@@ -263,6 +287,23 @@ export async function introspectPostgres(
     enumsBySchema.set(row.schema_name, enums);
   }
 
+  const compositeRows = await db.query<CompositeTypeRow>(COMPOSITE_TYPES_SQL);
+  const compositesBySchema = new Map<string, Map<string, CompositeType>>();
+
+  for (const row of compositeRows.rows) {
+    if (!schemaSet.has(row.schema_name)) continue;
+
+    const composites = compositesBySchema.get(row.schema_name) ?? new Map();
+    const existing = composites.get(row.type_name) ?? {
+      kind: "composite" as const,
+      name: row.type_name,
+      fields: [],
+    };
+    existing.fields.push(mapCompositeField(row));
+    composites.set(row.type_name, existing);
+    compositesBySchema.set(row.schema_name, composites);
+  }
+
   const constraintRows = await db.query<ConstraintRow>(CONSTRAINTS_SQL);
   const primaryKeys = new Map<string, string[]>();
   const uniqueConstraints = new Map<string, string[][]>();
@@ -277,9 +318,7 @@ export async function introspectPostgres(
     const first = rows[0];
     if (!first || !schemaSet.has(first.table_schema)) continue;
 
-    constraintNames.add(
-      `${first.table_schema}\u0000${first.constraint_name}`
-    );
+    constraintNames.add(`${first.table_schema}\u0000${first.constraint_name}`);
 
     const columns = rows
       .slice()
@@ -305,8 +344,7 @@ export async function introspectPostgres(
   const indexRows = await db.query<IndexRow>(INDEXES_SQL);
   const indexGroups = groupBy(
     indexRows.rows.filter((row) => schemaSet.has(row.schema_name)),
-    (row) =>
-      `${row.schema_name}\u0000${row.table_name}\u0000${row.index_name}`
+    (row) => `${row.schema_name}\u0000${row.table_name}\u0000${row.index_name}`
   );
   const indexesByTable = new Map<
     string,
@@ -316,9 +354,7 @@ export async function introspectPostgres(
   for (const rows of indexGroups.values()) {
     const first = rows[0];
     if (!first) continue;
-    if (
-      constraintNames.has(`${first.schema_name}\u0000${first.index_name}`)
-    ) {
+    if (constraintNames.has(`${first.schema_name}\u0000${first.index_name}`)) {
       continue;
     }
     if (rows.length !== Number(first.key_count)) {
@@ -381,22 +417,16 @@ export async function introspectPostgres(
   }
 
   const tableComments = new Map<string, string>();
-  const tableCommentRows = await db.query<TableCommentRow>(
-    TABLE_COMMENTS_SQL
-  );
+  const tableCommentRows = await db.query<TableCommentRow>(TABLE_COMMENTS_SQL);
   for (const row of tableCommentRows.rows) {
     if (schemaSet.has(row.schema_name)) {
-      tableComments.set(
-        tableKey(row.schema_name, row.table_name),
-        row.comment
-      );
+      tableComments.set(tableKey(row.schema_name, row.table_name), row.comment);
     }
   }
 
   const columnComments = new Map<string, string>();
-  const columnCommentRows = await db.query<ColumnCommentRow>(
-    COLUMN_COMMENTS_SQL
-  );
+  const columnCommentRows =
+    await db.query<ColumnCommentRow>(COLUMN_COMMENTS_SQL);
   for (const row of columnCommentRows.rows) {
     if (schemaSet.has(row.schema_name)) {
       columnComments.set(
@@ -410,6 +440,7 @@ export async function introspectPostgres(
 
   for (const schemaName of schemaNames.sort()) {
     const enumMap = enumsBySchema.get(schemaName) ?? new Map();
+    const compositeMap = compositesBySchema.get(schemaName) ?? new Map();
     const entities: Entity[] = [];
     const prefix = `${schemaName}\u0000`;
 
@@ -435,6 +466,7 @@ export async function introspectPostgres(
         const field = buildField(
           row,
           enumMap,
+          compositeMap,
           pkColumns,
           compositePrimaryKey
         );
@@ -442,8 +474,7 @@ export async function introspectPostgres(
         if (
           !pkColumns.includes(row.column_name) &&
           uniques.some(
-            (columns) =>
-              columns.length === 1 && columns[0] === row.column_name
+            (columns) => columns.length === 1 && columns[0] === row.column_name
           )
         ) {
           field.attributes.push({ name: "unique", params: [] });
@@ -511,6 +542,7 @@ export async function introspectPostgres(
       name: schemaName,
       entities,
       enums: [...enumMap.values()],
+      types: [...compositeMap.values()],
     });
   }
 
@@ -520,10 +552,11 @@ export async function introspectPostgres(
 function buildField(
   row: ColumnRow,
   enums: Map<string, Enum>,
+  composites: Map<string, CompositeType>,
   pkColumns: string[],
   compositePrimaryKey: boolean
 ): Field {
-  const mapped = mapType(row, enums);
+  const mapped = mapType(row, enums, composites);
   let type = mapped.type;
   let typeArgs = mapped.typeArgs;
   let isArray = mapped.isArray;
@@ -574,7 +607,8 @@ function buildField(
 
 function mapType(
   row: ColumnRow,
-  enums: Map<string, Enum>
+  enums: Map<string, Enum>,
+  composites: Map<string, CompositeType>
 ): { type: string; typeArgs?: string[]; isArray?: boolean } {
   const udt = row.udt_name ?? "";
 
@@ -583,8 +617,9 @@ function mapType(
     return { ...element, isArray: true };
   }
 
-  if (row.data_type === "USER-DEFINED" && enums.has(udt)) {
-    return { type: enums.get(udt)!.name };
+  if (row.data_type === "USER-DEFINED") {
+    if (enums.has(udt)) return { type: enums.get(udt)!.name };
+    if (composites.has(udt)) return { type: composites.get(udt)!.name };
   }
 
   return mapUdt(udt, row, enums);
@@ -636,10 +671,7 @@ function mapUdt(
         type: "numeric",
         typeArgs:
           row.numeric_precision !== null
-            ? [
-                String(row.numeric_precision),
-                String(row.numeric_scale ?? 0),
-              ]
+            ? [String(row.numeric_precision), String(row.numeric_scale ?? 0)]
             : undefined,
       };
     case "float4":
@@ -671,6 +703,69 @@ function mapUdt(
       }
       return { type: "text" };
   }
+}
+
+function mapCompositeField(row: CompositeTypeRow): Field {
+  const mapped = mapFormattedType(row.field_type, row.field_udt);
+
+  return {
+    name: row.field_name,
+    type: mapped.type,
+    typeArgs: mapped.typeArgs,
+    isArray: mapped.isArray,
+    nullability: "nullable",
+    attributes: [],
+  };
+}
+
+/**
+ * Translate PostgreSQL's human-readable `format_type` output into Yeti's
+ * logical type names. Composite fields have no type metadata row, so this is
+ * the simplest reliable mapping.
+ */
+function mapFormattedType(
+  formatted: string,
+  udt: string
+): { type: string; typeArgs?: string[]; isArray?: boolean } {
+  let text = formatted.trim();
+  let isArray = false;
+
+  while (text.endsWith("[]")) {
+    isArray = true;
+    text = text.slice(0, -2).trim();
+  }
+
+  const argsMatch = text.match(/^(.*?)\(([^)]*)\)$/);
+  const base = (argsMatch?.[1] ?? text).trim();
+  const typeArgs = argsMatch
+    ? argsMatch[2]!
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    : undefined;
+
+  const normalized = base.toLowerCase();
+  const aliases: Record<string, string> = {
+    "character varying": "varchar",
+    character: "char",
+    "bit varying": "varbit",
+    "time without time zone": "time",
+    "time with time zone": "timetz",
+    "timestamp without time zone": "timestamp",
+    "timestamp with time zone": "timestamptz",
+    "double precision": "double",
+    "user-defined": udt,
+  };
+
+  let type = aliases[normalized] ?? base;
+
+  // User-defined types come back schema-qualified. Yeti references enums and
+  // composites by their bare name within a namespace.
+  if (type.includes(".")) {
+    type = type.split(".").pop() ?? type;
+  }
+
+  return { type, typeArgs, isArray: isArray || undefined };
 }
 
 function normalizeDefault(value: string | null): string | undefined {

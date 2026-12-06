@@ -6,6 +6,7 @@ export type YetiSymbolKind =
   | "entity"
   | "enum"
   | "partial"
+  | "type"
   | "enumValue"
   | "field";
 
@@ -58,6 +59,31 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
           enumName: enumDef.name,
         });
       });
+    }
+
+    for (const type of namespace.types ?? []) {
+      symbols.push({
+        kind: "type",
+        name: type.name,
+        detail: type.kind === "alias" ? type.type : undefined,
+        docComment: type.docComment,
+        loc: type.loc,
+        namespace: namespace.name,
+      });
+
+      if (type.kind === "composite") {
+        for (const field of type.fields) {
+          symbols.push({
+            kind: "field",
+            name: field.name,
+            detail: field.type,
+            docComment: field.docComment,
+            loc: field.loc,
+            namespace: namespace.name,
+            entity: type.name,
+          });
+        }
+      }
     }
 
     for (const partial of namespace.partials ?? []) {

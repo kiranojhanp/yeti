@@ -22,7 +22,7 @@ close the gaps.
 | Composite foreign keys                                           |       No        |          Yes          |         Yes          |              Yes              |
 | Relation names / FK map                                          |       No        |          Yes          |         Yes          |              Yes              |
 | Reusable field bundles                                           | Yes (`partial`) |     Yes (`mixin`)     | Yes (`TablePartial`) |         Yes (`with`)          |
-| Type aliases / composite types                                   |       No        | Yes (`types`, `type`) |          No          |         Yes (`type`)          |
+| Type aliases / composite types                                   |  Yes (`type`)   | Yes (`types`, `type`) |          No          |         Yes (`type`)          |
 | Inheritance / polymorphism                                       |       No        |    Yes (`@@base`)     |          No          | Yes (`extends`, `@@delegate`) |
 | Views                                                            |       No        |          Yes          |          No          |              Yes              |
 | Native types (`@db.*`)                                           |     Partial     |          Yes          |       Partial        |              Yes              |
@@ -117,6 +117,19 @@ Partials expand before generation, so audit columns (`created_at`, `updated_at`,
 `org_id`) are written once. Nested partials are supported; cycles and duplicate
 fields are rejected.
 
+`type` declarations cover both aliases and composite types:
+
+```yeti
+type email = varchar(255)
+
+type address:
+  street: text!
+  city: text!
+```
+
+Aliases are inlined in SQL and become named TypeScript/Zod types. Composites
+emit PostgreSQL `CREATE TYPE` and round-trip through introspection.
+
 - **DBML** has `TablePartial` and `~partial` injection.
 - **Prisma 8** has `model mixin`, `type mixin`, and `enum mixin`.
 - **ZenStack** has `type ... with`, `model ... with`, and `extends`.
@@ -139,8 +152,8 @@ primary keys, foreign keys, and entity-level checks. The others go further:
 | SQL expressions in checks   | No             | `sql\`...\``                     | Backticks               | Policy expressions                  |
 | Native column types         | Partial        | `@db.*`                          | Raw type strings        | `@db.*`                             |
 | Views                       | No             | Yes                              | No                      | Yes                                 |
-| Composite types             | No             | Yes                              | No                      | Yes                                 |
-| Type aliases                | No             | `types { Email = String }`       | No                      | `type Email with String`            |
+| Composite types             | PostgreSQL     | Yes                              | No                      | Yes                                 |
+| Type aliases                | Yes            | `types { Email = String }`       | No                      | `type Email with String`            |
 | Enum member mapping         | `@map`, notes  | `@map`, values                   | `[note]`                | Enum attributes                     |
 
 Yeti's `@check('total >= 0')` is a plain string. Prisma 8 supports

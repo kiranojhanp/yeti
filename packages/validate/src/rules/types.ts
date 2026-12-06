@@ -1,10 +1,5 @@
-import type { Namespace } from "@yeti/parse";
-import {
-  diagnostic,
-  findEnum,
-  KNOWN_TYPES,
-  type Diagnostic,
-} from "../utils";
+import type { Field, Namespace } from "@yeti/parse";
+import { diagnostic, findEnum, KNOWN_TYPES, type Diagnostic } from "../utils";
 
 export function validateTypes(
   ast: Namespace[],
@@ -16,36 +11,33 @@ export function validateTypes(
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
+    const namespaceKnown = new Set(known);
+    for (const type of ns.types ?? []) {
+      namespaceKnown.add(type.name.toLowerCase());
+    }
+
     for (const entity of ns.entities) {
       for (const field of entity.fields) {
-        if (!field.type) {
-          diagnostics.push(
-            diagnostic(
-              "VALIDATE.MISSING_TYPE",
-              `Field "${entity.name}.${field.name}" is missing a type`,
-              "error",
-              field.loc
-            )
-          );
-          continue;
-        }
+        checkFieldType(
+          ns,
+          namespaceKnown,
+          field,
+          `"${entity.name}.${field.name}"`,
+          diagnostics
+        );
+      }
+    }
 
-        const normalized = field.type.toLowerCase();
-        if (
-          normalized === "serial" ||
-          known.has(normalized) ||
-          findEnum(ns, field.type)
-        ) {
-          continue;
-        }
+    for (const type of ns.types ?? []) {
+      if (type.kind !== "composite") continue;
 
-        diagnostics.push(
-          diagnostic(
-            "VALIDATE.UNKNOWN_TYPE",
-            `Unknown type "${field.type}" on "${entity.name}.${field.name}"`,
-            "warning",
-            field.loc
-          )
+      for (const field of type.fields) {
+        checkFieldType(
+          ns,
+          namespaceKnown,
+          field,
+          `"${type.name}.${field.name}"`,
+          diagnostics
         );
       }
     }
@@ -65,4 +57,42 @@ export function validateTypes(
   }
 
   return diagnostics;
+}
+
+function checkFieldType(
+  namespace: Namespace,
+  known: Set<string>,
+  field: Field,
+  label: string,
+  diagnostics: Diagnostic[]
+): void {
+  if (!field.type) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.MISSING_TYPE",
+        `Field ${label} is missing a type`,
+        "error",
+        field.loc
+      )
+    );
+    return;
+  }
+
+  const normalized = field.type.toLowerCase();
+  if (
+    normalized === "serial" ||
+    known.has(normalized) ||
+    findEnum(namespace, field.type)
+  ) {
+    return;
+  }
+
+  diagnostics.push(
+    diagnostic(
+      "VALIDATE.UNKNOWN_TYPE",
+      `Unknown type "${field.type}" on ${label}`,
+      "warning",
+      field.loc
+    )
+  );
 }

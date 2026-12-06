@@ -18,7 +18,9 @@ Nullability follows the schema: fields are `T | null` unless they are marked
 type names are prefixed with the namespace to avoid collisions.
 
 Validation attributes such as `@email`, `@length`, and `@gte` become Zod
-validators. `///` doc comments and lifecycle attributes become JSDoc.
+validators. `///` doc comments and lifecycle attributes become JSDoc. Type
+aliases (`type email = varchar(255)`) become named types, and composite types
+(`type address:`) become interfaces and Zod objects.
 
 ---
 

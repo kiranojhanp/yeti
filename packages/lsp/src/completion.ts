@@ -93,7 +93,7 @@ const TYPES = [
   "blob",
 ];
 
-const KEYWORDS = ["namespace", "entity", "enum", "partial"];
+const KEYWORDS = ["namespace", "entity", "enum", "partial", "type"];
 
 export function getCompletions(
   source: string,
@@ -177,6 +177,14 @@ export function getCompletions(
       add(enumDef.name, CompletionItemKind.Enum);
       for (const value of enumDef.values) {
         add(value, CompletionItemKind.EnumMember);
+      }
+    }
+    for (const type of namespace.types ?? []) {
+      add(type.name, CompletionItemKind.TypeParameter, "Declared type");
+      if (type.kind === "composite") {
+        for (const field of type.fields) {
+          add(field.name, CompletionItemKind.Field);
+        }
       }
     }
     for (const partial of namespace.partials ?? []) {

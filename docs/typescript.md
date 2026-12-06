@@ -11,6 +11,7 @@ share one source of truth between DDL and application code.
 - [Nullability and primary keys](#nullability-and-primary-keys)
 - [Names and physical mappings](#names-and-physical-mappings)
 - [Enums](#enums)
+- [Type aliases and composites](#type-aliases-and-composites)
 - [Multiple namespaces](#multiple-namespaces)
 - [Zod schemas](#zod-schemas)
 - [Doc comments](#doc-comments)
@@ -149,6 +150,44 @@ export type Role = "member" | "editor" | "admin";
 
 An empty enum produces `never` and is rejected by the validator before
 generation.
+
+## Type aliases and composites
+
+Aliases become named types. Composite types become interfaces (TypeScript) and
+objects (Zod).
+
+```yeti
+type email = varchar(255)
+
+type address:
+  street: text!
+  city: text!
+  postal_code: varchar(16)
+```
+
+```ts
+export type Email = string;
+
+export interface Address {
+  street: string;
+  city: string;
+  postal_code: string | null;
+}
+```
+
+```ts
+export const Email = z.string();
+
+export const Address = z.object({
+  street: z.string(),
+  city: z.string(),
+  postal_code: z.string().nullable(),
+});
+```
+
+Entities reference the named types (`email: Email`, `home: Address`). Alias
+declarations are emitted in source order, so declare a base alias before another
+alias that uses it. Composite types are PostgreSQL-only for SQL generation.
 
 ## Multiple namespaces
 

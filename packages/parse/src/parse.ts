@@ -20,6 +20,9 @@ import {
   Nullability,
   Partial,
   PartialRef,
+  TypeAlias,
+  CompositeType,
+  TypeDeclaration,
   YetiError,
   ParseResult,
 } from "./types";
@@ -65,6 +68,11 @@ export const PartialKeyword = createToken({
   pattern: /partial/,
   longer_alt: Identifier,
 });
+export const TypeKeyword = createToken({
+  name: "TypeKeyword",
+  pattern: /type(?!\s*:)/,
+  longer_alt: Identifier,
+});
 export const True = createToken({
   name: "True",
   pattern: /true/,
@@ -95,6 +103,7 @@ export const Slash = createToken({ name: "Slash", pattern: /\// }); // New Token
 export const Question = createToken({ name: "Question", pattern: /\?/ });
 export const Bang = createToken({ name: "Bang", pattern: /!/ });
 export const Tilde = createToken({ name: "Tilde", pattern: /~/ });
+export const Equals = createToken({ name: "Equals", pattern: /=/ });
 
 // Literals
 export const MultilineStringLiteral = createToken({
@@ -141,6 +150,7 @@ export const allTokens = [
   EntityKeyword,
   EnumKeyword,
   PartialKeyword,
+  TypeKeyword,
   True,
   False,
   Null,
@@ -157,6 +167,7 @@ export const allTokens = [
   Question,
   Bang,
   Tilde,
+  Equals,
   MultilineStringLiteral,
   StringLiteral,
   NumberLiteral,
@@ -197,6 +208,7 @@ export class YetiCstParser extends CstParser {
         { ALT: () => this.SUBRULE(this.parsedEntity) },
         { ALT: () => this.SUBRULE(this.parsedEnum) },
         { ALT: () => this.SUBRULE(this.parsedPartial) },
+        { ALT: () => this.SUBRULE(this.parsedType) },
       ]);
     });
   });
@@ -231,6 +243,41 @@ export class YetiCstParser extends CstParser {
   public parsedInclude = this.RULE("parsedInclude", () => {
     this.CONSUME(Tilde);
     this.CONSUME(Identifier); // partial name
+  });
+
+  public parsedType = this.RULE("parsedType", () => {
+    this.OR([
+      { ALT: () => this.SUBRULE(this.parsedTypeAlias) },
+      { ALT: () => this.SUBRULE(this.parsedCompositeType) },
+    ]);
+  });
+
+  public parsedTypeAlias = this.RULE("parsedTypeAlias", () => {
+    this.CONSUME(TypeKeyword);
+    this.CONSUME(Identifier); // alias name
+    this.CONSUME(Equals);
+    this.CONSUME2(Identifier); // underlying type
+    this.OPTION(() => {
+      this.CONSUME(LParen);
+      this.MANY_SEP({
+        SEP: Comma,
+        DEF: () => this.SUBRULE(this.parsedTypeArg),
+      });
+      this.CONSUME(RParen);
+    });
+    this.OPTION2(() => {
+      this.CONSUME(LBracket);
+      this.CONSUME(RBracket);
+    });
+  });
+
+  public parsedCompositeType = this.RULE("parsedCompositeType", () => {
+    this.CONSUME(TypeKeyword);
+    this.CONSUME(Identifier); // composite name
+    this.CONSUME(Colon);
+    this.MANY(() => {
+      this.SUBRULE(this.parsedField);
+    });
   });
 
   public parsedEnum = this.RULE("parsedEnum", () => {
@@ -496,6 +543,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
           partial.loc = toLocation(node.location);
           return partial;
         }) || [],
+      types:
+        ctx.parsedType?.map((node: CstNode) => {
+          const type = this.visit(node);
+          type.loc = toLocation(node.location);
+          return type;
+        }) || [],
     };
   }
 
@@ -551,6 +604,43 @@ class YetiAstVisitor extends BaseYetiVisitor {
 
   parsedInclude(ctx: any): PartialRef {
     return { name: tokenText(ctx.Identifier?.[0]) };
+  }
+
+  parsedType(ctx: any): TypeDeclaration {
+    if (ctx.parsedTypeAlias?.[0]) {
+      return this.visit(ctx.parsedTypeAlias[0]);
+    }
+    if (ctx.parsedCompositeType?.[0]) {
+      return this.visit(ctx.parsedCompositeType[0]);
+    }
+    // Unreachable for a valid parse; keep the AST typed.
+    return { kind: "alias", name: "", type: "" };
+  }
+
+  parsedTypeAlias(ctx: any): TypeAlias {
+    const typeArgs =
+      ctx.parsedTypeArg?.map((node: CstNode) => this.visit(node)) || [];
+
+    return {
+      kind: "alias",
+      name: tokenText(ctx.Identifier?.[0]),
+      type: tokenText(ctx.Identifier?.[1]),
+      typeArgs: typeArgs.length > 0 ? typeArgs : undefined,
+      isArray: Boolean(ctx.LBracket),
+    };
+  }
+
+  parsedCompositeType(ctx: any): CompositeType {
+    return {
+      kind: "composite",
+      name: tokenText(ctx.Identifier?.[0]),
+      fields:
+        ctx.parsedField?.map((node: CstNode) => {
+          const field = this.visit(node);
+          field.loc = toLocation(node.location);
+          return field;
+        }) || [],
+    };
   }
 
   parsedEnum(ctx: any): Enum {
@@ -762,6 +852,7 @@ type CommentTargetKind =
   | "entity"
   | "enum"
   | "partial"
+  | "type"
   | "field"
   | "enumValue";
 
@@ -824,6 +915,18 @@ function attachComments(
       for (const field of partial.fields) {
         if (field.loc) {
           targets.push(fieldTarget(namespace, field));
+        }
+      }
+    }
+
+    for (const type of namespace.types ?? []) {
+      if (type.loc) targets.push(typeTarget(namespace, type));
+
+      if (type.kind === "composite") {
+        for (const field of type.fields) {
+          if (field.loc) {
+            targets.push(fieldTarget(namespace, field));
+          }
         }
       }
     }
@@ -965,6 +1068,37 @@ function partialTarget(namespace: Namespace, partial: Partial): CommentTarget {
   };
 }
 
+function typeTarget(
+  namespace: Namespace,
+  type: TypeDeclaration
+): CommentTarget {
+  const loc = type.loc!;
+
+  return {
+    kind: "type",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      type.comments = type.comments ?? [];
+      type.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        type.headerComment = comment;
+      } else {
+        type.trailingComments = type.trailingComments ?? [];
+        type.trailingComments.push(comment);
+      }
+    },
+    doc: docSetter((value) => {
+      type.docComment = value;
+    }),
+    namespace,
+  };
+}
+
 function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
   const loc = enumDef.loc!;
 
@@ -1083,7 +1217,9 @@ function findInlineTarget(
         target.startColumn < column &&
         (target.kind === "namespace" ||
           target.kind === "entity" ||
-          target.kind === "enum")
+          target.kind === "enum" ||
+          target.kind === "partial" ||
+          target.kind === "type")
     )
     .sort((a, b) => b.startColumn - a.startColumn);
 

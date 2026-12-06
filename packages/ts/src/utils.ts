@@ -1,4 +1,11 @@
-import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import type {
+  Attribute,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+  TypeDeclaration,
+} from "@yeti/parse";
 import { applyValidation } from "./validation";
 
 const INTEGER_TYPES = new Set([
@@ -53,6 +60,7 @@ const BINARY_TYPES = new Set(["bytea", "blob"]);
 export interface TypeNames {
   entities: Map<string, string>;
   enums: Map<string, string>;
+  types: Map<string, string>;
 }
 
 export function pascalCase(value: string): string {
@@ -96,6 +104,7 @@ export function propertyName(name: string): string {
 export function buildTypeNames(ast: Namespace[], prefix: boolean): TypeNames {
   const entities = new Map<string, string>();
   const enums = new Map<string, string>();
+  const types = new Map<string, string>();
 
   for (const namespace of ast) {
     const namespacePrefix = prefix ? pascalCase(namespace.name) : "";
@@ -113,14 +122,44 @@ export function buildTypeNames(ast: Namespace[], prefix: boolean): TypeNames {
         `${namespacePrefix}${pascalCase(enumDef.name)}`
       );
     }
+
+    for (const type of namespace.types ?? []) {
+      types.set(
+        `${namespace.name}.${type.name}`,
+        `${namespacePrefix}${pascalCase(type.name)}`
+      );
+    }
   }
 
-  return { entities, enums };
+  return { entities, enums, types };
 }
 
 export function findEnum(namespace: Namespace, type: string): Enum | undefined {
   return namespace.enums.find(
     (enumDef) => enumDef.name.toLowerCase() === type.toLowerCase()
+  );
+}
+
+export function findTypeDeclaration(
+  namespace: Namespace,
+  name: string
+): TypeDeclaration | undefined {
+  return (namespace.types ?? []).find(
+    (type) => type.name.toLowerCase() === name.toLowerCase()
+  );
+}
+
+export function typeName(
+  namespace: Namespace,
+  type: string,
+  names: TypeNames
+): string | undefined {
+  const declaration = findTypeDeclaration(namespace, type);
+  if (!declaration) return undefined;
+
+  return (
+    names.types.get(`${namespace.name}.${declaration.name}`) ??
+    pascalCase(declaration.name)
   );
 }
 
@@ -131,9 +170,12 @@ export function tsBaseType(
 ): string {
   const normalized = field.type.toLowerCase();
   const enumDef = findEnum(namespace, field.type);
+  const declared = typeName(namespace, field.type, names);
 
   let base: string;
-  if (enumDef) {
+  if (declared) {
+    base = declared;
+  } else if (enumDef) {
     base =
       names.enums.get(`${namespace.name}.${enumDef.name}`) ??
       pascalCase(enumDef.name);
@@ -173,9 +215,12 @@ export function zodBaseType(
 ): string {
   const normalized = field.type.toLowerCase();
   const enumDef = findEnum(namespace, field.type);
+  const declared = typeName(namespace, field.type, names);
 
   let base: string;
-  if (enumDef) {
+  if (declared) {
+    base = declared;
+  } else if (enumDef) {
     base =
       names.enums.get(`${namespace.name}.${enumDef.name}`) ??
       pascalCase(enumDef.name);

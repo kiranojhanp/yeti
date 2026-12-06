@@ -14,6 +14,10 @@ export class PostgresGenerator extends BaseSQLGenerator {
   protected supportsComments(): boolean {
     return true;
   }
+
+  protected supportsCompositeTypes(): boolean {
+    return true;
+  }
 }
 
 export { PostgresDialect, PostgresTemplates };

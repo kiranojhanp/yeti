@@ -8,6 +8,7 @@ import type {
   Field,
   Namespace,
   Partial,
+  TypeDeclaration,
   YetiError,
 } from "@yeti/parse";
 
@@ -24,6 +25,7 @@ const KEYWORDS = new Set([
   "entity",
   "enum",
   "partial",
+  "type",
   "true",
   "false",
   "null",
@@ -99,6 +101,9 @@ function renderNamespace(namespace: Namespace): string {
 
   const children: string[] = [];
 
+  for (const type of namespace.types ?? []) {
+    children.push(renderType(type));
+  }
   for (const partial of namespace.partials ?? []) {
     children.push(renderPartial(partial));
   }
@@ -184,6 +189,44 @@ function renderEntity(entity: Entity): string {
 
   if (entity.trailingComments?.length) {
     lines.push(...renderComments(entity.trailingComments, 4));
+  }
+
+  return lines.join("\n");
+}
+
+function renderType(type: TypeDeclaration): string {
+  const lines: string[] = [];
+  lines.push(...renderDocComment(type.docComment, 2));
+  lines.push(...renderComments(type.comments, 2));
+
+  if (type.kind === "alias") {
+    const typeArguments =
+      type.typeArgs && type.typeArgs.length > 0
+        ? `(${type.typeArgs.join(", ")})`
+        : "";
+    const array = type.isArray ? "[]" : "";
+    lines.push(
+      `  type ${renderIdentifier(type.name)} = ${renderIdentifier(
+        type.type
+      )}${typeArguments}${array}${inline(type.headerComment)}`
+    );
+    return lines.join("\n");
+  }
+
+  lines.push(
+    `  type ${renderIdentifier(type.name)}:${inline(type.headerComment)}`
+  );
+
+  for (const field of type.fields) {
+    lines.push(...renderDocComment(field.docComment, 4));
+    lines.push(...renderComments(field.comments, 4));
+    lines.push(
+      `    ${renderField(null, field)}${inline(field.trailingComment)}`
+    );
+  }
+
+  if (type.trailingComments?.length) {
+    lines.push(...renderComments(type.trailingComments, 4));
   }
 
   return lines.join("\n");

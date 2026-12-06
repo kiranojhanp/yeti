@@ -16,6 +16,10 @@ export class PostgresTemplates implements TemplateProvider {
     return `CREATE TYPE ${namespace}.${name} AS ENUM (${values});`;
   }
 
+  compositeType(namespace: string, name: string, fields: string): string {
+    return `CREATE TYPE ${namespace}.${name} AS (\n  ${fields}\n);`;
+  }
+
   table(namespace: string, name: string, columns: string): string {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }

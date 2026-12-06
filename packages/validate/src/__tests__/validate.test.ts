@@ -843,3 +843,71 @@ namespace app:
     expect(result).toContain("VALIDATE.DUPLICATE_FIELD");
   });
 });
+
+describe("type declarations", () => {
+  it("accepts valid aliases and composite types", () => {
+    const result = codes(`
+namespace app:
+  type email = varchar(255)
+
+  type address:
+    street: text!
+    city: text!
+
+  entity users:
+    id: serial @pk
+    email: email!
+    home: address
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("reports duplicate type names", () => {
+    const result = codes(`
+namespace app:
+  type email = varchar(255)
+  type email = varchar(320)
+`);
+
+    expect(result).toContain("VALIDATE.DUPLICATE_TYPE");
+  });
+
+  it("warns about unknown alias targets", () => {
+    const result = codes(`
+namespace app:
+  type email = emial
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_TYPE");
+  });
+
+  it("rejects attributes on composite fields", () => {
+    const result = codes(`
+namespace app:
+  type address:
+    street: text! @pk
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_COMPOSITE_ATTRIBUTE");
+  });
+
+  it("rejects empty composite types", () => {
+    const result = codes(`
+namespace app:
+  type empty:
+`);
+
+    expect(result).toContain("VALIDATE.EMPTY_COMPOSITE_TYPE");
+  });
+
+  it("reports alias cycles", () => {
+    const result = codes(`
+namespace app:
+  type a = b
+  type b = a
+`);
+
+    expect(result).toContain("VALIDATE.TYPE_ALIAS_CYCLE");
+  });
+});

@@ -1,9 +1,17 @@
-import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import type {
+  Attribute,
+  Entity,
+  Field,
+  Namespace,
+  TypeDeclaration,
+} from "@yeti/parse";
 
 const KEYWORDS = new Set([
   "namespace",
   "entity",
   "enum",
+  "partial",
+  "type",
   "true",
   "false",
   "null",
@@ -49,6 +57,16 @@ export function renderSchema(
   for (const namespace of ast) {
     lines.push(`namespace ${renderIdentifier(namespace.name)}:`, "");
 
+    for (const type of namespace.types ?? []) {
+      if (type.kind !== "composite") continue;
+
+      lines.push(`  type ${renderIdentifier(type.name)}:`);
+      for (const field of type.fields) {
+        lines.push(`    ${renderTypeField(field)}`);
+      }
+      lines.push("");
+    }
+
     for (const enumDef of namespace.enums) {
       lines.push(`  enum ${renderIdentifier(enumDef.name)}:`);
       const members =
@@ -93,6 +111,19 @@ export function renderSchema(
   }
 
   return lines.join("\n").trimEnd() + "\n";
+}
+
+function renderTypeField(field: Field): string {
+  const typeArguments =
+    field.typeArgs && field.typeArgs.length > 0
+      ? `(${field.typeArgs.join(", ")})`
+      : "";
+  const array = field.isArray ? "[]" : "";
+  const notNull = field.nullability === "not_null" ? "!" : "";
+
+  return `${renderIdentifier(field.name)}: ${renderIdentifier(
+    field.type
+  )}${typeArguments}${array}${notNull}`;
 }
 
 function renderField(entity: Entity, field: Field): string {

@@ -8,6 +8,7 @@ export {
   EntityKeyword,
   EnumKeyword,
   PartialKeyword,
+  TypeKeyword,
   True,
   False,
   Null,
@@ -24,6 +25,7 @@ export {
   Question,
   Bang,
   Tilde,
+  Equals,
   StringLiteral,
   NumberLiteral,
   UrlLiteral,
@@ -40,6 +42,9 @@ export type {
   Namespace,
   Partial,
   PartialRef,
+  TypeAlias,
+  CompositeType,
+  TypeDeclaration,
   Location,
   Nullability,
   AttributeParamKind,
@@ -49,6 +54,11 @@ export type {
 } from "./types";
 export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
 export { expandPartials } from "./partials";
+export {
+  resolveTypeAliases,
+  collectAliases,
+  collectCompositeTypes,
+} from "./type-resolution";
 export { attributeOption, splitAttributeParams } from "./attribute";
 export type { ParsedAttributeParams } from "./attribute";
 export type { IToken, CstNode } from "chevrotain";

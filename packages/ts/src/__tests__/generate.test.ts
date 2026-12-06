@@ -252,3 +252,47 @@ namespace app:
     expect(output).toContain("updated_at: z.string(),");
   });
 });
+
+describe("type aliases and composite types", () => {
+  const typeSchema = `
+namespace app:
+  type email = varchar(255)
+  type email_list = email[]
+
+  type address:
+    street: text!
+    city: text!
+    postal_code: varchar(16)
+
+  entity users:
+    id: serial @pk
+    email: email!
+    backup: email_list
+    home: address
+`;
+
+  it("emits named alias and composite types", () => {
+    const output = generateTypes(ast(typeSchema));
+
+    expect(output).toContain("export type Email = string;");
+    expect(output).toContain("export type EmailList = Email[];");
+    expect(output).toContain("export interface Address {");
+    expect(output).toContain("street: string;");
+    expect(output).toContain("postal_code: string | null;");
+    expect(output).toContain("email: Email;");
+    expect(output).toContain("backup: EmailList | null;");
+    expect(output).toContain("home: Address | null;");
+  });
+
+  it("emits named alias and composite Zod schemas", () => {
+    const output = generateZod(ast(typeSchema));
+
+    expect(output).toContain("export const Email = z.string();");
+    expect(output).toContain("export const EmailList = z.array(Email);");
+    expect(output).toContain("export const Address = z.object({");
+    expect(output).toContain("export type Address = z.infer<typeof Address>;");
+    expect(output).toContain("email: Email,");
+    expect(output).toContain("backup: EmailList.nullable(),");
+    expect(output).toContain("home: Address.nullable(),");
+  });
+});

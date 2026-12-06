@@ -16,6 +16,7 @@ are emitted.
 - [Constraint and index options](#constraint-and-index-options)
 - [Native types](#native-types)
 - [Enums](#enums)
+- [Composite types](#composite-types)
 - [Notes and comments](#notes-and-comments)
 - [Arrays](#arrays)
 - [Identifiers](#identifiers)
@@ -30,6 +31,7 @@ are emitted.
 | Diff two schemas       |    Yes     |        No        |       Yes        |          No          |
 | Native enum type       |    Yes     |  Inline `ENUM`   | `TEXT` + `CHECK` | `NVARCHAR` + `CHECK` |
 | Arrays                 |    Yes     |        No        |        No        |          No          |
+| Composite types        |    Yes     |     Rejected     |     Rejected     |       Rejected       |
 | Table and column notes |  Comments  |    `COMMENT`     |     Ignored      | Extended properties  |
 | Auto-increment         |  `SERIAL`  | `AUTO_INCREMENT` | `AUTOINCREMENT`  |   `IDENTITY(1,1)`    |
 
@@ -224,6 +226,29 @@ enum role:
 | SQL Server | `NVARCHAR(255) ... CHECK ([role] IN ('member', 'editor', 'admin'))` |
 
 Enum values must be non-empty and unique.
+
+## Composite types
+
+`type name:` blocks emit `CREATE TYPE ... AS (...)` on PostgreSQL:
+
+```yeti
+type address:
+  street: text!
+  city: text!
+  postal_code: varchar(16)
+```
+
+```sql
+CREATE TYPE "address" AS (
+  "street" TEXT,
+  "city" TEXT,
+  "postal_code" VARCHAR(16)
+);
+```
+
+MySQL, SQLite, and SQL Server reject composite types because they have no
+equivalent. Simple `type name = ...` aliases work on every dialect because they
+are inlined before generation.
 
 ## Notes and comments
 

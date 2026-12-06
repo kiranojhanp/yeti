@@ -1,5 +1,14 @@
 export const sampleSchema = `/// Kitchen-sink example.
 namespace app:
+  /// Reusable slug type.
+  type slug = varchar(120)
+
+  /// Mailing address stored as a PostgreSQL composite.
+  type address:
+    street: text!
+    city: text!
+    postal_code: varchar(16)
+
   /// Shared audit columns.
   partial timestamps:
     created_at: timestamp! @default(now())
@@ -10,8 +19,10 @@ namespace app:
     id: integer @pk @default(autoincrement())
     email: varchar(255)! @unique(name: 'users_email_key') @email
     name: varchar(80)! @length(2, 80) @trim
+    handle: slug! @unique(name: 'users_handle_key')
     role: role! @default('member')
     external_id: uuid @db.Uuid @on_create(uuid())
+    home: address
 
     # A multiline note survives parsing and formatting.
     bio: text @note('''

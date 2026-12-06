@@ -8,6 +8,7 @@ import {
   pascalCase,
   propertyName,
   renderJsDoc,
+  zodBaseType,
   zodFieldType,
 } from "./utils";
 export function generateZod(
@@ -44,6 +45,58 @@ export function generateZod(
         .map((value) => JSON.stringify(value))
         .join(", ");
       lines.push(`export const ${name} = z.enum([${values}]);`, "");
+    }
+  }
+
+  for (const namespace of ast) {
+    for (const type of namespace.types ?? []) {
+      const name =
+        names.types.get(`${namespace.name}.${type.name}`) ??
+        pascalCase(type.name);
+
+      if (type.docComment) {
+        lines.push(...renderJsDoc(type.docComment));
+      }
+
+      if (type.kind === "alias") {
+        const base = zodBaseType(
+          {
+            name: type.name,
+            type: type.type,
+            typeArgs: type.typeArgs,
+            isArray: type.isArray,
+            attributes: [],
+          },
+          namespace,
+          names
+        );
+        lines.push(`export const ${name} = ${base};`, "");
+        continue;
+      }
+
+      const container = {
+        name: type.name,
+        fields: type.fields,
+        attributes: [],
+      };
+
+      lines.push(`export const ${name} = z.object({`);
+      for (const field of type.fields) {
+        if (field.docComment) {
+          lines.push(
+            ...renderJsDoc(field.docComment).map((line) => `  ${line}`)
+          );
+        }
+        lines.push(
+          `  ${propertyName(field.name)}: ${zodFieldType(
+            container,
+            field,
+            namespace,
+            names
+          )},`
+        );
+      }
+      lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
     }
   }
 

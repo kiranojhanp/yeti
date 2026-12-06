@@ -15,6 +15,8 @@ and produces an AST; generators turn that AST into SQL.
 - [Types](#types)
 - [Type arguments](#type-arguments)
 - [Native types](#native-types)
+- [Type aliases](#type-aliases)
+- [Composite types](#composite-types)
 - [Arrays](#arrays)
 - [Nullability](#nullability)
 - [Defaults](#defaults)
@@ -246,6 +248,75 @@ Examples by target:
 | MySQL      | `@db.VarChar(255)`, `@db.UnsignedInt`, `@db.LongText`, `@db.Json`                                   |
 | SQLite     | Native types are ignored; SQLite uses its affinity types                                            |
 | SQL Server | `@db.NVarChar(255)`, `@db.NChar(10)`, `@db.DateTime2`, `@db.UniqueIdentifier`                       |
+
+## Type aliases
+
+A `type name = ...` declaration names a field type. Aliases resolve before SQL
+generation, so they are inlined into columns and constraints.
+
+```yeti
+type email = varchar(255)
+type email_list = email[]
+
+entity users:
+  id: serial @pk
+  email: email!
+  backups: email_list
+```
+
+TypeScript and Zod keep the alias as a named type:
+
+```ts
+export type Email = string;
+export type EmailList = Email[];
+
+export interface Users {
+  email: Email;
+  backups: EmailList | null;
+}
+```
+
+Aliases can target other aliases, enums, and composite types. Alias cycles are
+validation errors. Aliases are case-insensitive.
+
+## Composite types
+
+A `type name:` block declares a composite type. PostgreSQL emits it with
+`CREATE TYPE ... AS (...)`; the other dialects report a generation error because
+they do not have composite types.
+
+```yeti
+type address:
+  street: text!
+  city: text!
+  postal_code: varchar(16)
+
+entity users:
+  id: serial @pk
+  home: address
+```
+
+```sql
+CREATE TYPE "app"."address" AS (
+  "street" TEXT,
+  "city" TEXT,
+  "postal_code" VARCHAR(16)
+);
+```
+
+Composite fields cannot have field attributes (`@pk`, `@default`, `@fk`, and so
+on). TypeScript emits an interface and Zod emits an object:
+
+```ts
+export interface Address {
+  street: string;
+  city: string;
+  postal_code: string | null;
+}
+```
+
+Composite types round-trip through PostgreSQL introspection. Other dialects do
+not support them.
 
 ## Arrays
 

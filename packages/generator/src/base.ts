@@ -1,8 +1,17 @@
 import type { SQLDialect, TemplateProvider } from "./types";
-import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import type {
+  Attribute,
+  CompositeType,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+} from "@yeti/parse";
 import {
+  collectCompositeTypes,
   expandPartials,
   getEnumPhysicalValues,
+  resolveTypeAliases,
   splitAttributeParams,
 } from "@yeti/parse";
 import { indexOptions, isAutoincrement } from "./constraint";
@@ -14,6 +23,7 @@ import { indexOptions, isAutoincrement } from "./constraint";
 export abstract class BaseSQLGenerator {
   protected namespace: string = "";
   protected enums: Map<string, Enum> = new Map();
+  protected compositeTypes: Map<string, CompositeType> = new Map();
   protected entityIndex: Map<string, Map<string, Entity>> = new Map();
 
   constructor(
@@ -23,7 +33,7 @@ export abstract class BaseSQLGenerator {
 
   // --- Public API ---
   public generateSQL(ast: Namespace[]): string {
-    const expanded = expandPartials(ast).ast;
+    const expanded = resolveTypeAliases(expandPartials(ast).ast).ast;
 
     this.entityIndex = new Map(
       expanded.map((namespace) => [
@@ -59,6 +69,32 @@ export abstract class BaseSQLGenerator {
     const qNamespace = this.dialect.quoteIdentifier(this.namespace);
     const qName = this.dialect.quoteIdentifier(enumDef.name);
     return this.templates.enum(qNamespace, qName, values);
+  }
+
+  protected createCompositeType(composite: CompositeType): string {
+    if (!this.supportsCompositeTypes() || !this.templates.compositeType) {
+      throw new Error(
+        `Composite types are not supported by ${this.dialect.name}`
+      );
+    }
+
+    if (composite.fields.length === 0) {
+      throw new Error(
+        `Composite type "${composite.name}" must define at least one field`
+      );
+    }
+
+    const fields = composite.fields.map(
+      (field) =>
+        `${this.dialect.quoteIdentifier(this.physicalFieldName(field))} ${this.resolveFieldType(field)}`
+    );
+    const qNamespace = this.dialect.quoteIdentifier(this.namespace);
+    const qName = this.dialect.quoteIdentifier(composite.name);
+    return this.templates.compositeType(
+      qNamespace,
+      qName,
+      fields.join(",\n  ")
+    );
   }
 
   protected createTable(entity: Entity): string {
@@ -114,6 +150,7 @@ export abstract class BaseSQLGenerator {
     return [
       this.createSchema(namespace.name),
       "",
+      ...this.generateCompositeTypeStatements(namespace),
       ...this.generateEnumStatements(namespace.enums),
       ...this.generateTableStatements(namespace.entities),
       ...this.generateCommentStatements(namespace),
@@ -148,6 +185,10 @@ export abstract class BaseSQLGenerator {
   protected abstract supportsEnums(): boolean;
 
   protected supportsComments(): boolean {
+    return false;
+  }
+
+  protected supportsCompositeTypes(): boolean {
     return false;
   }
 
@@ -247,6 +288,20 @@ export abstract class BaseSQLGenerator {
       // Enum type references are case-insensitive in Yeti.
       this.enums.set(enum_.name.toLowerCase(), enum_);
     });
+    this.compositeTypes = collectCompositeTypes(namespace);
+  }
+
+  private generateCompositeTypeStatements(namespace: Namespace): string[] {
+    const composites = (namespace.types ?? []).filter(
+      (type): type is CompositeType => type.kind === "composite"
+    );
+
+    if (composites.length === 0) return [];
+
+    return composites.flatMap((composite) => [
+      this.createCompositeType(composite),
+      "",
+    ]);
   }
 
   private generateEnumStatements(enums: Enum[]): string[] {
@@ -507,10 +562,13 @@ export abstract class BaseSQLGenerator {
       resolved = this.dialect.serialType;
     } else {
       const enumDef = this.enums.get(normalized);
+      const composite = this.compositeTypes.get(normalized);
       if (enumDef) {
         resolved = this.supportsEnums()
           ? `${this.dialect.quoteIdentifier(this.namespace)}.${this.dialect.quoteIdentifier(enumDef.name)}`
           : this.dialect.typeMap.get("enum") || "VARCHAR(255)";
+      } else if (composite) {
+        resolved = `${this.dialect.quoteIdentifier(this.namespace)}.${this.dialect.quoteIdentifier(composite.name)}`;
       } else {
         resolved =
           this.dialect.typeMap.get(normalized) || field.type.toUpperCase();

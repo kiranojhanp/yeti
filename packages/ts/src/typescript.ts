@@ -8,6 +8,7 @@ import {
   pascalCase,
   propertyName,
   renderJsDoc,
+  tsBaseType,
   tsFieldType,
 } from "./utils";
 
@@ -39,6 +40,58 @@ export function generateTypes(
       }
 
       lines.push(`export type ${name} = ${values};`, "");
+    }
+  }
+
+  for (const namespace of ast) {
+    for (const type of namespace.types ?? []) {
+      const name =
+        names.types.get(`${namespace.name}.${type.name}`) ??
+        pascalCase(type.name);
+
+      if (type.docComment) {
+        lines.push(...renderJsDoc(type.docComment));
+      }
+
+      if (type.kind === "alias") {
+        const base = tsBaseType(
+          {
+            name: type.name,
+            type: type.type,
+            typeArgs: type.typeArgs,
+            isArray: type.isArray,
+            attributes: [],
+          },
+          namespace,
+          names
+        );
+        lines.push(`export type ${name} = ${base};`, "");
+        continue;
+      }
+
+      const container = {
+        name: type.name,
+        fields: type.fields,
+        attributes: [],
+      };
+
+      lines.push(`export interface ${name} {`);
+      for (const field of type.fields) {
+        if (field.docComment) {
+          lines.push(
+            ...renderJsDoc(field.docComment).map((line) => `  ${line}`)
+          );
+        }
+        lines.push(
+          `  ${propertyName(field.name)}: ${tsFieldType(
+            container,
+            field,
+            namespace,
+            names
+          )};`
+        );
+      }
+      lines.push("}", "");
     }
   }
 
