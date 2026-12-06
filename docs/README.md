@@ -5,18 +5,20 @@ Pick the task you want to do. Each guide is self-contained. The root
 
 ## Start here
 
-| If you want to…                                      | Read                                  |
-| ---------------------------------------------------- | ------------------------------------- |
-| Build from source and generate your first schema     | [Getting started](getting-started.md) |
-| Learn the syntax, types, attributes, and nullability | [Language](language.md)               |
-| Look up a command, option, or exit code              | [CLI](cli.md)                         |
-| Choose a database and see what each dialect supports | [Dialects](dialects.md)               |
-| Turn an existing database into a `.yeti` schema      | [Introspection](introspection.md)     |
-| Generate SQL to move between two schemas             | [Diffing](diffing.md)                 |
-| Generate TypeScript interfaces or Zod schemas        | [TypeScript and Zod](typescript.md)   |
-| Add a transform, validation rule, or extra SQL       | [Plugins](plugins.md)                 |
-| Set up VS Code, an LSP client, or Monaco             | [Editor setup](editor.md)             |
-| Understand the packages and extension points         | [Architecture](architecture.md)       |
+| If you want to…                                       | Read                                  |
+| ----------------------------------------------------- | ------------------------------------- |
+| Build from source and generate your first schema      | [Getting started](getting-started.md) |
+| Learn the syntax, types, attributes, and nullability  | [Language](language.md)               |
+| Look up a command, option, or exit code               | [CLI](cli.md)                         |
+| Choose a database and see what each dialect supports  | [Dialects](dialects.md)               |
+| Turn an existing database into a `.yeti` schema       | [Introspection](introspection.md)     |
+| Generate SQL to move between two schemas              | [Diffing](diffing.md)                 |
+| Generate TypeScript interfaces or Zod schemas         | [TypeScript and Zod](typescript.md)   |
+| Add a transform, validation rule, or extra SQL        | [Plugins](plugins.md)                 |
+| Set up VS Code, an LSP client, or Monaco              | [Editor setup](editor.md)             |
+| Understand the packages and extension points          | [Architecture](architecture.md)       |
+| See how Yeti compares with Prisma, DBML, and ZenStack | [Comparison](comparison.md)           |
+| See the plan for closing language gaps                | [Roadmap](roadmap.md)                 |
 
 ## Task recipes
 
@@ -37,6 +39,8 @@ Pick the task you want to do. Each guide is self-contained. The root
 - [Language](language.md) — grammar-level reference for files, entities, fields, attributes, and enums.
 - [Dialects](dialects.md) — type mapping and feature differences for PostgreSQL, MySQL, SQLite, and SQL Server.
 - [Architecture](architecture.md) — package map, parse/generate pipeline, extension points, and tests.
+- [Comparison](comparison.md) — Yeti vs Prisma, DBML, and ZenStack.
+- [Roadmap](roadmap.md) — phased plan for closing the language gaps.
 - Package READMEs — the API surface of each package lives next to its code under [`packages/`](../packages).
 
 ## Project

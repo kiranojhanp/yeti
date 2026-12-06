@@ -1,0 +1,339 @@
+# Language roadmap
+
+This is the plan for closing the gaps in [Yeti compared to Prisma, DBML, and
+ZenStack](comparison.md). It is ordered so each phase leaves the schema language
+usable and testable.
+
+The roadmap is intentionally ambitious. A phase is done only when the feature
+works through the whole pipeline:
+
+1. Parser and AST
+2. Validator
+3. Formatter
+4. Every applicable generator
+5. TypeScript and Zod output
+6. Introspection and diff, where the database can represent it
+7. LSP and Monaco completions
+8. Docs and a CLI example
+9. Tests, including a cross-dialect conformance fixture
+
+## Principles
+
+- Keep existing schemas working. Prefer additive syntax.
+- Prefer attributes over new block types unless the feature needs a body.
+- DDL first. Application-only metadata should not emit invalid SQL.
+- When a dialect cannot represent a feature, emit a diagnostic instead of
+  silently dropping it.
+- Do not add a feature to the parser without adding it to the formatter and
+  validator in the same change.
+- Every new keyword or attribute needs a completion entry.
+
+## Phase 0 — Foundations
+
+- [x] Document the comparison and this roadmap.
+- [ ] Add a `docs/conformance/` fixture set with one schema per feature.
+- [ ] Add a shared `feature-support` matrix used by docs and diagnostics.
+- [ ] Decide the deprecation policy for syntax changes before 1.0.
+
+## Phase 1 — Database fidelity
+
+These features are additive and do not require changing the entity/field model.
+
+### 1.1 Enum member mapping and notes (done)
+
+Status: implemented for `@map` and `@note`. Physical values are used by all four
+generators, the formatter round-trips member attributes, TypeScript/Zod keep the
+logical name, and the diff compares physical values. Database comments on
+individual enum values are not emitted because the supported engines do not
+provide them.
+
+```yeti
+enum role:
+  member
+  admin @map('ADMIN') @note('Full access')
+  editor @map('EDT')
+```
+
+- AST: add `Enum.members` with `name`, `map`, `note`, attributes, and location.
+  Keep `values` as the logical-name array for compatibility.
+- Formatter: render `@map` and `@note` on enum members and preserve comments.
+- Generators: use `map ?? name` for PostgreSQL, MySQL, SQLite `CHECK`, and SQL
+  Server `CHECK`. Notes stay schema documentation; no supported engine has
+  comments on individual enum values.
+- TypeScript/Zod: use logical names.
+- Diff: compare physical enum values, not logical names.
+- Introspection: enum labels come back as logical names; no map is inferred.
+- Validation: duplicate logical names, duplicate physical values, and attributes
+  not allowed on enum members.
+
+### 1.2 Named constraints and index options
+
+```yeti
+entity posts @index(author_id, created_at, name: 'posts_author_created_idx', type: hash):
+  id: serial @pk
+  email: varchar(255)! @unique(name: 'users_email_key')
+  total: numeric(12, 2)! @check('total >= 0', name: 'total_positive')
+```
+
+Start with `name` and `map`. Then add:
+
+- `type`: PostgreSQL `hash`, `gin`, `gist`, `brin`, `spgist`; MySQL index type
+  where supported.
+- `sort`: `asc`, `desc`.
+- `length`: prefix length for MySQL and SQL Server.
+- `clustered`: SQL Server.
+- `where`: partial index SQL.
+- `expression`: expression index SQL.
+
+Each option must be validated per dialect and reported when unsupported. Diff
+must use the physical names when dropping or renaming constraints/indexes.
+
+### 1.3 Native type attributes
+
+```yeti
+price: decimal(10, 2) @db.Decimal(10, 2)
+name: text @db.VarChar(255)
+created_at: timestamp @db.Timestamptz(3)
+```
+
+- Parser: allow dotted attribute names such as `@db.VarChar`.
+- Validator: only allow native types when the selected dialect understands them;
+  otherwise warn and fall back to the logical type.
+- Generators: use the native type as the column type. Preserve the logical type
+  for TypeScript/Zod and for other dialects.
+- Formatter: round-trip dotted attribute names.
+- Introspection: optionally emit native types for PostgreSQL and SQL Server.
+
+### 1.4 Doc comments and multiline notes
+
+```yeti
+/// Application users.
+entity users:
+  /// Login email.
+  email: varchar(255)! @note('''Shown on the profile page.''')
+```
+
+- Parser: support `///` doc comments on namespaces, entities, enums, enum
+  members, fields, and entity attributes.
+- AST: add `docComment` to declarations. Keep `#` comments as non-doc comments.
+- Generators: doc comments become notes/comments where the dialect supports
+  them. They never change SQL semantics.
+- Formatter: preserve doc comments and triple-quoted notes.
+- TypeScript/Zod: emit JSDoc from doc comments and `@note`.
+- LSP: hover shows doc comments.
+
+### 1.5 Lifecycle and generated defaults
+
+```yeti
+entity users:
+  id: uuid! @id @onCreate(uuid())
+  created_at: timestamp! @default(now())
+  updated_at: timestamp! @updatedAt
+```
+
+- Add `@onCreate`, `@onUpdate`, `@updatedAt`, `cuid()`, `nanoid()`, `ulid()`,
+  `uuid()`, `dbgenerated()`, and `env()` as known attributes/functions.
+- DDL: `@default(now())` stays a database default. `@onCreate`/`@onUpdate` are
+  application metadata; emit them in generated TypeScript or a comment, not in
+  DDL. `@updatedAt` needs a per-dialect trigger strategy, or a diagnostic saying
+  it is application-managed.
+- Validation: reject `@onCreate` on list fields, duplicate `@onUpdate`, and
+  generated values on unsupported types.
+- Introspection: never invents `@onCreate`/`@onUpdate`; only DB defaults survive.
+
+### 1.6 Validation attributes
+
+```yeti
+entity users:
+  email: varchar(255)! @email
+  password: varchar(100)! @length(8, 100)
+  age: integer @gte(0) @lte(120)
+  handle: varchar(32)! @regex('^[a-z0-9_]+$')
+```
+
+- Add `@length`, `@email`, `@url`, `@uuid`, `@regex`, `@startsWith`, `@endsWith`,
+  `@contains`, `@gt`, `@gte`, `@lt`, `@lte`, `@trim`, `@lower`, `@upper`,
+  `@date`, `@time`, `@datetime`, and `@phone`.
+- Validator: enforce target types (string, number, list) and required params.
+- Zod: append the matching Zod methods before `.nullable()`.
+- TypeScript: no type change, but emit JSDoc and optional branded types later.
+- DDL: validation is application-level; do not emit checks unless the user asks
+  for `@check`.
+- LSP/Monaco: completion and hover.
+
+## Phase 2 — Reuse and views
+
+### 2.1 Partials and mixins
+
+```yeti
+partial timestamps:
+  created_at: timestamp! @default(now())
+  updated_at: timestamp! @updatedAt
+
+entity users:
+  id: serial @pk
+  email: varchar(255)! @unique
+  ~timestamps
+```
+
+- Parser: a `partial` declaration and `~name` inclusion in entities.
+- Validation: no recursive partials, no duplicate fields after expansion, and no
+  partials inside partials that cause cycles.
+- Generators: expand before generation. The AST can keep both the inclusion and
+  the expanded fields, or the project loader can expand.
+- Formatter: preserve `~name` lines.
+- Diff/introspection: expanded fields are indistinguishable from written fields.
+
+### 2.2 Type aliases and composite types
+
+```yeti
+type email = varchar(255)
+type address:
+  street: text
+  city: text
+  postal_code: varchar(16)
+```
+
+- Type aliases resolve during validation and generation.
+- Composite types map to PostgreSQL `CREATE TYPE`; other dialects emit a
+  diagnostic or flatten into JSON/text only when explicitly asked.
+- TypeScript/Zod: aliases become named types; composite types become objects.
+- Introspection: PostgreSQL composite types map back; other dialects do not.
+
+### 2.3 Views
+
+```yeti
+view active_users:
+  sql('''
+    SELECT * FROM app.users WHERE active
+  ''')
+```
+
+- A view is DDL, so it needs a body or a reference to an existing view.
+- Prefer explicit `sql('...')` for generated views and a `view name @map('...')`
+  form for introspecting existing views.
+- Add a dialect capability flag: PostgreSQL, MySQL, SQLite, and SQL Server all
+  support views, but the body syntax is the user's responsibility.
+- TypeScript/Zod: treat views as read-only entities.
+
+## Phase 3 — Relational model
+
+This is the biggest structural change. It should land after partials and
+metadata, because relations need reusable field bundles and doc comments.
+
+### 3.1 Relation fields and back-relations
+
+```yeti
+entity posts:
+  id: serial @pk
+  author_id: integer! @fk(> users.id, onDelete: cascade)
+  author: users @relation('PostAuthor', from: author_id, references: id)
+
+entity users:
+  id: serial @pk
+  posts: posts[] @relation('PostAuthor')
+```
+
+- A field with `@relation` is not a column. Generators skip it.
+- The scalar FK remains the source of truth for DDL.
+- Validation: relation names pair both sides, targets exist, and `from` matches a
+  field on the current entity.
+- TypeScript: relation fields become optional properties.
+- Zod: relation fields need `z.lazy()` for cycles; add them only when requested.
+- Diff: ignore relation fields.
+- Introspection: add back-relations from foreign keys.
+
+### 3.2 Composite foreign keys
+
+```yeti
+entity order_items:
+  order_id: integer!
+  product_id: integer!
+  @fk(> orders.(id, region))
+```
+
+- Parser: allow tuple targets after `>`.
+- Validation: column count and types must match.
+- Generators: emit composite foreign keys.
+- Diff: compare composite FK signatures.
+- Introspection: PostgreSQL, MySQL, and SQL Server already expose composite FKs.
+
+### 3.3 Implicit many-to-many
+
+```yeti
+entity posts:
+  tags: tags[] @manyToMany
+
+entity tags:
+  posts: posts[] @manyToMany
+```
+
+- Generate a join table named `posts_tags` unless `@map` or `through` overrides
+  it.
+- Allow an explicit `through` entity when the join table needs extra columns.
+- Validation: both sides agree on the relation name and target.
+- Diff: create/drop the join table and its indexes.
+
+### 3.4 Relation metadata
+
+- Relation `map` for the foreign-key constraint name.
+- Referential actions on both sides.
+- Self-relations with names.
+- `@relation` fields in TypeScript/Zod.
+
+## Phase 4 — Application semantics
+
+These features move Yeti closer to ZenStack. They are optional for a DDL tool,
+but useful if `yeti types` is meant to feed an application.
+
+- [ ] Access policies: `@@allow`, `@@deny`, `@@auth`, `auth()`.
+- [ ] RLS policies and role blocks for PostgreSQL.
+- [ ] `@@validate` and validation functions.
+- [ ] Computed fields: `@computed`.
+- [ ] Typed JSON: `type` + `@json`.
+- [ ] Procedures and functions: `function`, `procedure`, mutation procedures.
+- [ ] Custom attributes: `attribute` declarations with typed params.
+- [ ] `@ignore`, `@omit`, `@sensitive`.
+
+Each feature needs a clear answer to: does it generate DDL, TypeScript/Zod, or
+only metadata? A feature that generates nothing must say so in docs.
+
+## Phase 5 — Documentation and visual metadata
+
+DBML is ahead here. Adopt the parts that improve the schema file:
+
+- [ ] Project block with note and database type.
+- [ ] Table groups with notes and colors.
+- [ ] Rich metadata blocks and `@@meta`/`@meta`.
+- [ ] Dependency declarations (`dep`) for data pipelines.
+- [ ] Example records for fixtures and docs.
+- [ ] Sticky notes, colors, and diagram views.
+- [ ] Table aliases.
+
+These should not change generated DDL. They feed docs, diagrams, and the
+playground.
+
+## Phase 6 — Tooling and conformance
+
+- [ ] Extend the formatter for every new construct.
+- [ ] Extend LSP completion, hover, symbols, and formatting.
+- [ ] Extend Monaco tokens and completions.
+- [ ] Extend the playground with the new examples.
+- [ ] Add cross-dialect conformance fixtures under `docs/conformance/`.
+- [ ] Add a “what this dialect can represent” diagnostic for every feature.
+- [ ] Publish a migration guide for schema authors.
+- [ ] Keep the comparison table current.
+
+## Suggested first release slice
+
+If the work is split into releases, start with:
+
+1. Enum member mapping and notes. (done)
+2. Named constraints and index `name`/`map`.
+3. Validation attributes in Zod.
+4. Doc comments and multiline notes.
+5. Partials.
+
+That gives authors immediate wins without changing the relational model. Then
+land relation fields, composite FKs, and implicit many-to-many as the next
+release.
