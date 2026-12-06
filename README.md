@@ -28,8 +28,9 @@
 - **Type arguments and arrays** — `numeric(10, 2)`, `text[]`
 - **Physical name mapping** — `@map` for tables and columns
 - **Documentation notes** — `@note` emits PostgreSQL comments
-- **CLI** — generate, validate, parse, and diff schemas
-- **VS Code integration** — syntax highlighting for `.yeti` files
+- **CLI** — generate, validate, pull, and diff schemas
+- **VS Code integration** — language server for syntax highlighting, diagnostics, completion, and rename
+- **Playground** — edit schemas and see live SQL for all four dialects in the browser
 
 ---
 

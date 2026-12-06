@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useActiveSection } from "@/hooks/use-active-section";
 import { navbarContent, siteLinks } from "@/content/site-content";
@@ -12,6 +13,8 @@ export function Navbar() {
   const [navbarHeight, setNavbarHeight] = useState(0);
   const activeSection = useActiveSection(navbarHeight);
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const isPlayground = pathname === navbarContent.playgroundLink.href;
 
   useEffect(() => {
     const nav = navRef.current;
@@ -57,7 +60,7 @@ export function Navbar() {
           {navbarContent.navLinks.map(({ label, href, id }) => {
             const isActive = activeSection === id;
             return (
-              <a
+              <SectionNavLink
                 key={href}
                 href={href}
                 className={cn(
@@ -66,12 +69,21 @@ export function Navbar() {
                 )}
               >
                 {label}
-              </a>
+              </SectionNavLink>
             );
           })}
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href={navbarContent.playgroundLink.href}
+            className={cn(
+              "hidden text-sm transition-colors md:inline",
+              isPlayground ? "font-medium text-foreground" : "link-subtle"
+            )}
+          >
+            {navbarContent.playgroundLink.label}
+          </Link>
           <a
             href={siteLinks.github}
             target="_blank"
@@ -119,26 +131,62 @@ export function Navbar() {
         )}
       >
         <div className="flex flex-col gap-4 px-5 py-4 sm:px-6">
+          <Link
+            href={navbarContent.playgroundLink.href}
+            onClick={() => setMenuOpen(false)}
+            className={cn(
+              "text-sm transition-colors",
+              isPlayground ? "font-medium text-foreground" : "link-subtle"
+            )}
+          >
+            {navbarContent.playgroundLink.label}
+          </Link>
           {navbarContent.navLinks.map(({ label, href, id }) => {
             const isActive = activeSection === id;
             return (
-              <a
+              <SectionNavLink
                 key={href}
                 href={href}
-                onClick={() => {
-                  setMenuOpen(false);
-                }}
+                onClick={() => setMenuOpen(false)}
                 className={cn(
                   "text-sm transition-colors",
                   isActive ? "font-medium text-foreground" : "link-subtle"
                 )}
               >
                 {label}
-              </a>
+              </SectionNavLink>
             );
           })}
         </div>
       </div>
     </nav>
+  );
+}
+
+function SectionNavLink({
+  href,
+  className,
+  onClick,
+  children,
+}: {
+  href: string;
+  className?: string;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+
+  if (pathname === "/") {
+    return (
+      <a href={href} className={className} onClick={onClick}>
+        {children}
+      </a>
+    );
+  }
+
+  return (
+    <Link href={`/${href}`} className={className} onClick={onClick}>
+      {children}
+    </Link>
   );
 }

@@ -1,0 +1,70 @@
+import {
+  YetiParser,
+  type Namespace,
+  type YetiError,
+} from "@yeti/parse";
+import { MSSQLGenerator } from "@yeti/mssql-generator";
+import { MySQLGenerator } from "@yeti/mysql-generator";
+import { PostgresGenerator } from "@yeti/pg-generator";
+import { SQLiteGenerator } from "@yeti/sqlite-generator";
+import { validate } from "@yeti/validate";
+
+export const DIALECTS = [
+  { id: "postgres", label: "PostgreSQL", file: "postgres.sql" },
+  { id: "mysql", label: "MySQL", file: "mysql.sql" },
+  { id: "sqlite", label: "SQLite", file: "sqlite.sql" },
+  { id: "mssql", label: "SQL Server", file: "mssql.sql" },
+] as const;
+
+export type Dialect = (typeof DIALECTS)[number]["id"];
+
+export function isDialect(value: unknown): value is Dialect {
+  return DIALECTS.some((dialect) => dialect.id === value);
+}
+
+const generators: Record<
+  Dialect,
+  () => { generateSQL(ast: Namespace[]): string }
+> = {
+  postgres: () => new PostgresGenerator(),
+  mysql: () => new MySQLGenerator(),
+  sqlite: () => new SQLiteGenerator(),
+  mssql: () => new MSSQLGenerator(),
+};
+
+export interface CompileResult {
+  ast: Namespace[];
+  diagnostics: YetiError[];
+  sql: string;
+}
+
+export function compile(source: string, dialect: Dialect): CompileResult {
+  const { ast, errors } = new YetiParser(source).parse();
+  const diagnostics = [...errors, ...validate(ast)];
+
+  if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+    return { ast, diagnostics, sql: "" };
+  }
+
+  try {
+    return {
+      ast,
+      diagnostics,
+      sql: generators[dialect]().generateSQL(ast),
+    };
+  } catch (error) {
+    return {
+      ast,
+      diagnostics: [
+        ...diagnostics,
+        {
+          message:
+            error instanceof Error ? error.message : String(error),
+          severity: "error",
+          code: "GENERATE.ERROR",
+        },
+      ],
+      sql: "",
+    };
+  }
+}

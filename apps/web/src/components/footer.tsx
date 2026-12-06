@@ -80,6 +80,10 @@ export function Footer() {
               <Link key={link.name} href={link.href} className="link-subtle">
                 {link.name}
               </Link>
+            ) : link.href.startsWith("/") ? (
+              <Link key={link.name} href={link.href} className="link-subtle">
+                {link.name}
+              </Link>
             ) : (
               <a
                 key={link.name}

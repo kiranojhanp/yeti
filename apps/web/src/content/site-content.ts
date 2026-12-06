@@ -20,6 +20,10 @@ export const navbarContent = {
     { label: "Pricing", href: "#pricing", id: "pricing" },
     { label: "FAQ", href: "#faq", id: "faq" },
   ],
+  playgroundLink: {
+    label: "Playground",
+    href: "/playground",
+  },
 } as const;
 
 export const heroContent = {
@@ -328,6 +332,7 @@ export const footerContent = {
     { name: "GitHub", href: siteLinks.github },
     { name: "npm", href: siteLinks.npm },
     { name: "VS Code", href: siteLinks.vscode },
+    { name: "Playground", href: "/playground" },
     { name: "Features", href: "#features" },
     { name: "Pricing", href: "#pricing" },
     { name: "FAQ", href: "#faq" },

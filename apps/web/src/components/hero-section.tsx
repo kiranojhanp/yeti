@@ -1,4 +1,5 @@
 import { ArrowRight, Play } from "lucide-react";
+import Link from "next/link";
 import { DashboardMockup } from "./dashboard-mockup";
 import { heroContent } from "@/content/site-content";
 
@@ -60,6 +61,15 @@ export function HeroSection() {
             {heroContent.ctas.secondary.label}
           </a>
         </div>
+
+        <Link
+          href="/playground"
+          className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft transition-colors hover:text-foreground animate-fade-up"
+          style={{ animationDelay: "350ms" }}
+        >
+          Try the playground
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
 
       <div
