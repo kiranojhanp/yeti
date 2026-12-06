@@ -36,6 +36,7 @@
     "@yeti/diff": "*",
     "@yeti/format": "*",
     "@yeti/introspect": "*",
+    "@yeti/lsp": "*",
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",
     "@yeti/project": "*",

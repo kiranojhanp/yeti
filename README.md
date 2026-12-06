@@ -111,6 +111,9 @@ yeti validate schema.yeti
 # Print the parsed AST
 yeti parse schema.yeti
 
+# Start the language server on stdio
+yeti lsp
+
 # Format a schema
 yeti format schema.yeti --write
 yeti format schema.yeti --check

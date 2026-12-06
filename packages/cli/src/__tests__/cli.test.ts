@@ -126,6 +126,13 @@ describe("yeti CLI", () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("Unsupported dialect");
   });
+
+  it("exposes the lsp command", () => {
+    const result = run(["--help"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("lsp");
+  });
 });
 
 describe("yeti types", () => {

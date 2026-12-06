@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { runDiff } from "./commands/diff";
 import { runFormat } from "./commands/format";
 import { runGenerate } from "./commands/generate";
+import { runLsp } from "./commands/lsp";
 import { runParse } from "./commands/parse";
 import { runPull } from "./commands/pull";
 import type { PullOptions } from "./commands/pull";
@@ -74,6 +75,13 @@ program
       process.exitCode = runTypes(file, options);
     }
   );
+
+program
+  .command("lsp")
+  .description("Start the Yeti language server on stdio")
+  .action(() => {
+    runLsp();
+  });
 
 program
   .command("format <file>")
