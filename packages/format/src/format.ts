@@ -87,6 +87,7 @@ export function formatAst(ast: Namespace[]): string {
 
 function renderNamespace(namespace: Namespace): string {
   const lines: string[] = [];
+  lines.push(...renderDocComment(namespace.docComment, 0));
   lines.push(...renderComments(namespace.comments, 0));
   lines.push(
     `namespace ${renderIdentifier(namespace.name)}:${inline(
@@ -116,6 +117,7 @@ function renderNamespace(namespace: Namespace): string {
 
 function renderEnum(enumDef: Enum): string {
   const lines: string[] = [];
+  lines.push(...renderDocComment(enumDef.docComment, 2));
   lines.push(...renderComments(enumDef.comments, 2));
   lines.push(
     `  enum ${renderIdentifier(enumDef.name)}:${inline(enumDef.headerComment)}`
@@ -126,9 +128,10 @@ function renderEnum(enumDef: Enum): string {
       member.attributes ?? [],
       ENUM_MEMBER_ATTRIBUTE_ORDER
     )
-      .map(renderAttribute)
+      .map((attribute) => renderAttribute(attribute, 4))
       .join(" ");
 
+    lines.push(...renderDocComment(member.docComment, 4));
     lines.push(...renderComments(enumDef.valueComments?.[index], 4));
     lines.push(
       `    ${renderIdentifier(member.name)}${
@@ -146,13 +149,14 @@ function renderEnum(enumDef: Enum): string {
 
 function renderEntity(entity: Entity): string {
   const lines: string[] = [];
+  lines.push(...renderDocComment(entity.docComment, 2));
   lines.push(...renderComments(entity.comments, 2));
 
   const attributes = sortAttributes(
     entity.attributes ?? [],
     ENTITY_ATTRIBUTE_ORDER
   )
-    .map(renderAttribute)
+    .map((attribute) => renderAttribute(attribute, 2))
     .join(" ");
 
   lines.push(
@@ -162,6 +166,7 @@ function renderEntity(entity: Entity): string {
   );
 
   for (const field of entity.fields) {
+    lines.push(...renderDocComment(field.docComment, 4));
     lines.push(...renderComments(field.comments, 4));
     lines.push(
       `    ${renderField(entity, field)}${inline(field.trailingComment)}`
@@ -186,7 +191,7 @@ function renderField(entity: Entity, field: Field): string {
       ? "!"
       : "";
   const attributes = sortAttributes(field.attributes, FIELD_ATTRIBUTE_ORDER)
-    .map(renderAttribute)
+    .map((attribute) => renderAttribute(attribute, 4))
     .join(" ");
 
   return `${renderIdentifier(field.name)}: ${renderIdentifier(
@@ -194,24 +199,42 @@ function renderField(entity: Entity, field: Field): string {
   )}${typeArguments}${array}${notNull}${attributes ? ` ${attributes}` : ""}`;
 }
 
-function renderAttribute(attribute: Attribute): string {
+function renderAttribute(attribute: Attribute, indent = 0): string {
   if (!attribute.params || attribute.params.length === 0) {
     return `@${attribute.name}`;
   }
 
   const name = attribute.name.toLowerCase();
   const params = attribute.params.map((param, index) =>
-    renderAttributeParam(name, param, attribute.paramKinds?.[index])
+    renderAttributeParam(name, param, attribute.paramKinds?.[index], indent)
   );
 
   return `@${attribute.name}(${params.join(", ")})`;
 }
 
+function renderDocComment(text: string | undefined, indent: number): string[] {
+  if (!text) return [];
+
+  return text
+    .split("\n")
+    .map((line) => `${" ".repeat(indent)}///${line ? ` ${line}` : ""}`);
+}
+
 function renderAttributeParam(
   attributeName: string,
   param: string,
-  kind?: AttributeParamKind
+  kind?: AttributeParamKind,
+  indent = 0
 ): string {
+  if (kind === "string" && param.includes("\n")) {
+    const innerIndent = " ".repeat(indent + 2);
+    const inner = param
+      .split("\n")
+      .map((line) => `${innerIndent}${line}`)
+      .join("\n");
+    return `'''\n${inner}\n${" ".repeat(indent)}'''`;
+  }
+
   const option = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]*)$/);
   const optionAttributes = new Set([
     "fk",
@@ -342,5 +365,10 @@ function renderIdentifier(name: string): string {
 }
 
 function quoteString(value: string): string {
-  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+  return `'${value
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/\t/g, "\\t")}'`;
 }

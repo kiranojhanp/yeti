@@ -122,3 +122,37 @@ describe("completion", () => {
     expect(labels).toContain("app.users.id");
   });
 });
+
+describe("doc comments", () => {
+  it("includes doc comments in symbols", () => {
+    const source = `/// App.
+namespace app:
+  /// Users.
+  entity users:
+    /// Email.
+    email: varchar
+
+  /// Roles.
+  enum role:
+    /// Admin.
+    admin
+`;
+    const { ast, errors } = new YetiParser(source).parse();
+    expect(errors).toEqual([]);
+
+    const symbols = collectSymbols(ast);
+
+    expect(symbols.find((symbol) => symbol.name === "users")?.docComment).toBe(
+      "Users."
+    );
+    expect(symbols.find((symbol) => symbol.name === "email")?.docComment).toBe(
+      "Email."
+    );
+    expect(symbols.find((symbol) => symbol.name === "role")?.docComment).toBe(
+      "Roles."
+    );
+    expect(symbols.find((symbol) => symbol.name === "admin")?.docComment).toBe(
+      "Admin."
+    );
+  });
+});

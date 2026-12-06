@@ -28,9 +28,7 @@ describe("TypeScript generation", () => {
   it("generates interfaces, enums, nullability, arrays, and notes", () => {
     const output = generateTypes(ast(schema));
 
-    expect(output).toContain(
-      'export type Status = "active" | "inactive";'
-    );
+    expect(output).toContain('export type Status = "active" | "inactive";');
     expect(output).toContain("/** Application users */");
     expect(output).toContain("export interface Users {");
     expect(output).toContain("/** Login name */");
@@ -106,9 +104,7 @@ describe("Zod generation", () => {
     expect(output).toContain("tags: z.array(z.string()).nullable(),");
     expect(output).toContain("metadata: z.unknown().nullable(),");
     expect(output).toContain("created_at: z.string(),");
-    expect(output).toContain(
-      "export type Users = z.infer<typeof Users>;"
-    );
+    expect(output).toContain("export type Users = z.infer<typeof Users>;");
   });
 
   it("uses namespace-prefixed enum references", () => {
@@ -126,9 +122,42 @@ namespace auth:
 `)
     );
 
-    expect(output).toContain(
-      'export const AppStatus = z.enum(["active"]);'
-    );
+    expect(output).toContain('export const AppStatus = z.enum(["active"]);');
     expect(output).toContain("status: AppStatus.nullable(),");
+  });
+});
+
+describe("doc comments", () => {
+  const schema = `/// Application schema.
+namespace app:
+  /// Application users.
+  /// One row per person.
+  entity users:
+    /// Login email.
+    email: varchar!
+
+  /// Access roles.
+  enum role:
+    admin
+`;
+
+  it("emits JSDoc in TypeScript output", () => {
+    const output = generateTypes(ast(schema));
+
+    expect(output).toContain("/** Access roles. */");
+    expect(output).toContain(
+      "/**\n * Application users.\n * One row per person.\n */"
+    );
+    expect(output).toContain("  /** Login email. */");
+  });
+
+  it("emits JSDoc in Zod output", () => {
+    const output = generateZod(ast(schema));
+
+    expect(output).toContain("/** Access roles. */");
+    expect(output).toContain(
+      "/**\n * Application users.\n * One row per person.\n */"
+    );
+    expect(output).toContain("  /** Login email. */");
   });
 });

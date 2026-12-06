@@ -116,7 +116,12 @@ created_at: timestamp @db.Timestamptz(3)
 - Introspection: optionally emit native types for PostgreSQL and SQL Server.
   (remaining)
 
-### 1.4 Doc comments and multiline notes
+### 1.4 Doc comments and multiline notes (done)
+
+Status: `///` doc comments attach to namespaces, entities, enums, enum members,
+and fields. Triple-quoted strings work for multiline notes. Doc comments feed
+LSP hover, TypeScript/Zod JSDoc, and SQL comments on PostgreSQL, MySQL, and SQL
+Server. Doc comments on entity attributes remain out of scope.
 
 ```yeti
 /// Application users.
@@ -126,13 +131,14 @@ entity users:
 ```
 
 - Parser: support `///` doc comments on namespaces, entities, enums, enum
-  members, fields, and entity attributes.
+  members, and fields. (done)
 - AST: add `docComment` to declarations. Keep `#` comments as non-doc comments.
+  (done)
 - Generators: doc comments become notes/comments where the dialect supports
-  them. They never change SQL semantics.
-- Formatter: preserve doc comments and triple-quoted notes.
-- TypeScript/Zod: emit JSDoc from doc comments and `@note`.
-- LSP: hover shows doc comments.
+  them. They never change SQL semantics. (done)
+- Formatter: preserve doc comments and triple-quoted notes. (done)
+- TypeScript/Zod: emit JSDoc from doc comments and `@note`. (done)
+- LSP: hover shows doc comments. (done)
 
 ### 1.5 Lifecycle and generated defaults
 

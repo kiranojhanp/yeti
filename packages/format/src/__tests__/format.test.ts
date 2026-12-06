@@ -159,6 +159,46 @@ namespace app:
     expect(formatSource(source).code).toBe(expected);
   });
 
+  it("formats doc comments and multiline notes", () => {
+    const source = `/// Application schema.
+namespace app:
+  /// Users.
+  entity users:
+    /// Login email.
+    email: varchar @note('''
+      Line one.
+      Line two.
+    ''')
+
+  /// Roles.
+  enum role:
+    /// Full access.
+    admin
+`;
+
+    const expected = `/// Application schema.
+namespace app:
+
+  /// Roles.
+  enum role:
+    /// Full access.
+    admin
+
+  /// Users.
+  entity users:
+    /// Login email.
+    email: varchar @note('''
+      Line one.
+      Line two.
+    ''')
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
+
   it("handles empty input", () => {
     expect(formatSource("").code).toBe("");
   });

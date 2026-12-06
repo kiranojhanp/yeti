@@ -221,3 +221,54 @@ describe("native type attributes", () => {
     expect(field?.attributes[0]?.params).toEqual(["12", "4"]);
   });
 });
+
+describe("doc comments and multiline strings", () => {
+  const source = `/// Application schema.
+namespace app:
+  /// Users.
+  entity users:
+    /// Login email.
+    email: varchar @note('''
+      Line one.
+      Line two.
+    ''')
+
+  /// Roles.
+  enum role:
+    /// Full access.
+    admin
+`;
+
+  test("attaches doc comments to declarations", () => {
+    const { ast, errors } = new YetiParser(source).parse();
+    expect(errors).toEqual([]);
+
+    const namespace = ast[0]!;
+    const entity = namespace.entities[0]!;
+    const enumDef = namespace.enums[0]!;
+
+    expect(namespace.docComment).toBe("Application schema.");
+    expect(entity.docComment).toBe("Users.");
+    expect(entity.fields[0]?.docComment).toBe("Login email.");
+    expect(enumDef.docComment).toBe("Roles.");
+    expect(enumDef.members?.[0]?.docComment).toBe("Full access.");
+  });
+
+  test("normalizes a triple-quoted note", () => {
+    const { ast, errors } = new YetiParser(source).parse();
+    expect(errors).toEqual([]);
+
+    expect(ast[0]?.entities[0]?.fields[0]?.attributes[0]?.params[0]).toBe(
+      "Line one.\nLine two."
+    );
+  });
+
+  test("keeps hash comments as regular comments", () => {
+    const { ast, errors } = new YetiParser(
+      "namespace app:\n  # regular\n  entity users:\n    id: serial @pk\n"
+    ).parse();
+    expect(errors).toEqual([]);
+    expect(ast[0]?.entities[0]?.docComment).toBeUndefined();
+    expect(ast[0]?.entities[0]?.comments?.[0]?.text).toBe("regular");
+  });
+});

@@ -89,6 +89,10 @@ export const Question = createToken({ name: "Question", pattern: /\?/ });
 export const Bang = createToken({ name: "Bang", pattern: /!/ });
 
 // Literals
+export const MultilineStringLiteral = createToken({
+  name: "MultilineStringLiteral",
+  pattern: /'''[\s\S]*?'''/,
+});
 export const StringLiteral = createToken({
   name: "StringLiteral",
   pattern: /'((?:[^'\\]|\\.)*)'/,
@@ -103,6 +107,11 @@ export const UrlLiteral = createToken({
 });
 
 // Comments & Whitespace
+export const DocComment = createToken({
+  name: "DocComment",
+  pattern: /\/\/\/[^\n\r]*/,
+  group: "comments",
+});
 export const Comment = createToken({
   name: "Comment",
   pattern: /#[^\n\r]*/,
@@ -118,6 +127,7 @@ export const WhiteSpace = createToken({
 // Token List (Order matters!)
 export const allTokens = [
   WhiteSpace,
+  DocComment,
   Comment,
   NamespaceKeyword,
   EntityKeyword,
@@ -137,6 +147,7 @@ export const allTokens = [
   Slash,
   Question,
   Bang,
+  MultilineStringLiteral,
   StringLiteral,
   NumberLiteral,
   UrlLiteral,
@@ -265,6 +276,7 @@ export class YetiCstParser extends CstParser {
 
   public parsedParam = this.RULE("parsedParam", () => {
     this.OR([
+      { ALT: () => this.CONSUME(MultilineStringLiteral) },
       { ALT: () => this.CONSUME(StringLiteral) },
       { ALT: () => this.CONSUME(True) },
       { ALT: () => this.CONSUME(False) },
@@ -373,6 +385,27 @@ function unescapeString(raw: string): string {
         return escape;
     }
   });
+}
+
+function normalizeMultilineString(raw: string): string {
+  let inner = raw.slice(3, -3);
+
+  if (inner.startsWith("\r\n")) inner = inner.slice(2);
+  else if (inner.startsWith("\n")) inner = inner.slice(1);
+
+  if (inner.endsWith("\r\n")) inner = inner.slice(0, -2);
+  else if (inner.endsWith("\n")) inner = inner.slice(0, -1);
+
+  const lines = inner.split(/\r?\n/);
+  const indents = lines
+    .filter((line) => line.trim().length > 0)
+    .map((line) => line.match(/^[ \t]*/)?.[0].length ?? 0);
+  const indent = indents.length > 0 ? Math.min(...indents) : 0;
+
+  return lines
+    .map((line) => line.slice(Math.min(indent, line.length)))
+    .join("\n")
+    .trimEnd();
 }
 
 function tokenLocation(token?: IToken): Location | undefined {
@@ -571,6 +604,7 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (children.Colon?.[0] && children.Identifier?.[0]) {
       return "keyValue";
     }
+    if (children.MultilineStringLiteral?.[0]) return "string";
     if (children.StringLiteral?.[0]) return "string";
     if (children.UrlLiteral?.[0]) return "string";
     if (children.NumberLiteral?.[0]) return "number";
@@ -606,6 +640,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
       return `${key}: ${value}`;
     }
 
+    if (ctx.MultilineStringLiteral?.[0]) {
+      return normalizeMultilineString(ctx.MultilineStringLiteral[0].image);
+    }
     if (ctx.StringLiteral?.[0]) {
       return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
     }
@@ -664,7 +701,25 @@ interface CommentTarget {
   endColumn: number;
   leading: (comment: CommentNode) => void;
   inline: (comment: CommentNode) => void;
+  doc?: (comment: CommentNode) => void;
   namespace: Namespace;
+}
+
+function docSetter(
+  set: (value: string) => void
+): (comment: CommentNode) => void {
+  let value = "";
+  let lastLine: number | undefined;
+
+  return (comment) => {
+    const line = comment.loc?.startLine ?? 0;
+    value =
+      value && lastLine === line - 1
+        ? `${value}\n${comment.text}`
+        : comment.text;
+    lastLine = line;
+    set(value);
+  };
 }
 
 function attachComments(
@@ -707,11 +762,22 @@ function attachComments(
   );
 
   for (const token of tokens) {
+    const isDoc = token.image.startsWith("///");
     const comment: CommentNode = {
-      text: token.image.replace(/^#\s?/, "").trimEnd(),
+      text: isDoc
+        ? token.image.replace(/^\/\/\/\s?/, "").trimEnd()
+        : token.image.replace(/^#\s?/, "").trimEnd(),
       loc: tokenLocation(token),
     };
     const line = token.startLine ?? 0;
+
+    if (isDoc && !isInlineComment(token, lines)) {
+      const next = targets.find((target) => target.startLine > line);
+      if (next?.doc) {
+        next.doc(comment);
+        continue;
+      }
+    }
 
     if (isInlineComment(token, lines)) {
       findInlineTarget(targets, token)?.inline(comment);
@@ -754,6 +820,9 @@ function namespaceTarget(namespace: Namespace): CommentTarget {
         namespace.trailingComments.push(comment);
       }
     },
+    doc: docSetter((value) => {
+      namespace.docComment = value;
+    }),
     namespace,
   };
 }
@@ -779,6 +848,9 @@ function entityTarget(namespace: Namespace, entity: Entity): CommentTarget {
         entity.trailingComments.push(comment);
       }
     },
+    doc: docSetter((value) => {
+      entity.docComment = value;
+    }),
     namespace,
   };
 }
@@ -804,6 +876,9 @@ function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
         enumDef.trailingComments.push(comment);
       }
     },
+    doc: docSetter((value) => {
+      enumDef.docComment = value;
+    }),
     namespace,
   };
 }
@@ -828,6 +903,9 @@ function fieldTarget(
     inline: (comment) => {
       field.trailingComment = comment;
     },
+    doc: docSetter((value) => {
+      field.docComment = value;
+    }),
     namespace,
   };
 }
@@ -866,6 +944,10 @@ function enumValueTarget(
     inline: (comment) => {
       ensureTrailing()[index] = comment;
     },
+    doc: docSetter((value) => {
+      const member = enumDef.members?.[index];
+      if (member) member.docComment = value;
+    }),
     namespace,
   };
 }

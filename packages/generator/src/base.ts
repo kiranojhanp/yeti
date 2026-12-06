@@ -283,7 +283,8 @@ export abstract class BaseSQLGenerator {
       const qTable = this.dialect.quoteIdentifier(
         this.physicalTableName(entity)
       );
-      const tableNote = this.getAttributeParam(entity.attributes, "note");
+      const tableNote =
+        this.getAttributeParam(entity.attributes, "note") ?? entity.docComment;
 
       if (tableNote) {
         statements.push(
@@ -292,7 +293,8 @@ export abstract class BaseSQLGenerator {
       }
 
       for (const field of entity.fields) {
-        const fieldNote = this.getAttributeParam(field.attributes, "note");
+        const fieldNote =
+          this.getAttributeParam(field.attributes, "note") ?? field.docComment;
         if (!fieldNote) continue;
 
         const qField = this.dialect.quoteIdentifier(

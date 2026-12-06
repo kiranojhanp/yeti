@@ -46,7 +46,8 @@ export class MySQLGenerator extends BaseSQLGenerator {
       definition = super.generateColumnDefinition(field);
     }
 
-    const note = getAttributeParam(field.attributes, "note");
+    const note =
+      getAttributeParam(field.attributes, "note") ?? field.docComment;
     if (note) {
       definition += ` COMMENT ${quoteString(note)}`;
     }
@@ -56,7 +57,8 @@ export class MySQLGenerator extends BaseSQLGenerator {
 
   protected createTable(entity: Entity): string {
     const sql = super.createTable(entity);
-    const note = getAttributeParam(entity.attributes, "note");
+    const note =
+      getAttributeParam(entity.attributes, "note") ?? entity.docComment;
 
     return note
       ? sql.replace(/;\s*$/, ` COMMENT = ${quoteString(note)};`)

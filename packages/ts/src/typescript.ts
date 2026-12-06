@@ -3,9 +3,9 @@ import type { GenerateOptions } from "./types";
 import {
   attrParam,
   buildTypeNames,
-  escapeComment,
   pascalCase,
   propertyName,
+  renderJsDoc,
   tsFieldType,
 } from "./utils";
 
@@ -31,6 +31,10 @@ export function generateTypes(
           ? enumDef.values.map((value) => JSON.stringify(value)).join(" | ")
           : "never";
 
+      if (enumDef.docComment) {
+        lines.push(...renderJsDoc(enumDef.docComment));
+      }
+
       lines.push(`export type ${name} = ${values};`, "");
     }
   }
@@ -40,18 +44,19 @@ export function generateTypes(
       const name =
         names.entities.get(`${namespace.name}.${entity.name}`) ??
         pascalCase(entity.name);
-      const note = attrParam(entity.attributes, "note");
+      const note = entity.docComment ?? attrParam(entity.attributes, "note");
 
       if (note) {
-        lines.push(`/** ${escapeComment(note)} */`);
+        lines.push(...renderJsDoc(note));
       }
 
       lines.push(`export interface ${name} {`);
 
       for (const field of entity.fields) {
-        const fieldNote = attrParam(field.attributes, "note");
+        const fieldNote =
+          field.docComment ?? attrParam(field.attributes, "note");
         if (fieldNote) {
-          lines.push(`  /** ${escapeComment(fieldNote)} */`);
+          lines.push(...renderJsDoc(fieldNote).map((line) => `  ${line}`));
         }
 
         lines.push(

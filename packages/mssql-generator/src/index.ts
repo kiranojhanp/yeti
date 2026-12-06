@@ -64,14 +64,16 @@ export class MSSQLGenerator extends BaseSQLGenerator {
 
     for (const entity of namespace.entities) {
       const table = this.physicalTableName(entity);
-      const tableNote = getAttributeParam(entity.attributes, "note");
+      const tableNote =
+        getAttributeParam(entity.attributes, "note") ?? entity.docComment;
 
       if (tableNote) {
         statements.push(extendedPropertyStatement(tableNote, schema, table));
       }
 
       for (const field of entity.fields) {
-        const note = getAttributeParam(field.attributes, "note");
+        const note =
+          getAttributeParam(field.attributes, "note") ?? field.docComment;
         if (!note) continue;
 
         statements.push(

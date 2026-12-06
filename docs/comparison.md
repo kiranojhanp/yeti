@@ -31,7 +31,7 @@ close the gaps.
 | Named constraints and checks                                     | Partial |          Yes          |         Yes          |              Yes              |
 | Field-level checks                                               |   No    |        Partial        |         Yes          |              No               |
 | Enum member values / mapping / notes                             | Partial |          Yes          |         Yes          |              Yes              |
-| Doc comments / multiline notes                                   | Partial |          Yes          |         Yes          |              Yes              |
+| Doc comments / multiline notes                                   |   Yes   |          Yes          |         Yes          |              Yes              |
 | Project / groups / metadata / dependencies / records             |   No    |          No           |         Yes          |            Partial            |
 | Lifecycle defaults (`@updatedAt`, `@onCreate`, `@onUpdate`, IDs) | Partial |          Yes          |          No          |              Yes              |
 | Validation attributes                                            |   No    |          No           |     Checks only      |              Yes              |

@@ -54,7 +54,7 @@ bun run yeti format schema.yeti --write
 
 ## Comments
 
-Comments start with `#` and run to the end of the line.
+Normal comments start with `#` and run to the end of the line.
 
 ```yeti
 # Application tables
@@ -65,6 +65,35 @@ namespace app:
 
 The formatter preserves full-line comments and inline comments on namespaces,
 entities, enums, enum values, fields, and import lines.
+
+### Doc comments
+
+A line starting with `///` is a doc comment for the next declaration. Doc
+comments are available on namespaces, entities, enums, enum members, and fields.
+
+```yeti
+/// Application users.
+entity users:
+  /// Login email.
+  email: varchar(255)!
+```
+
+Doc comments flow into LSP hover and generated TypeScript/Zod JSDoc. Consecutive
+`///` lines join with newlines. A blank line starts a new doc block.
+
+### Multiline notes
+
+Use a triple-quoted string for a note that spans lines:
+
+```yeti
+email: varchar(255)! @note('''
+  Shown on the profile page.
+  Used for sign-in.
+''')
+```
+
+The parser removes the outer delimiters and common indentation. The formatter
+preserves the multiline form.
 
 ## Namespaces
 

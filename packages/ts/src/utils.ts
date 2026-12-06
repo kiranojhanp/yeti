@@ -75,9 +75,7 @@ export function attrParam(
 }
 
 export function hasAttr(field: Field, name: string): boolean {
-  return field.attributes.some(
-    (attr) => attr.name.toLowerCase() === name
-  );
+  return field.attributes.some((attr) => attr.name.toLowerCase() === name);
 }
 
 export function isNotNull(entity: Entity, field: Field): boolean {
@@ -91,15 +89,10 @@ export function isNotNull(entity: Entity, field: Field): boolean {
 }
 
 export function propertyName(name: string): string {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)
-    ? name
-    : JSON.stringify(name);
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSON.stringify(name);
 }
 
-export function buildTypeNames(
-  ast: Namespace[],
-  prefix: boolean
-): TypeNames {
+export function buildTypeNames(ast: Namespace[], prefix: boolean): TypeNames {
   const entities = new Map<string, string>();
   const enums = new Map<string, string>();
 
@@ -124,10 +117,7 @@ export function buildTypeNames(
   return { entities, enums };
 }
 
-export function findEnum(
-  namespace: Namespace,
-  type: string
-): Enum | undefined {
+export function findEnum(namespace: Namespace, type: string): Enum | undefined {
   return namespace.enums.find(
     (enumDef) => enumDef.name.toLowerCase() === type.toLowerCase()
   );
@@ -219,4 +209,14 @@ export function zodFieldType(
 
 export function escapeComment(value: string): string {
   return value.replace(/\*\//g, "* /");
+}
+
+export function renderJsDoc(text: string): string[] {
+  const lines = text.split("\n");
+
+  if (lines.length === 1) {
+    return [`/** ${escapeComment(lines[0]!)} */`];
+  }
+
+  return ["/**", ...lines.map((line) => ` * ${escapeComment(line)}`), " */"];
 }

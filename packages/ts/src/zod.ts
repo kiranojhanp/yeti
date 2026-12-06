@@ -3,9 +3,9 @@ import type { GenerateOptions } from "./types";
 import {
   attrParam,
   buildTypeNames,
-  escapeComment,
   pascalCase,
   propertyName,
+  renderJsDoc,
   zodFieldType,
 } from "./utils";
 
@@ -34,6 +34,10 @@ export function generateZod(
         continue;
       }
 
+      if (enumDef.docComment) {
+        lines.push(...renderJsDoc(enumDef.docComment));
+      }
+
       const values = enumDef.values
         .map((value) => JSON.stringify(value))
         .join(", ");
@@ -46,18 +50,19 @@ export function generateZod(
       const name =
         names.entities.get(`${namespace.name}.${entity.name}`) ??
         pascalCase(entity.name);
-      const note = attrParam(entity.attributes, "note");
+      const note = entity.docComment ?? attrParam(entity.attributes, "note");
 
       if (note) {
-        lines.push(`/** ${escapeComment(note)} */`);
+        lines.push(...renderJsDoc(note));
       }
 
       lines.push(`export const ${name} = z.object({`);
 
       for (const field of entity.fields) {
-        const fieldNote = attrParam(field.attributes, "note");
+        const fieldNote =
+          field.docComment ?? attrParam(field.attributes, "note");
         if (fieldNote) {
-          lines.push(`  /** ${escapeComment(fieldNote)} */`);
+          lines.push(...renderJsDoc(fieldNote).map((line) => `  ${line}`));
         }
 
         lines.push(
@@ -70,11 +75,7 @@ export function generateZod(
         );
       }
 
-      lines.push(
-        "});",
-        `export type ${name} = z.infer<typeof ${name}>;`,
-        ""
-      );
+      lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
     }
   }
 

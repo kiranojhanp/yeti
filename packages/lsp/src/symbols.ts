@@ -1,4 +1,5 @@
 import type { Location, Namespace } from "@yeti/parse";
+import { getEnumMembers } from "@yeti/parse";
 
 export type YetiSymbolKind =
   | "namespace"
@@ -11,6 +12,7 @@ export interface YetiSymbol {
   kind: YetiSymbolKind;
   name: string;
   detail?: string;
+  docComment?: string;
   loc?: Location;
   namespace: string;
   entity?: string;
@@ -29,15 +31,18 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
     symbols.push({
       kind: "namespace",
       name: namespace.name,
+      docComment: namespace.docComment,
       loc: namespace.loc,
       namespace: namespace.name,
     });
 
     for (const enumDef of namespace.enums) {
+      const members = getEnumMembers(enumDef);
       symbols.push({
         kind: "enum",
         name: enumDef.name,
         detail: enumDef.values.join(" | "),
+        docComment: enumDef.docComment,
         loc: enumDef.loc,
         namespace: namespace.name,
       });
@@ -46,6 +51,7 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
         symbols.push({
           kind: "enumValue",
           name: value,
+          docComment: members[index]?.docComment,
           loc: enumDef.valueLocs?.[index],
           namespace: namespace.name,
           enumName: enumDef.name,
@@ -57,6 +63,7 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
       symbols.push({
         kind: "entity",
         name: entity.name,
+        docComment: entity.docComment,
         loc: entity.loc,
         namespace: namespace.name,
       });
@@ -66,6 +73,7 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
           kind: "field",
           name: field.name,
           detail: field.type,
+          docComment: field.docComment,
           loc: field.loc,
           namespace: namespace.name,
           entity: entity.name,
@@ -83,10 +91,7 @@ export function findSymbolAt(
   column: number
 ): YetiSymbol | undefined {
   return symbols
-    .filter(
-      (symbol) =>
-        symbol.loc && contains(symbol.loc, line, column)
-    )
+    .filter((symbol) => symbol.loc && contains(symbol.loc, line, column))
     .sort((a, b) => area(a.loc!) - area(b.loc!))[0];
 }
 
@@ -120,9 +125,7 @@ export function wordAt(
     end += 1;
   }
 
-  return start === end
-    ? null
-    : { word: text.slice(start, end), start, end };
+  return start === end ? null : { word: text.slice(start, end), start, end };
 }
 
 export function toLspRange(loc: Location): LspRange {
@@ -138,11 +141,7 @@ export function toLspRange(loc: Location): LspRange {
   };
 }
 
-function contains(
-  loc: Location,
-  line: number,
-  column: number
-): boolean {
+function contains(loc: Location, line: number, column: number): boolean {
   if (line < loc.startLine || line > loc.endLine) return false;
   if (line === loc.startLine && column < loc.startColumn) return false;
   if (line === loc.endLine && column > loc.endColumn) return false;
@@ -151,7 +150,6 @@ function contains(
 
 function area(loc: Location): number {
   return (
-    (loc.endLine - loc.startLine) * 10_000 +
-    (loc.endColumn - loc.startColumn)
+    (loc.endLine - loc.startLine) * 10_000 + (loc.endColumn - loc.startColumn)
   );
 }

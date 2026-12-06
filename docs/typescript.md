@@ -13,6 +13,7 @@ share one source of truth between DDL and application code.
 - [Enums](#enums)
 - [Multiple namespaces](#multiple-namespaces)
 - [Zod schemas](#zod-schemas)
+- [Doc comments](#doc-comments)
 - [Options](#options)
 
 ## Generate types
@@ -195,6 +196,29 @@ export type Users = z.infer<typeof Users>;
 Nullable fields become `.nullable()`. Arrays become `z.array(...)`. JSON and
 unknown types become `z.unknown()`. Binary fields become
 `z.instanceof(Uint8Array)`.
+
+## Doc comments
+
+`///` doc comments and `@note(...)` become JSDoc. Doc comments take precedence
+when both are present.
+
+```yeti
+/// Application users.
+entity users:
+  /// Login email.
+  email: varchar(255)!
+```
+
+```ts
+/** Application users. */
+export interface Users {
+  /** Login email. */
+  email: string;
+}
+```
+
+Consecutive `///` lines become multi-line JSDoc. Enum doc comments are attached
+to the generated enum type.
 
 ## Options
 

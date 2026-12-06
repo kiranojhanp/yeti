@@ -142,6 +142,7 @@ bun run yeti format schema.yeti --write
 | Add a check                       | `@check('total >= 0')`                                    |
 | Map a physical name               | `@map('users_tbl')` on an entity or field                 |
 | Add a note                        | `@note('Customer invoices')`                              |
+| Document a declaration            | `/// Login email.`                                        |
 | Split the schema across files     | `use * from './base'`                                     |
 
 Indentation is for humans. Yeti is whitespace-insensitive; the formatter applies two-space indentation for you.

@@ -55,9 +55,7 @@ export function startServer(
   };
 
   documents.onDidOpen((event) => validateDocument(event.document));
-  documents.onDidChangeContent((event) =>
-    validateDocument(event.document)
-  );
+  documents.onDidChangeContent((event) => validateDocument(event.document));
   documents.onDidClose((event) => {
     connection.sendDiagnostics({
       uri: event.document.uri,
@@ -131,10 +129,7 @@ export function startServer(
     if (!word) return null;
 
     const parsed = new YetiParser(text).parse();
-    const symbol = findSymbolByName(
-      collectSymbols(parsed.ast),
-      word.word
-    );
+    const symbol = findSymbolByName(collectSymbols(parsed.ast), word.word);
 
     if (!symbol?.loc) return null;
 
@@ -216,8 +211,7 @@ export function startServer(
             uri: document.uri,
             range: toLspRange(symbol.loc!),
           },
-          containerName:
-            symbol.entity ?? symbol.enumName ?? symbol.namespace,
+          containerName: symbol.entity ?? symbol.enumName ?? symbol.namespace,
         })
       );
   });
@@ -229,18 +223,27 @@ export function startServer(
 }
 
 function hoverMarkdown(symbol: YetiSymbol): string {
+  let base: string;
+
   switch (symbol.kind) {
     case "namespace":
-      return `namespace \`${symbol.name}\``;
+      base = `namespace \`${symbol.name}\``;
+      break;
     case "entity":
-      return `entity \`${symbol.name}\``;
+      base = `entity \`${symbol.name}\``;
+      break;
     case "enum":
-      return `enum \`${symbol.name}\`\n\n${symbol.detail ?? ""}`;
+      base = `enum \`${symbol.name}\`\n\n${symbol.detail ?? ""}`;
+      break;
     case "enumValue":
-      return `enum value \`${symbol.enumName}.${symbol.name}\``;
+      base = `enum value \`${symbol.enumName}.${symbol.name}\``;
+      break;
     case "field":
-      return `field \`${symbol.entity}.${symbol.name}\`: \`${symbol.detail}\``;
+      base = `field \`${symbol.entity}.${symbol.name}\`: \`${symbol.detail}\``;
+      break;
   }
+
+  return symbol.docComment ? `${base}\n\n---\n\n${symbol.docComment}` : base;
 }
 
 function symbolKind(kind: YetiSymbol["kind"]): SymbolKind {

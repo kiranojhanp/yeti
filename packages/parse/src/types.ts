@@ -27,6 +27,7 @@ export type Namespace = {
   name: string;
   entities: Entity[];
   enums: Enum[];
+  docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
   trailingComments?: Comment[];
@@ -37,6 +38,7 @@ export type Entity = {
   name: string;
   fields: Field[];
   attributes?: Attribute[];
+  docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
   trailingComments?: Comment[];
@@ -52,6 +54,7 @@ export type Field = {
   isArray?: boolean;
   nullability?: Nullability;
   attributes: Attribute[];
+  docComment?: string;
   comments?: Comment[];
   trailingComment?: Comment;
   loc?: Location;
@@ -85,6 +88,7 @@ export type EnumMember = {
   /** Documentation note attached to the member. */
   note?: string;
   attributes: Attribute[];
+  docComment?: string;
   loc?: Location;
 };
 
@@ -94,6 +98,7 @@ export type Enum = {
   /** Member details. Older ASTs may omit this; use `getEnumMembers`. */
   members?: EnumMember[];
   valueLocs?: (Location | undefined)[];
+  docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
   valueComments?: Comment[][];
