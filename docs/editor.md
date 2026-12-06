@@ -1,0 +1,126 @@
+# Editor setup
+
+Yeti ships three editor surfaces: a VS Code extension, a language server for any
+LSP client, and Monaco tokens for browser editors. The
+[playground](https://kiranojhanp.github.io/yeti/playground/) uses the same parser
+and generators in the browser.
+
+## Contents
+
+- [VS Code](#vs-code)
+- [Language server](#language-server)
+- [Monaco](#monaco)
+- [Playground](#playground)
+- [What the language server provides](#what-the-language-server-provides)
+
+## VS Code
+
+Install the extension from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin).
+
+The extension activates when you open a `.yeti` file. It provides:
+
+- Syntax highlighting
+- Diagnostics from the parser and validator
+- Completion for keywords, types, attributes, entities, enums, and foreign-key
+  targets
+- Hover information
+- Go to definition
+- Rename symbol
+- Document symbols
+- Formatting
+- A **Generate SQL** command
+
+The extension starts a bundled language server. It does not need the CLI on your
+`PATH`, and it does not run a separate process for each command.
+
+## Language server
+
+Start the server on stdio:
+
+```bash
+bun run yeti lsp
+```
+
+Use it from any editor that speaks the Language Server Protocol. Point the
+client at the command and use `yeti` as the language ID for `.yeti` files.
+
+The server is also available as a binary from the `@yeti/lsp` package:
+
+```bash
+yeti-lsp
+```
+
+## Monaco
+
+`@yeti/monaco` exports plain objects that work with `monaco-editor`,
+`@monaco-editor/react`, or any wrapper:
+
+```ts
+import * as monaco from "monaco-editor";
+import {
+  yetiLanguage,
+  yetiLanguageConfiguration,
+  yetiMonarchLanguage,
+} from "@yeti/monaco";
+
+monaco.languages.register(yetiLanguage);
+monaco.languages.setMonarchTokensProvider(yetiLanguage.id, yetiMonarchLanguage);
+monaco.languages.setLanguageConfiguration(
+  yetiLanguage.id,
+  yetiLanguageConfiguration
+);
+```
+
+The package has no dependency on Monaco, so it does not add Monaco to your
+bundle. The playground registers the same tokens and adds a completion provider
+for keywords, types, and attributes.
+
+If you use `@monaco-editor/react`, call the registration in `beforeMount`:
+
+```tsx
+<Editor
+  language="yeti"
+  beforeMount={(monaco) => {
+    monaco.languages.register(yetiLanguage);
+    monaco.languages.setMonarchTokensProvider(
+      yetiLanguage.id,
+      yetiMonarchLanguage
+    );
+  }}
+/>
+```
+
+## Playground
+
+The [playground](https://kiranojhanp.github.io/yeti/playground/) runs the parser,
+validator, and all four generators in the browser. It supports:
+
+- Live SQL for PostgreSQL, MySQL, SQLite, and SQL Server
+- Inline diagnostics
+- A JSON AST view
+- Formatting
+- Copy and download
+- Shareable links that encode the schema and dialect
+
+The source is in [`apps/web`](../apps/web) under
+`src/components/playground`.
+
+## What the language server provides
+
+| Feature          | Details                                                  |
+| ---------------- | -------------------------------------------------------- |
+| Diagnostics      | Parser and semantic validator                            |
+| Formatting       | Canonical formatter with comment preservation            |
+| Completion       | Keywords, types, attributes, entities, enums, FK targets |
+| Hover            | Entity, enum, field, and enum-value information          |
+| Definition       | Jump to a symbol definition                              |
+| Prepare rename   | Check that the symbol can be renamed                     |
+| Rename           | Workspace edit for the current document                  |
+| Document symbols | Namespaces, entities, fields, enums, and enum values     |
+
+The VS Code extension and the playground both use the same core packages, so a
+schema that validates cleanly in one validates cleanly in the other.
+
+See the [`@yeti/lsp` README](../packages/lsp/README.md) and
+[`@yeti/monaco` README](../packages/monaco/README.md) for the package APIs.

@@ -1,0 +1,280 @@
+# Architecture
+
+This guide is for people working on Yeti itself. If you only want to use the
+tool, start with [Getting started](getting-started.md) or the
+[CLI reference](cli.md).
+
+## Contents
+
+- [Repository layout](#repository-layout)
+- [The pipeline](#the-pipeline)
+- [Parsing](#parsing)
+- [Validation](#validation)
+- [Generation](#generation)
+- [Multi-file projects](#multi-file-projects)
+- [Plugins](#plugins)
+- [Introspection](#introspection)
+- [Diffing](#diffing)
+- [Editor tooling](#editor-tooling)
+- [Tests](#tests)
+- [Build and packaging](#build-and-packaging)
+- [Adding a dialect](#adding-a-dialect)
+- [Adding a CLI command](#adding-a-cli-command)
+
+## Repository layout
+
+The repo is a Bun workspace with `apps/*` and `packages/*`.
+
+| Package                  | Responsibility                                       |
+| ------------------------ | ---------------------------------------------------- |
+| `@yeti/parse`            | Lexer, CST parser, AST, comments, source locations   |
+| `@yeti/validate`         | Semantic checks on the AST                           |
+| `@yeti/generator`        | `BaseSQLGenerator`, `SQLDialect`, `TemplateProvider` |
+| `@yeti/pg-generator`     | PostgreSQL dialect and templates                     |
+| `@yeti/mysql-generator`  | MySQL dialect and templates                          |
+| `@yeti/sqlite-generator` | SQLite dialect and templates                         |
+| `@yeti/mssql-generator`  | SQL Server dialect and templates                     |
+| `@yeti/project`          | Multi-file import resolution                         |
+| `@yeti/format`           | Comment-preserving formatter                         |
+| `@yeti/introspect`       | Database catalogs to AST                             |
+| `@yeti/diff`             | PostgreSQL and SQLite schema diffing                 |
+| `@yeti/ts`               | TypeScript and Zod generation                        |
+| `@yeti/plugins`          | Plugin hooks and composition                         |
+| `@yeti/lsp`              | Language server                                      |
+| `@yeti/monaco`           | Monarch tokens and language configuration            |
+| `@yeti/cli`              | The `yeti` command                                   |
+| `yeti-vscode-plugin`     | VS Code extension                                    |
+| `apps/web`               | Marketing site and playground                        |
+
+`packages/typescript-config` holds the shared `tsconfig` base. It is internal.
+
+## The pipeline
+
+```text
+entry file
+   |
+   v
+@yeti/project  ->  @yeti/parse  ->  AST
+                                      |
+                                      v
+                              @yeti/validate
+                                      |
+                                      v
+                              @yeti/plugins (transform + validate)
+                                      |
+                     +----------------+----------------+
+                     |                |                |
+                     v                v                v
+                  generators        @yeti/diff      @yeti/ts
+                     |                |                |
+                     v                v                v
+                    SQL          migration SQL    types / Zod
+```
+
+The CLI wires these steps together. The packages do not depend on the CLI, so
+you can use any stage on its own.
+
+## Parsing
+
+`@yeti/parse` uses [Chevrotain](https://chevrotain.io/). The lexer produces
+tokens with source locations. The CST parser uses error recovery so one syntax
+mistake does not hide the rest of the file. The visitor turns the CST into a
+typed AST:
+
+```ts
+interface Namespace {
+  name: string;
+  entities: Entity[];
+  enums: Enum[];
+  comments?: Comment[];
+  loc?: Location;
+}
+
+interface Entity {
+  name: string;
+  fields: Field[];
+  attributes?: Attribute[];
+  loc?: Location;
+}
+
+interface Field {
+  name: string;
+  type: string;
+  typeArgs?: string[];
+  isArray?: boolean;
+  nullability?: "nullable" | "not_null";
+  attributes: Attribute[];
+  loc?: Location;
+}
+```
+
+Attributes carry a `paramKinds` array parallel to `params`. The kind (`string`,
+`number`, `boolean`, `null`, `identifier`, `reference`, `expression`,
+`keyValue`) lets generators keep `@default('42')` and `@default(42)` different.
+
+Whitespace is skipped by the lexer. The structure comes from keywords and
+punctuation, not indentation. Comments are attached to AST nodes after parsing
+using their line numbers.
+
+## Validation
+
+`@yeti/validate` walks the AST and returns diagnostics with `code`, `severity`,
+`message`, and `loc`. It checks duplicates, types, attributes, foreign keys,
+referential actions, composite constraints, nullability conflicts, empty enums,
+and primary-key rules. Unknown types are warnings so native database types pass.
+
+The CLI treats any error-severity diagnostic as a finding and exits `3`.
+
+## Generation
+
+`BaseSQLGenerator` owns the traversal. A dialect supplies two pieces:
+
+```ts
+interface SQLDialect {
+  name: string;
+  typeMap: Map<string, string>;
+  quoteIdentifier(id: string): string;
+  serialType: string;
+  supportsArrays: boolean;
+  generateConstraint(attr: Attribute, fieldType: string): string | null;
+}
+
+interface TemplateProvider {
+  schema(namespace: string): string;
+  enum(namespace: string, name: string, values: string): string;
+  table(namespace: string, name: string, columns: string): string;
+  index(namespace: string, tableName: string, columns: string[]): string;
+  uniqueIndex(namespace: string, tableName: string, fieldName: string): string;
+  foreignKey(params: FKParams): string;
+}
+```
+
+The base class handles ordering, foreign keys, indexes, comments, enum lookup,
+and physical names. The dialect handles SQL syntax. This is the same split DBML
+uses between a model exporter and a dialect exporter.
+
+Each generator extends `BaseSQLGenerator` and can override hooks:
+
+```ts
+class SQLiteGenerator extends BaseSQLGenerator {
+  protected supportsEnums(): boolean {
+    return false;
+  }
+
+  protected createTable(entity: Entity): string {
+    // SQLite needs inline foreign keys and CHECK constraints.
+  }
+}
+```
+
+## Multi-file projects
+
+`@yeti/project` loads an entry file, resolves `use * from './base'` and
+`import './base'`, merges namespaces, and reports missing files and cycles as
+`PROJECT.*` diagnostics. All CLI commands accept the entry file.
+
+## Plugins
+
+`@yeti/plugins` exposes `definePlugin`, `applyAstPlugins`, and
+`applyGeneratePlugins`. Plugins run in order. `applyAstPlugins` returns the
+transformed AST and any plugin diagnostics; `applyGeneratePlugins` returns the
+final SQL. The CLI loads plugin modules with dynamic `import`, resolving relative
+paths from the working directory.
+
+This composes the way DBML output plugins and Prisma extension descriptors do:
+one small object, named hooks, deterministic order.
+
+## Introspection
+
+`@yeti/introspect` is driver-agnostic. Each introspector accepts a small
+interface instead of a concrete client:
+
+| Introspector         | Accepts                              | Used by          |
+| -------------------- | ------------------------------------ | ---------------- |
+| `introspectPostgres` | `query()` returning `{ rows }`       | `pg`, PGlite     |
+| `introspectSQLite`   | `prepare().all()`                    | `better-sqlite3` |
+| `introspectMySQL`    | `query()` returning `[rows, fields]` | `mysql2`         |
+| `introspectMSSQL`    | `query()` returning `{ recordset }`  | `mssql`          |
+
+The introspectors read catalog views, build the same AST types as the parser, and
+share helpers in `build.ts` for keys, indexes, and notes.
+
+## Diffing
+
+`@yeti/diff` has one differ per dialect:
+
+- `diffPostgres` emits in-place `ALTER` statements and diagnostics for enum
+  changes that cannot be done in place.
+- `diffSQLite` emits changes SQLite can perform and
+  `DIFF.SQLITE_REBUILD_REQUIRED` diagnostics for the rest.
+
+Both differ modules return a `DiffResult` with `statements` and `diagnostics`.
+Statements carry a `phase` for ordering and a `destructive` flag for the CLI gate.
+The differ never applies SQL.
+
+## Editor tooling
+
+`@yeti/lsp` wraps the parser, validator, formatter, and symbol index in a
+`vscode-languageserver` connection. The VS Code extension starts a bundled
+server through `vscode-languageclient`. `@yeti/monaco` exports plain Monarch
+tokens and language configuration; the playground registers them at runtime.
+
+## Tests
+
+Every package uses Vitest. The heavier integration tests use real engines:
+
+- PostgreSQL: PGlite for generation and diff application.
+- SQLite: `better-sqlite3` for generation and diff application.
+- MySQL and SQL Server introspection: fake queryables that return catalog rows.
+- CLI: spawns the built `dist/index.js` with Node, because `better-sqlite3` has
+  a Bun ABI mismatch in the test process.
+- LSP: exercises the server handlers and protocol conversions.
+
+Run the full suite from the repo root:
+
+```bash
+bun run test
+bun run check-types
+bun run build
+bun run lint
+```
+
+Turbo runs tests with `--concurrency 1` because the integration tests use shared
+resources.
+
+## Build and packaging
+
+Every published package builds with `tsup` to ESM, CommonJS, and declaration
+files. `turbo` runs `build`, `test`, `check-types`, and `lint` across the
+workspace. The CLI bundles its entry point; the VS Code extension bundles both
+the client and the language server so the VSIX has no runtime `node_modules`.
+
+The packages are pre-1.0 and not on npm yet. The release script is
+`bun run release`, which uses `bumpp` to bump versions, commit, tag, and push.
+
+## Adding a dialect
+
+1. Create `packages/<dialect>-generator` with the standard package files.
+2. Implement `SQLDialect` and `TemplateProvider`.
+3. Extend `BaseSQLGenerator` and override `supportsEnums`, `createTable`, or
+   `createForeignKeys` where the dialect needs it.
+4. Export the generator and dialect classes.
+5. Add generation tests covering types, defaults, keys, indexes, foreign keys,
+   enums, and comments.
+6. Add the package to the CLI dialect switch.
+7. Add an introspector if the database exposes a catalog you want to support.
+8. Add the package to the CI package-content check.
+9. Update [Dialects](dialects.md) and the root README.
+
+The base class does the traversal. The dialect should only contain SQL syntax.
+
+## Adding a CLI command
+
+1. Add `packages/cli/src/commands/<name>.ts` exporting a `run<Name>` function.
+2. Return one of the `EXIT` codes from `packages/cli/src/errors.ts`.
+3. Add the command and options in `packages/cli/src/index.ts`.
+4. Add a test in `packages/cli/src/__tests__/cli.test.ts`; the tests spawn the
+   built CLI, so run `bun run build` first or use `bun run test`.
+5. Document the command in [CLI](cli.md).
+
+See [Contributing](../CONTRIBUTING.md) for the full check list.

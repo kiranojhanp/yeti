@@ -1,0 +1,419 @@
+# Language
+
+A Yeti schema is a text file with a `.yeti` extension. It describes namespaces,
+entities, fields, enums, and the constraints between them. Yeti reads the file
+and produces an AST; generators turn that AST into SQL.
+
+## Contents
+
+- [File structure](#file-structure)
+- [Comments](#comments)
+- [Namespaces](#namespaces)
+- [Entities](#entities)
+- [Fields](#fields)
+- [Types](#types)
+- [Type arguments](#type-arguments)
+- [Arrays](#arrays)
+- [Nullability](#nullability)
+- [Defaults](#defaults)
+- [Field attributes](#field-attributes)
+- [Entity attributes](#entity-attributes)
+- [Physical names](#physical-names)
+- [Relationships](#relationships)
+- [Enums](#enums)
+- [Imports](#imports)
+- [Quoted identifiers and strings](#quoted-identifiers-and-strings)
+- [Validation rules](#validation-rules)
+- [Full example](#full-example)
+
+## File structure
+
+A file contains one or more namespaces. Each namespace contains entities and
+enums.
+
+```yeti
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+
+  enum role:
+    member
+    admin
+```
+
+Yeti is whitespace-insensitive. Indentation and line breaks do not change the
+parse. The formatter applies two spaces per level because that is easier to
+read:
+
+```bash
+bun run yeti format schema.yeti --write
+```
+
+## Comments
+
+Comments start with `#` and run to the end of the line.
+
+```yeti
+# Application tables
+namespace app:
+  entity users:
+    id: serial @pk  # stable identifier
+```
+
+The formatter preserves full-line comments and inline comments on namespaces,
+entities, enums, enum values, fields, and import lines.
+
+## Namespaces
+
+A namespace groups related entities. Generators use it as a database schema
+where the database supports one.
+
+```yeti
+namespace app:
+  entity users:
+    id: serial @pk
+```
+
+PostgreSQL, MySQL, and SQL Server emit the namespace as a schema. SQLite has no
+schemas, so the generator flattens namespaces and emits the name as a comment.
+
+## Entities
+
+An entity becomes a table. The body contains fields one per line, though line
+breaks are optional.
+
+```yeti
+entity users:
+  id: serial @pk
+  email: varchar(255)! @unique
+```
+
+Entity-level attributes go between the entity name and the colon:
+
+```yeti
+entity post_tags @primary_key(post_id, tag_id):
+  post_id: integer!
+  tag_id: integer!
+```
+
+## Fields
+
+A field has a name, a colon, a type, and optional modifiers:
+
+```yeti
+field_name: type
+field_name: type!
+field_name: type @attribute(...)
+```
+
+The order is fixed: type, type arguments, arrays, nullability marker, then
+attributes.
+
+```yeti
+scores: numeric(10, 2)[]!
+```
+
+## Types
+
+Yeti passes type names through to the generator. The dialect decides the final
+SQL type and diagnostics warn about names it does not recognize.
+
+| Group    | Type names                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Integers | `serial`, `bigserial`, `smallserial`, `integer`, `int`, `bigint`, `smallint`, `int2`, `int4`, `int8` |
+| Text     | `varchar`, `string`, `text`, `char`, `bpchar`, `uuid`, `xml`, `inet`, `cidr`, `macaddr`, `tsvector`  |
+| Time     | `timestamp`, `datetime`, `timestamptz`, `date`, `time`, `interval`                                   |
+| Boolean  | `boolean`, `bool`                                                                                    |
+| Numbers  | `float`, `float4`, `float8`, `real`, `double`, `decimal`, `numeric`, `money`                         |
+| JSON     | `json`, `jsonb`                                                                                      |
+| Binary   | `bytea`, `blob`                                                                                      |
+| Other    | `point`, plus any native type your database accepts                                                  |
+
+Unknown types are warnings, not errors, so database-specific types still pass:
+
+```yeti
+entity places:
+  id: serial @pk
+  location: geography
+```
+
+Type names are case-insensitive. Generators uppercase unknown names as a
+fallback; check the output for your dialect.
+
+## Type arguments
+
+Add arguments in parentheses:
+
+```yeti
+name: varchar(255)
+total: numeric(12, 2)
+```
+
+Arguments may be numbers or identifiers. The generator replaces its default
+argument list with the ones you provide.
+
+## Arrays
+
+Add `[]` after the type:
+
+```yeti
+tags: text[]
+scores: numeric(10, 2)[]
+```
+
+Arrays are supported by PostgreSQL only. MySQL, SQLite, and SQL Server
+generators stop with an error instead of emitting invalid SQL.
+
+## Nullability
+
+Fields are nullable by default. Mark a required field with `!`:
+
+```yeti
+email: varchar(255)!
+```
+
+Or use the attributes:
+
+```yeti
+email: varchar @not_null
+nickname: text @null
+```
+
+`?` is also accepted for an explicit nullable field:
+
+```yeti
+nickname: text?
+```
+
+Primary-key fields are treated as non-null in generated SQL and generated
+TypeScript even when you omit `!`. Adding both `!` and `@null` is a validation
+error (`VALIDATE.CONFLICTING_NULLABILITY`).
+
+## Defaults
+
+Use `@default(...)` with a literal or expression:
+
+```yeti
+role: role! @default('member')
+active: boolean! @default(true)
+attempts: integer! @default(0)
+uuid: uuid! @default(uuid())
+created_at: timestamp! @default(now())
+deleted_at: timestamp @default(null)
+```
+
+The parameter kind is preserved in the AST, so quoted and unquoted values stay
+different:
+
+| You write          | SQL default                                                                 |
+| ------------------ | --------------------------------------------------------------------------- |
+| `@default('42')`   | `DEFAULT '42'`                                                              |
+| `@default(42)`     | `DEFAULT 42`                                                                |
+| `@default('true')` | `DEFAULT 'true'`                                                            |
+| `@default(true)`   | `DEFAULT 1` (MySQL, SQLite, SQL Server) or `DEFAULT true` (PostgreSQL)      |
+| `@default(null)`   | `DEFAULT NULL`                                                              |
+| `@default(now())`  | `DEFAULT CURRENT_TIMESTAMP`, `DEFAULT GETDATE()`, or the dialect equivalent |
+
+`now()` and `uuid()` are translated per dialect. Other function calls are
+passed through.
+
+## Field attributes
+
+| Attribute              | Meaning               | Example                              |
+| ---------------------- | --------------------- | ------------------------------------ |
+| `@pk`                  | Primary key           | `id: serial @pk`                     |
+| `@unique`              | Unique constraint     | `email: varchar @unique`             |
+| `@index`               | Create an index       | `email: varchar @index`              |
+| `@default(...)`        | Default value         | `@default(now())`                    |
+| `@fk(...)`             | Foreign key           | `@fk(> users.id, onDelete: cascade)` |
+| `@map('...')`          | Physical column name  | `@map('email_address')`              |
+| `@note('...')`         | Documentation note    | `@note('Login email')`               |
+| `@not_null`            | Required field        | `@not_null`                          |
+| `@null`                | Explicitly nullable   | `@null`                              |
+| `@renamed_from('...')` | Rename hint for diffs | `@renamed_from('old_email')`         |
+
+## Entity attributes
+
+| Attribute              | Meaning                     | Example                         |
+| ---------------------- | --------------------------- | ------------------------------- |
+| `@primary_key(cols)`   | Composite primary key       | `@primary_key(post_id, tag_id)` |
+| `@unique(cols)`        | Composite unique constraint | `@unique(country, number)`      |
+| `@index(cols)`         | Composite index             | `@index(user_id, created_at)`   |
+| `@check('...')`        | Check constraint            | `@check('total >= 0')`          |
+| `@map('...')`          | Physical table name         | `@map('users_tbl')`             |
+| `@note('...')`         | Documentation note          | `@note('Customer invoices')`    |
+| `@renamed_from('...')` | Rename hint for diffs       | `@renamed_from('people')`       |
+
+Entity attributes cannot be used on fields, and field attributes cannot be used
+on entities. The validator reports `VALIDATE.ENTITY_ATTRIBUTE_ON_FIELD` and
+`VALIDATE.FIELD_ATTRIBUTE_ON_ENTITY`.
+
+## Physical names
+
+Use `@map` to keep a readable schema name while storing a different database
+name:
+
+```yeti
+entity users @map('users_tbl'):
+  id: serial @pk
+  email: varchar(255)! @map('email_address')
+```
+
+Generators use `users_tbl` and `email_address`; TypeScript output uses `users`
+and `email`. Introspection recovers physical names when the database exposes
+them.
+
+If you change an `@map` value, the differ treats it as a physical rename. Add
+`@renamed_from('<old physical name>')` so it emits a rename instead of a drop
+and create. See [Diffing](diffing.md#renames).
+
+## Relationships
+
+A foreign key points at a table and column:
+
+```yeti
+author_id: integer! @fk(> users.id)
+```
+
+Use a namespace when the target is in another namespace:
+
+```yeti
+author_id: integer! @fk(> auth.users.id)
+```
+
+Add referential actions as key/value options:
+
+```yeti
+author_id: integer! @fk(> users.id, onDelete: cascade, onUpdate: restrict)
+```
+
+Supported actions are `cascade`, `restrict`, `set null`, `set default`, and
+`no action` (underscores are accepted too: `set_null`).
+
+If you omit `onDelete`, generators emit `ON DELETE SET NULL`. Write the action
+you want explicitly.
+
+## Enums
+
+An enum lists values. Reference it by name from a field:
+
+```yeti
+namespace app:
+  entity users:
+    id: serial @pk
+    role: role! @default('member')
+
+  enum role:
+    member
+    editor
+    admin
+```
+
+Generators map enums to the closest native form:
+
+- PostgreSQL: `CREATE TYPE ... AS ENUM`
+- MySQL: inline `ENUM(...)`
+- SQLite: `TEXT` plus a `CHECK (column IN (...))`
+- SQL Server: `NVARCHAR(255)` plus a `CHECK (column IN (...))`
+
+Enum values must be unique. An empty enum is a validation error.
+
+## Imports
+
+Split a schema across files with `use * from`:
+
+```yeti
+# schema/main.yeti
+use * from './base'
+
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+```
+
+`import './base'` is also accepted. Paths are relative to the importing file and
+may omit the `.yeti` extension. Imported namespaces are merged. Missing files
+and cycles produce `PROJECT.IMPORT_NOT_FOUND` and `PROJECT.IMPORT_CYCLE`
+diagnostics. All CLI commands accept the entry file.
+
+## Quoted identifiers and strings
+
+Use double quotes when a name collides with a keyword or contains spaces:
+
+```yeti
+namespace app:
+  entity "user accounts":
+    id: serial @pk
+    "order": integer
+```
+
+Escape an embedded double quote by doubling it: `"say ""hi"""`.
+
+String literals use single quotes. These escapes are supported:
+
+```yeti
+@note('line one\nline two')
+@note('tab\there')
+@note('apostrophe: it\'s fine')
+@note('unicode: \u2728')
+```
+
+## Validation rules
+
+`yeti validate` runs the parser and the semantic checks. Common codes:
+
+| Code                                  | Meaning                                      |
+| ------------------------------------- | -------------------------------------------- |
+| `VALIDATE.DUPLICATE_ENTITY`           | Two entities share a name in a namespace     |
+| `VALIDATE.DUPLICATE_FIELD`            | Two fields share a name in an entity         |
+| `VALIDATE.DUPLICATE_ENUM`             | Two enums share a name                       |
+| `VALIDATE.DUPLICATE_ENUM_VALUE`       | An enum repeats a value                      |
+| `VALIDATE.UNKNOWN_TYPE`               | Warning: type is not in the known list       |
+| `VALIDATE.UNKNOWN_ATTRIBUTE`          | Attribute name is not recognized             |
+| `VALIDATE.MISSING_FK_REFERENCE`       | `@fk` has no `> table.column` target         |
+| `VALIDATE.UNKNOWN_FK_TARGET`          | Foreign-key target does not exist            |
+| `VALIDATE.UNKNOWN_FK_COLUMN`          | Foreign-key column does not exist            |
+| `VALIDATE.INVALID_REFERENTIAL_ACTION` | `onDelete`/`onUpdate` value is not valid     |
+| `VALIDATE.EMPTY_ENUM`                 | Enum has no values                           |
+| `VALIDATE.MULTIPLE_PRIMARY_KEYS`      | More than one primary key on an entity       |
+| `VALIDATE.UNKNOWN_COLUMN`             | A composite constraint names a missing field |
+
+Unknown types are warnings so native database types can pass. Everything else
+in the table is an error and makes the CLI exit with code `3`.
+
+## Full example
+
+```yeti
+# Blog schema
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique @note('Login email')
+    role: role! @default('member')
+    created_at: timestamp! @default(now())
+
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id, onDelete: cascade)
+    title: varchar(200)!
+    body: text
+    published_at: timestamp
+
+  entity tags:
+    id: serial @pk
+    name: varchar(64)! @unique
+
+  entity post_tags @primary_key(post_id, tag_id):
+    post_id: integer! @fk(> posts.id, onDelete: cascade)
+    tag_id: integer! @fk(> tags.id, onDelete: cascade)
+
+  enum role:
+    member
+    editor
+    admin
+```
+
+See [Dialects](dialects.md) for what each database does with this schema, and
+[TypeScript and Zod](typescript.md) for the generated type shapes.
