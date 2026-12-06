@@ -27,6 +27,7 @@
 - **Type arguments and arrays** — `numeric(10, 2)`, `text[]`
 - **Physical name mapping** — `@map` for tables and columns
 - **Documentation notes** — `@note` emits PostgreSQL comments
+- **CLI** — generate, validate, parse, and diff schemas
 - **VS Code integration** — syntax highlighting for `.yeti` files
 
 ---
@@ -80,6 +81,27 @@ namespace billing:
 - `@primary_key`, `@unique`, `@index`, `@check` on an entity — composite constraints
 - `@map` — physical table/column names
 - `@note` — emits `COMMENT ON` for PostgreSQL
+
+## CLI
+
+```bash
+# Generate PostgreSQL or SQLite DDL
+yeti generate schema.yeti --dialect postgres -o schema.sql
+
+# Validate a schema
+yeti validate schema.yeti
+
+# Print the parsed AST
+yeti parse schema.yeti
+
+# Produce a migration script between two schemas
+yeti diff old.yeti new.yeti -o 002_change.sql
+yeti diff old.yeti new.yeti --allow-destructive --transaction
+```
+
+`yeti diff` refuses destructive changes unless `--allow-destructive` is passed.
+Renames are explicit with `@renamed_from('old_name')` on an entity or field.
+The output is plain SQL, ready for a DbUp-style runner.
 
 ## Architecture & Workflow
 

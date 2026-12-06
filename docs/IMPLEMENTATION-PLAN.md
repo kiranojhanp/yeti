@@ -16,7 +16,9 @@ shippable, includes tests, and leaves the repo in a working state.
   complete with tests. Phase 4 (semantic validator, CLI integration, VS Code
   diagnostics) complete with tests. Phase 5 core language features (type
   arguments, arrays, nullability, composite constraints, `@map`, `@note`)
-  complete with tests; typed attribute params remain deferred.
+  complete with tests; typed attribute params remain deferred. Phase 6
+  (PostgreSQL schema diff, CLI `diff`, destructive gating, PGlite integration)
+  complete with tests; SQLite diff is deferred.
 
 ---
 

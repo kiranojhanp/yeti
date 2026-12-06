@@ -126,3 +126,86 @@ describe("yeti CLI", () => {
     expect(result.stderr).toContain("Unsupported dialect");
   });
 });
+
+describe("yeti diff", () => {
+  const oldSchema = join(dir, "diff-old.yeti");
+  const newSchema = join(dir, "diff-new.yeti");
+
+  writeFileSync(
+    oldSchema,
+    `namespace app:
+  entity users:
+    id: serial @pk
+`
+  );
+  writeFileSync(
+    newSchema,
+    `namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar
+`
+  );
+
+  it("emits additive changes", () => {
+    const result = run(["diff", oldSchema, newSchema]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADD COLUMN "email"');
+  });
+
+  it("refuses destructive changes by default", () => {
+    const destructiveOld = join(dir, "diff-destructive-old.yeti");
+    const destructiveNew = join(dir, "diff-destructive-new.yeti");
+
+    writeFileSync(
+      destructiveOld,
+      `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+`
+    );
+    writeFileSync(
+      destructiveNew,
+      `namespace app:
+  entity users:
+    id: serial @pk
+`
+    );
+
+    const result = run(["diff", destructiveOld, destructiveNew]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("Refusing destructive changes");
+  });
+
+  it("includes destructive changes with --allow-destructive", () => {
+    const destructiveOld = join(dir, "diff-destructive-old.yeti");
+    const destructiveNew = join(dir, "diff-destructive-new.yeti");
+
+    const result = run([
+      "diff",
+      destructiveOld,
+      destructiveNew,
+      "--allow-destructive",
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('DROP TABLE "app"."posts"');
+  });
+
+  it("wraps output in a transaction", () => {
+    const result = run([
+      "diff",
+      oldSchema,
+      newSchema,
+      "--transaction",
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("BEGIN;");
+    expect(result.stdout).toContain("COMMIT;");
+  });
+});
