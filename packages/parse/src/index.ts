@@ -9,6 +9,7 @@ export {
   EnumKeyword,
   True,
   False,
+  Null,
   Colon,
   LParen,
   RParen,
@@ -16,9 +17,21 @@ export {
   At,
   GreaterThan,
   Dot,
+  Slash,
   StringLiteral,
+  NumberLiteral,
+  QuotedIdentifier,
   Identifier,
   Comment,
 } from "./parse";
-export type { Attribute, Entity, Enum, Field, Namespace } from "./types";
+export type {
+  Attribute,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+  Location,
+  YetiError,
+  ParseResult,
+} from "./types";
 export type { IToken, CstNode } from "chevrotain";

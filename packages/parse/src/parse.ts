@@ -22,21 +22,53 @@ import {
 // 1. Token Definitions
 // -----------------
 
+// Identifier must be defined before tokens that use it as a `longer_alt`,
+// but it is listed after keywords in `allTokens` so exact keywords still win.
+export const Identifier = createToken({
+  name: "Identifier",
+  pattern: /[a-zA-Z_][a-zA-Z0-9_]*/,
+});
+
+// Double-quoted identifier for names that collide with keywords or contain
+// spaces. It belongs to the Identifier category, so CONSUME(Identifier)
+// accepts both forms and the visitor normalizes them.
+export const QuotedIdentifier = createToken({
+  name: "QuotedIdentifier",
+  pattern: /"(?:[^"]|"")*"/,
+  categories: Identifier,
+});
+
 // Keywords
 export const NamespaceKeyword = createToken({
   name: "NamespaceKeyword",
   pattern: /namespace/,
+  longer_alt: Identifier,
 });
 export const EntityKeyword = createToken({
   name: "EntityKeyword",
   pattern: /entity/,
+  longer_alt: Identifier,
 });
 export const EnumKeyword = createToken({
   name: "EnumKeyword",
   pattern: /enum/,
+  longer_alt: Identifier,
 });
-export const True = createToken({ name: "True", pattern: /true/ });
-export const False = createToken({ name: "False", pattern: /false/ });
+export const True = createToken({
+  name: "True",
+  pattern: /true/,
+  longer_alt: Identifier,
+});
+export const False = createToken({
+  name: "False",
+  pattern: /false/,
+  longer_alt: Identifier,
+});
+export const Null = createToken({
+  name: "Null",
+  pattern: /null/,
+  longer_alt: Identifier,
+});
 
 // Symbols
 export const Colon = createToken({ name: "Colon", pattern: /:/ });
@@ -53,10 +85,9 @@ export const StringLiteral = createToken({
   name: "StringLiteral",
   pattern: /'((?:[^'\\]|\\.)*)'/,
 });
-// Identifier (Must be after keywords)
-export const Identifier = createToken({
-  name: "Identifier",
-  pattern: /[a-zA-Z_][a-zA-Z0-9_]*/,
+export const NumberLiteral = createToken({
+  name: "NumberLiteral",
+  pattern: /[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/,
 });
 
 // Comments & Whitespace
@@ -81,6 +112,7 @@ export const allTokens = [
   EnumKeyword,
   True,
   False,
+  Null,
   Colon,
   LParen,
   RParen,
@@ -90,6 +122,8 @@ export const allTokens = [
   Dot,
   Slash,
   StringLiteral,
+  NumberLiteral,
+  QuotedIdentifier,
   Identifier,
 ];
 
@@ -173,6 +207,8 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(StringLiteral) },
       { ALT: () => this.CONSUME(True) },
       { ALT: () => this.CONSUME(False) },
+      { ALT: () => this.CONSUME(Null) },
+      { ALT: () => this.CONSUME(NumberLiteral) },
       {
         ALT: () => {
           this.CONSUME(GreaterThan);
@@ -239,6 +275,41 @@ function toLocation(loc: any): Location | undefined {
   };
 }
 
+/**
+ * Normalize a name token. Quoted identifiers are unwrapped and `""` is
+ * collapsed to a single quote so the AST always stores the logical name.
+ */
+function tokenText(token?: IToken): string {
+  if (!token) return "";
+  if (token.tokenType.name === "QuotedIdentifier") {
+    return token.image.slice(1, -1).replace(/""/g, '"');
+  }
+  return token.image;
+}
+
+/**
+ * Decode the escapes supported by the string literal token.
+ */
+function unescapeString(raw: string): string {
+  return raw.replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_match, escape: string) => {
+    if (escape.length === 5 && escape[0] === "u") {
+      return String.fromCharCode(parseInt(escape.slice(1), 16));
+    }
+    switch (escape) {
+      case "n":
+        return "\n";
+      case "r":
+        return "\r";
+      case "t":
+        return "\t";
+      case "0":
+        return "\0";
+      default:
+        return escape;
+    }
+  });
+}
+
 class YetiAstVisitor extends BaseYetiVisitor {
   constructor() {
     super();
@@ -257,7 +328,7 @@ class YetiAstVisitor extends BaseYetiVisitor {
 
   parsedNamespace(ctx: any): Namespace {
     return {
-      name: ctx.Identifier[0].image,
+      name: tokenText(ctx.Identifier?.[0]),
       entities:
         ctx.parsedEntity?.map((node: CstNode) => {
           const ent = this.visit(node);
@@ -275,7 +346,7 @@ class YetiAstVisitor extends BaseYetiVisitor {
 
   parsedEntity(ctx: any): Entity {
     return {
-      name: ctx.Identifier[0].image,
+      name: tokenText(ctx.Identifier?.[0]),
       fields:
         ctx.parsedField?.map((node: CstNode) => {
           const f = this.visit(node);
@@ -287,8 +358,8 @@ class YetiAstVisitor extends BaseYetiVisitor {
 
   parsedEnum(ctx: any): Enum {
     return {
-      name: ctx.Identifier[0].image,
-      values: ctx.Identifier.slice(1).map((t: IToken) => t.image),
+      name: tokenText(ctx.Identifier?.[0]),
+      values: (ctx.Identifier?.slice(1) ?? []).map((t: IToken) => tokenText(t)),
     };
   }
 
@@ -313,8 +384,8 @@ class YetiAstVisitor extends BaseYetiVisitor {
       return priorityA - priorityB;
     });
 
-    const fieldName = ctx.Identifier?.[0]?.image ?? "";
-    const fieldType = ctx.Identifier?.[1]?.image ?? "";
+    const fieldName = tokenText(ctx.Identifier?.[0]);
+    const fieldType = tokenText(ctx.Identifier?.[1]);
 
     return {
       name: fieldName,
@@ -324,20 +395,24 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedAttribute(ctx: any): Attribute {
-    const name = ctx.Identifier[0].image;
+    const name = tokenText(ctx.Identifier?.[0]);
     const params =
       ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
     return { name, params };
   }
 
   parsedParam(ctx: any): string {
-    if (ctx.StringLiteral) return ctx.StringLiteral[0].image.slice(1, -1);
+    if (ctx.StringLiteral) {
+      return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
+    }
     if (ctx.True) return "true";
     if (ctx.False) return "false";
+    if (ctx.Null) return "null";
+    if (ctx.NumberLiteral) return ctx.NumberLiteral[0].image;
 
     // Check for explicit Entity reference (> Entity.Field)
     if (ctx.GreaterThan) {
-      return `> ${ctx.Identifier[0].image}.${ctx.Identifier[1].image}`;
+      return `> ${tokenText(ctx.Identifier?.[0])}.${tokenText(ctx.Identifier?.[1])}`;
     }
 
     // Check for identifier-based patterns.
@@ -346,7 +421,7 @@ class YetiAstVisitor extends BaseYetiVisitor {
     // are used in more complex patterns handled below (for example, URLs or qualified names).
 
     if (ctx.Identifier) {
-      let result = ctx.Identifier[0].image;
+      let result = tokenText(ctx.Identifier[0]);
 
       // Function call: ident(params...)
       if (ctx.LParen) {
