@@ -50,6 +50,8 @@
         "@yeti/format": "*",
         "@yeti/introspect": "*",
         "@yeti/lsp": "*",
+        "@yeti/mssql-generator": "*",
+        "@yeti/mysql-generator": "*",
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
         "@yeti/project": "*",
@@ -153,6 +155,40 @@
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
+      },
+    },
+    "packages/mssql-generator": {
+      "name": "@yeti/mssql-generator",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/generator": "*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/parse": "*",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "vitest": "^4.0.18",
+      },
+      "peerDependencies": {
+        "typescript": "^5.0.0",
+      },
+    },
+    "packages/mysql-generator": {
+      "name": "@yeti/mysql-generator",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/generator": "*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/parse": "*",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "vitest": "^4.0.18",
+      },
+      "peerDependencies": {
+        "typescript": "^5.0.0",
       },
     },
     "packages/parse": {
@@ -887,6 +923,10 @@
     "@yeti/introspect": ["@yeti/introspect@workspace:packages/introspect"],
 
     "@yeti/lsp": ["@yeti/lsp@workspace:packages/lsp"],
+
+    "@yeti/mssql-generator": ["@yeti/mssql-generator@workspace:packages/mssql-generator"],
+
+    "@yeti/mysql-generator": ["@yeti/mysql-generator@workspace:packages/mysql-generator"],
 
     "@yeti/parse": ["@yeti/parse@workspace:packages/parse"],
 

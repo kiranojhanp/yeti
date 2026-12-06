@@ -1,0 +1,79 @@
+import type { Attribute } from "@yeti/parse";
+import type { SQLDialect } from "@yeti/generator";
+
+export class MySQLDialect implements SQLDialect {
+  readonly name = "MySQL";
+  readonly serialType = "INT AUTO_INCREMENT";
+  readonly supportsArrays = false;
+
+  readonly typeMap = new Map([
+    ["integer", "INT"],
+    ["int", "INT"],
+    ["bigint", "BIGINT"],
+    ["smallint", "SMALLINT"],
+    ["bigserial", "BIGINT AUTO_INCREMENT"],
+    ["smallserial", "SMALLINT AUTO_INCREMENT"],
+    ["varchar", "VARCHAR(255)"],
+    ["string", "TEXT"],
+    ["text", "TEXT"],
+    ["char", "CHAR(1)"],
+    ["bpchar", "CHAR(1)"],
+    ["timestamp", "DATETIME"],
+    ["datetime", "DATETIME"],
+    ["timestamptz", "TIMESTAMP"],
+    ["date", "DATE"],
+    ["time", "TIME"],
+    ["boolean", "TINYINT(1)"],
+    ["bool", "TINYINT(1)"],
+    ["float", "FLOAT"],
+    ["real", "FLOAT"],
+    ["double", "DOUBLE"],
+    ["decimal", "DECIMAL"],
+    ["numeric", "DECIMAL"],
+    ["json", "JSON"],
+    ["jsonb", "JSON"],
+    ["uuid", "CHAR(36)"],
+    ["bytea", "BLOB"],
+    ["blob", "BLOB"],
+  ]);
+
+  generateConstraint(attr: Attribute, _fieldType: string): string | null {
+    switch (attr.name.toLowerCase()) {
+      case "pk":
+        return "PRIMARY KEY";
+      case "unique":
+        return "UNIQUE";
+      case "default":
+        return this.generateDefaultConstraint(attr.params?.[0]);
+      default:
+        return null;
+    }
+  }
+
+  generateDefaultConstraint(value: string | undefined): string | null {
+    if (value === undefined || value === null) return null;
+
+    const trimmed = value.trim();
+    const lower = trimmed.toLowerCase();
+
+    if (lower === "null") return "DEFAULT NULL";
+    if (lower === "now()" || lower === "current_timestamp") {
+      return "DEFAULT CURRENT_TIMESTAMP";
+    }
+    if (lower === "current_date") return "DEFAULT (CURRENT_DATE)";
+    if (lower === "current_time") return "DEFAULT (CURRENT_TIME)";
+    if (/^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(trimmed)) {
+      return `DEFAULT ${trimmed}`;
+    }
+    if (lower === "true") return "DEFAULT 1";
+    if (lower === "false") return "DEFAULT 0";
+    if (/^[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)$/.test(trimmed)) {
+      return `DEFAULT (${trimmed})`;
+    }
+    return `DEFAULT '${trimmed.replace(/'/g, "''")}'`;
+  }
+
+  quoteIdentifier(id: string): string {
+    return `\`${id.replace(/`/g, "``")}\``;
+  }
+}
