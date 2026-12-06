@@ -33,17 +33,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import {
-  compile,
-  DIALECTS,
-  isDialect,
-  type Dialect,
-} from "./compile";
+import { compile, DIALECTS, isDialect, type Dialect } from "./compile";
 import { sampleSchema } from "./sample";
 
 const Editor = dynamic(
-  () =>
-    import("@monaco-editor/react").then((module) => module.Editor),
+  () => import("@monaco-editor/react").then((module) => module.Editor),
   {
     ssr: false,
     loading: () => (
@@ -57,15 +51,21 @@ const Editor = dynamic(
 const THEME = "yeti-dark";
 let languageRegistered = false;
 
+type OutputTab = "sql" | "ast" | "types" | "zod";
+
+const OUTPUT_TABS: { id: OutputTab; label: string }[] = [
+  { id: "sql", label: "SQL" },
+  { id: "ast", label: "AST" },
+  { id: "types", label: "TS" },
+  { id: "zod", label: "Zod" },
+];
+
 const handleBeforeMount: BeforeMount = (monaco) => {
   if (!languageRegistered) {
     if (
       !monaco.languages
         .getLanguages()
-        .some(
-          (language: { id: string }) =>
-            language.id === yetiLanguage.id
-        )
+        .some((language: { id: string }) => language.id === yetiLanguage.id)
     ) {
       monaco.languages.register({
         id: yetiLanguage.id,
@@ -88,10 +88,7 @@ const handleBeforeMount: BeforeMount = (monaco) => {
       >[1]
     );
     monaco.languages.registerCompletionItemProvider(yetiLanguage.id, {
-      provideCompletionItems(
-        model: editor.ITextModel,
-        position: Position
-      ) {
+      provideCompletionItems(model: editor.ITextModel, position: Position) {
         const word = model.getWordUntilPosition(position);
         const range = {
           startLineNumber: position.lineNumber,
@@ -199,7 +196,7 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 export function Playground() {
   const [source, setSource] = useState(sampleSchema);
   const [dialect, setDialect] = useState<Dialect>("postgres");
-  const [outputTab, setOutputTab] = useState<"sql" | "ast">("sql");
+  const [outputTab, setOutputTab] = useState<OutputTab>("sql");
   const debouncedSource = useDebouncedValue(source, 180);
   const result = useMemo(
     () => compile(debouncedSource, dialect),
@@ -225,9 +222,7 @@ export function Playground() {
           endLineNumber:
             diagnostic.loc?.endLine ?? diagnostic.loc?.startLine ?? 1,
           endColumn:
-            diagnostic.loc?.endColumn ??
-            diagnostic.loc?.startColumn ??
-            1,
+            diagnostic.loc?.endColumn ?? diagnostic.loc?.startColumn ?? 1,
         }))
       );
     },
@@ -257,9 +252,10 @@ export function Playground() {
     let payload: { dialect?: unknown; source?: unknown };
 
     try {
-      payload = JSON.parse(
-        decodeURIComponent(atob(hash.slice(3)))
-      ) as { dialect?: unknown; source?: unknown };
+      payload = JSON.parse(decodeURIComponent(atob(hash.slice(3)))) as {
+        dialect?: unknown;
+        source?: unknown;
+      };
     } catch {
       // Ignore malformed share links.
       return;
@@ -293,7 +289,36 @@ export function Playground() {
         (hasErrors
           ? "-- Fix the errors below to generate SQL."
           : "-- Your schema is empty.")
-      : JSON.stringify(result.ast, null, 2);
+      : outputTab === "ast"
+        ? JSON.stringify(result.ast, null, 2)
+        : outputTab === "types"
+          ? result.types ||
+            (hasErrors
+              ? "// Fix the errors below to generate TypeScript types."
+              : "// Your schema is empty.")
+          : result.zod ||
+            (hasErrors
+              ? "// Fix the errors below to generate Zod schemas."
+              : "// Your schema is empty.");
+
+  const outputFile =
+    outputTab === "sql"
+      ? dialectInfo.file
+      : outputTab === "ast"
+        ? "ast.json"
+        : outputTab === "types"
+          ? "types.ts"
+          : "schemas.ts";
+  const outputLanguage =
+    outputTab === "sql" ? "sql" : outputTab === "ast" ? "json" : "typescript";
+  const downloadContent =
+    outputTab === "sql"
+      ? result.sql
+      : outputTab === "ast"
+        ? JSON.stringify(result.ast, null, 2)
+        : outputTab === "types"
+          ? result.types
+          : result.zod;
 
   const copy = useCallback(async (text: string, message: string) => {
     try {
@@ -317,21 +342,21 @@ export function Playground() {
   }, [source]);
 
   const download = useCallback(() => {
-    if (!result.sql) {
-      toast.error("Generate SQL before downloading");
+    if (!downloadContent) {
+      toast.error("Generate output before downloading");
       return;
     }
 
-    const blob = new Blob([result.sql], { type: "text/plain" });
+    const blob = new Blob([downloadContent], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = dialectInfo.file;
+    link.download = outputFile;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-  }, [dialectInfo.file, result.sql]);
+  }, [downloadContent, outputFile]);
 
   const share = useCallback(async () => {
     const payload = btoa(
@@ -375,8 +400,8 @@ export function Playground() {
             <em className="premium-gradient-hero italic">Ship SQL.</em>
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
-            Edit a Yeti schema and watch DDL for PostgreSQL, MySQL, SQLite,
-            or SQL Server render live. Diagnostics update as you type.
+            Edit a Yeti schema and watch DDL for PostgreSQL, MySQL, SQLite, or
+            SQL Server render live. Diagnostics update as you type.
           </p>
         </div>
 
@@ -454,9 +479,7 @@ export function Playground() {
                       : "text-emerald-300"
                 )}
               />
-              <span className="font-mono">
-                {outputTab === "sql" ? dialectInfo.file : "ast.json"}
-              </span>
+              <span className="font-mono">{outputFile}</span>
               {pending && (
                 <span className="text-[10px] uppercase tracking-[0.18em] text-ink-soft">
                   generating
@@ -465,19 +488,19 @@ export function Playground() {
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="flex rounded-full border border-line-soft p-0.5">
-                {(["sql", "ast"] as const).map((tab) => (
+                {OUTPUT_TABS.map((tab) => (
                   <button
-                    key={tab}
+                    key={tab.id}
                     type="button"
-                    onClick={() => setOutputTab(tab)}
+                    onClick={() => setOutputTab(tab.id)}
                     className={cn(
                       "rounded-full px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide transition-colors",
-                      outputTab === tab
+                      outputTab === tab.id
                         ? "bg-foreground text-background"
                         : "text-ink-soft hover:text-foreground"
                     )}
                   >
-                    {tab}
+                    {tab.label}
                   </button>
                 ))}
               </div>
@@ -487,7 +510,7 @@ export function Playground() {
               </ActionButton>
               <ActionButton
                 onClick={download}
-                title="Download generated SQL"
+                title="Download the current output"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download
@@ -504,7 +527,7 @@ export function Playground() {
           <div className="h-[58vh] min-h-[440px] lg:h-[66vh]">
             <Editor
               height="100%"
-              language={outputTab === "sql" ? "sql" : "json"}
+              language={outputLanguage}
               value={output}
               theme={THEME}
               beforeMount={handleBeforeMount}

@@ -24,18 +24,30 @@ describe("playground compiler", () => {
     expect(mssql).toContain("CREATE TABLE [app].[users]");
   });
 
-  it("reports parse errors and skips SQL", () => {
+  it("generates TypeScript and Zod output for the sample", () => {
+    const result = compile(sampleSchema, "postgres");
+
+    expect(result.types).toContain("export interface Users");
+    expect(result.types).toContain("export type Role");
+    expect(result.types).toContain("Free-form biography.");
+    expect(result.zod).toContain("export const Users = z.object(");
+    expect(result.zod).toContain(".email()");
+    expect(result.zod).toContain(".min(2).max(80)");
+    expect(result.zod).toContain("z.enum(");
+  });
+
+  it("reports parse errors and skips output", () => {
     const result = compile(
       "namespace app:\n  entity users:\n    id serial",
       "postgres"
     );
 
     expect(
-      result.diagnostics.some(
-        (diagnostic) => diagnostic.severity === "error"
-      )
+      result.diagnostics.some((diagnostic) => diagnostic.severity === "error")
     ).toBe(true);
     expect(result.sql).toBe("");
+    expect(result.types).toBe("");
+    expect(result.zod).toBe("");
   });
 
   it("turns generator failures into diagnostics", () => {
@@ -53,5 +65,7 @@ describe("playground compiler", () => {
       ])
     );
     expect(result.sql).toBe("");
+    expect(result.types).toBe("");
+    expect(result.zod).toBe("");
   });
 });

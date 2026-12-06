@@ -1,30 +1,40 @@
-export const sampleSchema = `namespace app:
-  entity users:
-    id: serial @pk
-    email: varchar(255)! @unique @note('Login email')
-    name: varchar(120)!
+export const sampleSchema = `/// Kitchen-sink example.
+namespace app:
+  /// Application users.
+  entity users @index(created_at, name: 'users_created_idx', sort: desc):
+    id: integer @pk @default(autoincrement())
+    email: varchar(255)! @unique(name: 'users_email_key') @email
+    name: varchar(80)! @length(2, 80) @trim
     role: role! @default('member')
-    active: boolean! @default(true)
+    external_id: uuid @db.Uuid @on_create(uuid())
     created_at: timestamp! @default(now())
+    updated_at: timestamp! @updated_at
 
-  entity posts:
-    id: serial @pk
+    # A multiline note survives parsing and formatting.
+    bio: text @note('''
+      Free-form biography.
+      Shown on the profile page.
+    ''')
+
+  /// Blog posts.
+  entity posts @unique(author_id, title, name: 'posts_author_title_key'):
+    id: integer @pk @default(autoincrement())
     author_id: integer! @fk(> users.id, onDelete: cascade)
     title: varchar(200)!
     body: text
-    published_at: timestamp
-    created_at: timestamp! @default(now()) @index
+    published_at: timestamp @index(name: 'posts_published_idx', sort: desc)
 
   entity tags:
-    id: serial @pk
-    name: varchar(64)! @unique
+    id: integer @pk @default(autoincrement())
+    name: varchar(64)! @unique(name: 'tags_name_key') @length(1, 64)
 
-  entity post_tags @primary_key(post_id, tag_id):
+  entity post_tags @primary_key(post_id, tag_id, name: 'post_tags_pkey'):
     post_id: integer! @fk(> posts.id, onDelete: cascade)
     tag_id: integer! @fk(> tags.id, onDelete: cascade)
 
+  /// Access roles.
   enum role:
     member
     editor
-    admin
+    admin @map('ADMIN') @note('Full access')
 `;

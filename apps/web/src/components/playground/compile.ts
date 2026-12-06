@@ -1,12 +1,9 @@
-import {
-  YetiParser,
-  type Namespace,
-  type YetiError,
-} from "@yeti/parse";
+import { YetiParser, type Namespace, type YetiError } from "@yeti/parse";
 import { MSSQLGenerator } from "@yeti/mssql-generator";
 import { MySQLGenerator } from "@yeti/mysql-generator";
 import { PostgresGenerator } from "@yeti/pg-generator";
 import { SQLiteGenerator } from "@yeti/sqlite-generator";
+import { generateTypes, generateZod } from "@yeti/ts";
 import { validate } from "@yeti/validate";
 
 export const DIALECTS = [
@@ -36,6 +33,8 @@ export interface CompileResult {
   ast: Namespace[];
   diagnostics: YetiError[];
   sql: string;
+  types: string;
+  zod: string;
 }
 
 export function compile(source: string, dialect: Dialect): CompileResult {
@@ -43,7 +42,7 @@ export function compile(source: string, dialect: Dialect): CompileResult {
   const diagnostics = [...errors, ...validate(ast)];
 
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
-    return { ast, diagnostics, sql: "" };
+    return { ast, diagnostics, sql: "", types: "", zod: "" };
   }
 
   try {
@@ -51,6 +50,8 @@ export function compile(source: string, dialect: Dialect): CompileResult {
       ast,
       diagnostics,
       sql: generators[dialect]().generateSQL(ast),
+      types: generateTypes(ast),
+      zod: generateZod(ast),
     };
   } catch (error) {
     return {
@@ -58,13 +59,14 @@ export function compile(source: string, dialect: Dialect): CompileResult {
       diagnostics: [
         ...diagnostics,
         {
-          message:
-            error instanceof Error ? error.message : String(error),
+          message: error instanceof Error ? error.message : String(error),
           severity: "error",
           code: "GENERATE.ERROR",
         },
       ],
       sql: "",
+      types: "",
+      zod: "",
     };
   }
 }
