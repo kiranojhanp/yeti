@@ -64,10 +64,8 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
           if (existing) {
             const existingRelation = relations.get(existing);
             const selfPair =
-              relation.kind === "manyToMany" &&
-              existingRelation?.kind === "manyToMany" &&
               relation.target === entity.name &&
-              existingRelation.target === entity.name;
+              existingRelation?.target === entity.name;
 
             if (!selfPair) {
               diagnostics.push(

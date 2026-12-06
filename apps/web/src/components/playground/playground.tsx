@@ -534,11 +534,6 @@ export function Playground() {
               );
             })}
           </div>
-          <div className="hidden border-t border-line-soft px-2.5 py-2 xl:block">
-            <p className="text-[9px] leading-relaxed text-ink-soft/60">
-              Click an example to load it. Everything stays editable.
-            </p>
-          </div>
         </aside>
 
         <div className="flex h-[58vh] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-6 lg:h-auto lg:min-h-0 xl:col-span-7">

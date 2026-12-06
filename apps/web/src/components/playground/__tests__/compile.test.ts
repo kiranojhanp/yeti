@@ -35,6 +35,102 @@ describe("playground compiler", () => {
     }
   });
 
+  it("orders examples from basic to advanced", () => {
+    expect(EXAMPLES[0]?.id).toBe("minimal");
+    expect(EXAMPLES.at(-1)?.id).toBe("kitchen-sink");
+    expect(EXAMPLES.map((example) => example.id)).toEqual([
+      "minimal",
+      "blog",
+      "shop",
+      "saas",
+      "analytics",
+      "kitchen-sink",
+    ]);
+  });
+
+  it("covers the language surface across examples", () => {
+    const all = EXAMPLES.map((example) => example.source).join("\n");
+    const features = [
+      "namespace",
+      "entity",
+      "enum",
+      "partial ",
+      "~timestamps",
+      "~publishable",
+      "type money =",
+      "type address:",
+      "view ",
+      "sql('''",
+      "@map('existing_roles_v')",
+      "///",
+      "# Start",
+      "@note('''",
+      'entity "audit log"',
+      "namespace reporting",
+      "varchar(255)",
+      "[]",
+      "?",
+      "!",
+      "@not_null",
+      "@null",
+      "@pk",
+      "@unique",
+      "@index",
+      "@fk",
+      "@default",
+      "@note",
+      "@map",
+      "@renamed_from",
+      "@primary_key",
+      "@check",
+      "@unique(map:",
+      "type: gin",
+      "sort: desc",
+      "length: 12",
+      "clustered: false",
+      "@length",
+      "@email",
+      "@url",
+      "@uuid",
+      "@regex",
+      "@startsWith",
+      "@endsWith",
+      "@contains",
+      "@gt(",
+      "@gte(",
+      "@lt(",
+      "@lte(",
+      "@trim",
+      "@lower",
+      "@upper",
+      "@date",
+      "@time",
+      "@datetime",
+      "@phone",
+      "@updated_at",
+      "@on_create",
+      "@on_update",
+      "autoincrement()",
+      "dbgenerated(",
+      "nanoid()",
+      "@db.Uuid",
+      "@db.JsonB",
+      "@db.Text",
+      "@db.Timestamptz(",
+      "@relation(",
+      "<>",
+      "through:",
+      "map: '",
+      "@fk((",
+      "@map('ADMIN')",
+      "@note('Full access')",
+    ];
+
+    for (const feature of features) {
+      expect(all, `missing example coverage for ${feature}`).toContain(feature);
+    }
+  });
+
   it("emits dialect-specific SQL", () => {
     const schema = `namespace app:\n  entity users:\n    id: integer @pk\n    name: varchar(50)!`;
     const postgres = compile(schema, "postgres").sql;

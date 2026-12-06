@@ -11,35 +11,48 @@ namespace app:
 
   /// Shared audit columns.
   partial timestamps:
-    created_at: timestamp! @default(now())
-    updated_at: timestamp! @updated_at
+    created_at: timestamp! @default(now()) @db.Timestamptz(3)
+    updated_at: timestamp! @updated_at @on_update(now())
 
   /// Application users.
-  entity users @index(created_at, name: 'users_created_idx', sort: desc):
+  entity users @map('app_users') @index(created_at, name: 'users_created_idx', sort: desc) @check('age >= 0', name: 'users_age_nonnegative'):
     id: integer @pk @default(autoincrement())
-    email: varchar(255)! @unique(name: 'users_email_key') @email
-    name: varchar(80)! @length(2, 80) @trim
-    handle: slug! @unique(name: 'users_handle_key')
+    email: varchar(255) @not_null @unique(name: 'users_email_key') @email
+    name: varchar(80)! @map('display_name') @renamed_from('full_name') @length(2, 80) @trim
+    handle: slug! @unique(name: 'users_handle_key') @startsWith('@')
     role: role! @default('member')
     external_id: uuid @db.Uuid @on_create(uuid())
+    api_token: uuid! @default(dbgenerated('gen_random_uuid()')) @db.Uuid @uuid
+    website: varchar(255) @url
+    age: integer @gte(0) @lte(120)
+    score: integer @gt(0) @lt(100)
+    phone: varchar(32) @phone
+    nickname: varchar(40) @lower
+    slogan: varchar(120) @upper
+    invite_code: varchar(32) @contains('_')
+    suffix_code: varchar(32) @endsWith('!')
+    birthday: date @date
+    meeting_at: time @time
+    scheduled_at: datetime @datetime
+    metadata: jsonb @db.JsonB
     home: address
 
     # A multiline note survives parsing and formatting.
-    bio: text @note('''
+    bio: text @null @note('''
       Free-form biography.
       Shown on the profile page.
     ''')
 
     ~timestamps
 
-    posts: posts[]
+    posts: posts[] @relation('PostAuthor', <)
 
   /// Blog posts.
   entity posts @unique(author_id, title, name: 'posts_author_title_key'):
     id: integer @pk @default(autoincrement())
     author_id: integer! @fk(> users.id, onDelete: cascade)
-    author: users
-    title: varchar(200)!
+    author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk')
+    title: varchar(200)! @length(4, 200)
     body: text
     published_at: timestamp @index(name: 'posts_published_idx', sort: desc)
     tags: tags[]
@@ -49,6 +62,22 @@ namespace app:
     id: integer @pk @default(autoincrement())
     name: varchar(64)! @unique(name: 'tags_name_key') @length(1, 64)
     posts: posts[]
+
+  entity regions:
+    code: varchar(8)! @pk
+    name: varchar(80)!
+
+  entity warehouses:
+    region_code: varchar(8)! @fk(> regions.code)
+    code: varchar(16)!
+    @primary_key(region_code, code)
+
+  entity shipments:
+    id: integer @pk @default(autoincrement())
+    region_code: varchar(8)!
+    warehouse_code: varchar(16)!
+    carrier: varchar(80)!
+    @fk((region_code, warehouse_code), > warehouses.(region_code, code), onDelete: restrict)
 
   /// Published posts, exposed as a read-only view.
   view published_posts:
@@ -60,6 +89,11 @@ namespace app:
     id: integer!
     title: varchar(200)!
     published_at: timestamp
+
+  /// An existing view that Yeti should not create.
+  view existing_roles @map('existing_roles_v'):
+    id: integer!
+    role: role!
 
   /// Access roles.
   enum role:
