@@ -1,0 +1,708 @@
+import type {
+  Attribute,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+} from "@yeti/parse";
+
+export interface PostgresQueryable {
+  query<T = Record<string, unknown>>(
+    sql: string,
+    params?: unknown[]
+  ): Promise<{ rows: T[] }>;
+}
+
+export interface PostgresIntrospectOptions {
+  schemas?: string[];
+}
+
+interface SchemaRow {
+  schema_name: string;
+}
+
+interface EnumRow {
+  schema_name: string;
+  enum_name: string;
+  value: string;
+}
+
+interface ColumnRow {
+  table_schema: string;
+  table_name: string;
+  column_name: string;
+  data_type: string;
+  udt_name: string;
+  is_nullable: string;
+  column_default: string | null;
+  character_maximum_length: number | null;
+  numeric_precision: number | null;
+  numeric_scale: number | null;
+  ordinal_position: number;
+  is_identity: string;
+}
+
+interface ConstraintRow {
+  table_schema: string;
+  table_name: string;
+  constraint_name: string;
+  constraint_type: string;
+  column_name: string;
+  ordinal_position: number;
+}
+
+interface IndexRow {
+  schema_name: string;
+  table_name: string;
+  index_name: string;
+  is_unique: boolean;
+  column_name: string;
+  position: number;
+  key_count: number;
+}
+
+interface ForeignKeyRow {
+  constraint_name: string;
+  table_schema: string;
+  table_name: string;
+  column_name: string;
+  foreign_table_schema: string;
+  foreign_table_name: string;
+  foreign_column_name: string;
+  delete_rule: string;
+  update_rule: string;
+}
+
+interface TableCommentRow {
+  schema_name: string;
+  table_name: string;
+  comment: string;
+}
+
+interface ColumnCommentRow {
+  schema_name: string;
+  table_name: string;
+  column_name: string;
+  comment: string;
+}
+
+const SCHEMAS_SQL = `
+  SELECT schema_name
+    FROM information_schema.schemata
+   WHERE schema_name NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
+     AND schema_name NOT LIKE 'pg_temp_%'
+     AND schema_name NOT LIKE 'pg_toast_temp_%'
+   ORDER BY schema_name
+`;
+
+const ENUMS_SQL = `
+  SELECT n.nspname AS schema_name,
+         t.typname AS enum_name,
+         e.enumlabel AS value
+    FROM pg_type t
+    JOIN pg_enum e ON t.oid = e.enumtypid
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+   ORDER BY n.nspname, t.typname, e.enumsortorder
+`;
+
+const COLUMNS_SQL = `
+  SELECT c.table_schema,
+         c.table_name,
+         c.column_name,
+         c.data_type,
+         c.udt_name,
+         c.is_nullable,
+         c.column_default,
+         c.character_maximum_length,
+         c.numeric_precision,
+         c.numeric_scale,
+         c.ordinal_position,
+         c.is_identity
+    FROM information_schema.columns c
+    JOIN information_schema.tables t
+      ON t.table_schema = c.table_schema
+     AND t.table_name = c.table_name
+   WHERE t.table_type = 'BASE TABLE'
+   ORDER BY c.table_schema, c.table_name, c.ordinal_position
+`;
+
+const CONSTRAINTS_SQL = `
+  SELECT tc.table_schema,
+         tc.table_name,
+         tc.constraint_name,
+         tc.constraint_type,
+         kcu.column_name,
+         kcu.ordinal_position
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON tc.constraint_name = kcu.constraint_name
+     AND tc.table_schema = kcu.table_schema
+   WHERE tc.constraint_type IN ('PRIMARY KEY', 'UNIQUE')
+   ORDER BY tc.table_schema, tc.table_name, tc.constraint_name, kcu.ordinal_position
+`;
+
+const INDEXES_SQL = `
+  SELECT n.nspname AS schema_name,
+         t.relname AS table_name,
+         i.relname AS index_name,
+         ix.indisunique AS is_unique,
+         ix.indnkeyatts AS key_count,
+         a.attname AS column_name,
+         k.ord AS position
+    FROM pg_index ix
+    JOIN pg_class t ON t.oid = ix.indrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    JOIN pg_class i ON i.oid = ix.indexrelid
+    JOIN unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+   WHERE NOT ix.indisprimary
+     AND ix.indpred IS NULL
+   ORDER BY n.nspname, t.relname, i.relname, k.ord
+`;
+
+const FOREIGN_KEYS_SQL = `
+  SELECT tc.constraint_name,
+         tc.table_schema,
+         tc.table_name,
+         kcu.column_name,
+         ccu.table_schema AS foreign_table_schema,
+         ccu.table_name AS foreign_table_name,
+         ccu.column_name AS foreign_column_name,
+         rc.delete_rule,
+         rc.update_rule
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON tc.constraint_name = kcu.constraint_name
+     AND tc.table_schema = kcu.table_schema
+    JOIN information_schema.constraint_column_usage ccu
+      ON ccu.constraint_name = tc.constraint_name
+     AND ccu.table_schema = tc.table_schema
+    JOIN information_schema.referential_constraints rc
+      ON rc.constraint_name = tc.constraint_name
+     AND rc.constraint_schema = tc.table_schema
+   WHERE tc.constraint_type = 'FOREIGN KEY'
+   ORDER BY tc.table_schema, tc.table_name, tc.constraint_name, kcu.ordinal_position
+`;
+
+const TABLE_COMMENTS_SQL = `
+  SELECT n.nspname AS schema_name,
+         c.relname AS table_name,
+         obj_description(c.oid, 'pg_class') AS comment
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE c.relkind = 'r'
+     AND obj_description(c.oid, 'pg_class') IS NOT NULL
+`;
+
+const COLUMN_COMMENTS_SQL = `
+  SELECT n.nspname AS schema_name,
+         c.relname AS table_name,
+         a.attname AS column_name,
+         col_description(c.oid, a.attnum) AS comment
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = c.oid
+   WHERE c.relkind = 'r'
+     AND a.attnum > 0
+     AND NOT a.attisdropped
+     AND col_description(c.oid, a.attnum) IS NOT NULL
+`;
+
+function tableKey(schema: string, table: string): string {
+  return `${schema}\u0000${table}`;
+}
+
+function splitTableKey(key: string): [string, string] {
+  const [schema, table] = key.split("\u0000");
+  return [schema ?? "", table ?? ""];
+}
+
+function groupBy<T>(
+  rows: T[],
+  keyFn: (row: T) => string
+): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+
+  for (const row of rows) {
+    const key = keyFn(row);
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+  }
+
+  return groups;
+}
+
+export async function introspectPostgres(
+  db: PostgresQueryable,
+  options: PostgresIntrospectOptions = {}
+): Promise<Namespace[]> {
+  const selected = options.schemas ? new Set(options.schemas) : undefined;
+  const schemaRows = await db.query<SchemaRow>(SCHEMAS_SQL);
+  const schemaNames = schemaRows.rows
+    .map((row) => row.schema_name)
+    .filter((name) => !selected || selected.has(name));
+
+  if (schemaNames.length === 0) return [];
+
+  const schemaSet = new Set(schemaNames);
+
+  const enumRows = await db.query<EnumRow>(ENUMS_SQL);
+  const enumsBySchema = new Map<string, Map<string, Enum>>();
+
+  for (const row of enumRows.rows) {
+    if (!schemaSet.has(row.schema_name)) continue;
+
+    const enums = enumsBySchema.get(row.schema_name) ?? new Map();
+    const existing = enums.get(row.enum_name) ?? {
+      name: row.enum_name,
+      values: [],
+    };
+    existing.values.push(row.value);
+    enums.set(row.enum_name, existing);
+    enumsBySchema.set(row.schema_name, enums);
+  }
+
+  const constraintRows = await db.query<ConstraintRow>(CONSTRAINTS_SQL);
+  const primaryKeys = new Map<string, string[]>();
+  const uniqueConstraints = new Map<string, string[][]>();
+  const constraintNames = new Set<string>();
+  const constraintGroups = groupBy(
+    constraintRows.rows,
+    (row) =>
+      `${row.table_schema}\u0000${row.table_name}\u0000${row.constraint_name}`
+  );
+
+  for (const rows of constraintGroups.values()) {
+    const first = rows[0];
+    if (!first || !schemaSet.has(first.table_schema)) continue;
+
+    constraintNames.add(
+      `${first.table_schema}\u0000${first.constraint_name}`
+    );
+
+    const columns = rows
+      .slice()
+      .sort((a, b) => a.ordinal_position - b.ordinal_position)
+      .map((row) => row.column_name);
+    const key = tableKey(first.table_schema, first.table_name);
+
+    if (first.constraint_type === "PRIMARY KEY") {
+      primaryKeys.set(key, columns);
+    } else if (first.constraint_type === "UNIQUE") {
+      const list = uniqueConstraints.get(key) ?? [];
+      list.push(columns);
+      uniqueConstraints.set(key, list);
+    }
+  }
+
+  const columnRows = await db.query<ColumnRow>(COLUMNS_SQL);
+  const columnsByTable = groupBy(
+    columnRows.rows.filter((row) => schemaSet.has(row.table_schema)),
+    (row) => tableKey(row.table_schema, row.table_name)
+  );
+
+  const indexRows = await db.query<IndexRow>(INDEXES_SQL);
+  const indexGroups = groupBy(
+    indexRows.rows.filter((row) => schemaSet.has(row.schema_name)),
+    (row) =>
+      `${row.schema_name}\u0000${row.table_name}\u0000${row.index_name}`
+  );
+  const indexesByTable = new Map<
+    string,
+    { name: string; columns: string[]; unique: boolean }[]
+  >();
+
+  for (const rows of indexGroups.values()) {
+    const first = rows[0];
+    if (!first) continue;
+    if (
+      constraintNames.has(`${first.schema_name}\u0000${first.index_name}`)
+    ) {
+      continue;
+    }
+    if (rows.length !== Number(first.key_count)) {
+      // Expression index or otherwise not representable.
+      continue;
+    }
+
+    const columns = rows
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((row) => row.column_name);
+
+    const key = tableKey(first.schema_name, first.table_name);
+    const list = indexesByTable.get(key) ?? [];
+    list.push({
+      name: first.index_name,
+      columns,
+      unique: Boolean(first.is_unique),
+    });
+    indexesByTable.set(key, list);
+  }
+
+  const fkRows = await db.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
+  const fkGroups = groupBy(
+    fkRows.rows.filter((row) => schemaSet.has(row.table_schema)),
+    (row) =>
+      `${row.table_schema}\u0000${row.table_name}\u0000${row.constraint_name}`
+  );
+  const foreignKeysByTable = new Map<
+    string,
+    { column: string; reference: string; options: string[] }[]
+  >();
+
+  for (const rows of fkGroups.values()) {
+    if (rows.length !== 1) {
+      // Composite foreign keys are not represented by Yeti yet.
+      continue;
+    }
+
+    const row = rows[0];
+    if (!row) continue;
+
+    const reference =
+      row.foreign_table_schema === row.table_schema
+        ? `> ${row.foreign_table_name}.${row.foreign_column_name}`
+        : `> ${row.foreign_table_schema}.${row.foreign_table_name}.${row.foreign_column_name}`;
+
+    const options: string[] = [];
+    if (row.delete_rule !== "SET NULL") {
+      options.push(`onDelete: ${normalizeRule(row.delete_rule)}`);
+    }
+    if (row.update_rule !== "NO ACTION") {
+      options.push(`onUpdate: ${normalizeRule(row.update_rule)}`);
+    }
+
+    const key = tableKey(row.table_schema, row.table_name);
+    const list = foreignKeysByTable.get(key) ?? [];
+    list.push({ column: row.column_name, reference, options });
+    foreignKeysByTable.set(key, list);
+  }
+
+  const tableComments = new Map<string, string>();
+  const tableCommentRows = await db.query<TableCommentRow>(
+    TABLE_COMMENTS_SQL
+  );
+  for (const row of tableCommentRows.rows) {
+    if (schemaSet.has(row.schema_name)) {
+      tableComments.set(
+        tableKey(row.schema_name, row.table_name),
+        row.comment
+      );
+    }
+  }
+
+  const columnComments = new Map<string, string>();
+  const columnCommentRows = await db.query<ColumnCommentRow>(
+    COLUMN_COMMENTS_SQL
+  );
+  for (const row of columnCommentRows.rows) {
+    if (schemaSet.has(row.schema_name)) {
+      columnComments.set(
+        `${row.schema_name}\u0000${row.table_name}\u0000${row.column_name}`,
+        row.comment
+      );
+    }
+  }
+
+  const namespaces: Namespace[] = [];
+
+  for (const schemaName of schemaNames.sort()) {
+    const enumMap = enumsBySchema.get(schemaName) ?? new Map();
+    const entities: Entity[] = [];
+    const prefix = `${schemaName}\u0000`;
+
+    const keys = [...columnsByTable.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .sort();
+
+    for (const key of keys) {
+      const [, tableName] = splitTableKey(key);
+      const rows = columnsByTable.get(key) ?? [];
+      const pkColumns = primaryKeys.get(key) ?? [];
+      const uniques = uniqueConstraints.get(key) ?? [];
+      const indexes = indexesByTable.get(key) ?? [];
+      const foreignKeys = foreignKeysByTable.get(key) ?? [];
+      const compositePrimaryKey = pkColumns.length > 1;
+      const entityAttributes: Attribute[] = [];
+
+      if (compositePrimaryKey) {
+        entityAttributes.push({ name: "primary_key", params: pkColumns });
+      }
+
+      const fields: Field[] = rows.map((row) => {
+        const field = buildField(
+          row,
+          enumMap,
+          pkColumns,
+          compositePrimaryKey
+        );
+
+        if (
+          !pkColumns.includes(row.column_name) &&
+          uniques.some(
+            (columns) =>
+              columns.length === 1 && columns[0] === row.column_name
+          )
+        ) {
+          field.attributes.push({ name: "unique", params: [] });
+        }
+
+        if (
+          indexes.some(
+            (index) =>
+              !index.unique &&
+              index.columns.length === 1 &&
+              index.columns[0] === row.column_name
+          )
+        ) {
+          field.attributes.push({ name: "index", params: [] });
+        }
+
+        const foreignKey = foreignKeys.find(
+          (candidate) => candidate.column === row.column_name
+        );
+        if (foreignKey) {
+          field.attributes.push({
+            name: "fk",
+            params: [foreignKey.reference, ...foreignKey.options],
+          });
+        }
+
+        const note = columnComments.get(
+          `${schemaName}\u0000${tableName}\u0000${row.column_name}`
+        );
+        if (note) {
+          field.attributes.push({ name: "note", params: [note] });
+        }
+
+        return field;
+      });
+
+      for (const columns of uniques) {
+        if (columns.length > 1) {
+          entityAttributes.push({ name: "unique", params: columns });
+        }
+      }
+
+      for (const index of indexes) {
+        if (index.columns.length > 1) {
+          entityAttributes.push({
+            name: index.unique ? "unique" : "index",
+            params: index.columns,
+          });
+        }
+      }
+
+      const tableNote = tableComments.get(key);
+      if (tableNote) {
+        entityAttributes.push({ name: "note", params: [tableNote] });
+      }
+
+      entities.push({
+        name: tableName,
+        fields,
+        attributes: entityAttributes,
+      });
+    }
+
+    namespaces.push({
+      name: schemaName,
+      entities,
+      enums: [...enumMap.values()],
+    });
+  }
+
+  return namespaces;
+}
+
+function buildField(
+  row: ColumnRow,
+  enums: Map<string, Enum>,
+  pkColumns: string[],
+  compositePrimaryKey: boolean
+): Field {
+  const mapped = mapType(row, enums);
+  let type = mapped.type;
+  let typeArgs = mapped.typeArgs;
+  let isArray = mapped.isArray;
+
+  const normalized = type.toLowerCase();
+  const isInteger =
+    normalized === "integer" ||
+    normalized === "bigint" ||
+    normalized === "smallint";
+  const serialDefault =
+    typeof row.column_default === "string" &&
+    row.column_default.startsWith("nextval(");
+  const identity = row.is_identity === "YES";
+
+  if (isInteger && (serialDefault || identity)) {
+    type =
+      normalized === "bigint"
+        ? "bigserial"
+        : normalized === "smallint"
+          ? "smallserial"
+          : "serial";
+    typeArgs = undefined;
+    isArray = false;
+  }
+
+  const attributes: Attribute[] = [];
+
+  if (pkColumns.includes(row.column_name) && !compositePrimaryKey) {
+    attributes.push({ name: "pk", params: [] });
+  }
+
+  if (!isInteger || (!serialDefault && !identity)) {
+    const defaultValue = normalizeDefault(row.column_default);
+    if (defaultValue !== undefined) {
+      attributes.push({ name: "default", params: [defaultValue] });
+    }
+  }
+
+  return {
+    name: row.column_name,
+    type,
+    typeArgs,
+    isArray,
+    nullability: row.is_nullable === "NO" ? "not_null" : "nullable",
+    attributes,
+  };
+}
+
+function mapType(
+  row: ColumnRow,
+  enums: Map<string, Enum>
+): { type: string; typeArgs?: string[]; isArray?: boolean } {
+  const udt = row.udt_name ?? "";
+
+  if (row.data_type === "ARRAY" && udt.startsWith("_")) {
+    const element = mapUdt(udt.slice(1), row, enums);
+    return { ...element, isArray: true };
+  }
+
+  if (row.data_type === "USER-DEFINED" && enums.has(udt)) {
+    return { type: enums.get(udt)!.name };
+  }
+
+  return mapUdt(udt, row, enums);
+}
+
+function mapUdt(
+  udt: string,
+  row: ColumnRow,
+  enums: Map<string, Enum>
+): { type: string; typeArgs?: string[] } {
+  switch (udt) {
+    case "int4":
+      return { type: "integer" };
+    case "int8":
+      return { type: "bigint" };
+    case "int2":
+      return { type: "smallint" };
+    case "varchar":
+      return {
+        type: "varchar",
+        typeArgs:
+          row.character_maximum_length !== null
+            ? [String(row.character_maximum_length)]
+            : undefined,
+      };
+    case "bpchar":
+      return {
+        type: "char",
+        typeArgs:
+          row.character_maximum_length !== null
+            ? [String(row.character_maximum_length)]
+            : undefined,
+      };
+    case "text":
+      return { type: "text" };
+    case "timestamp":
+      return { type: "timestamp" };
+    case "timestamptz":
+      return { type: "timestamptz" };
+    case "date":
+      return { type: "date" };
+    case "time":
+    case "timetz":
+      return { type: "time" };
+    case "bool":
+      return { type: "boolean" };
+    case "numeric":
+      return {
+        type: "numeric",
+        typeArgs:
+          row.numeric_precision !== null
+            ? [
+                String(row.numeric_precision),
+                String(row.numeric_scale ?? 0),
+              ]
+            : undefined,
+      };
+    case "float4":
+      return { type: "real" };
+    case "float8":
+      return { type: "double" };
+    case "json":
+      return { type: "json" };
+    case "jsonb":
+      return { type: "jsonb" };
+    case "uuid":
+      return { type: "uuid" };
+    case "bytea":
+      return { type: "bytea" };
+    case "inet":
+    case "cidr":
+    case "macaddr":
+    case "tsvector":
+    case "xml":
+    case "money":
+    case "interval":
+      return { type: udt };
+    default:
+      if (enums.has(udt)) {
+        return { type: enums.get(udt)!.name };
+      }
+      if (/^[a-z_][a-z0-9_]*$/.test(udt)) {
+        return { type: udt };
+      }
+      return { type: "text" };
+  }
+}
+
+function normalizeDefault(value: string | null): string | undefined {
+  if (!value) return undefined;
+
+  let raw = value.trim();
+  if (!raw || raw.toUpperCase() === "NULL") return undefined;
+
+  raw = raw.replace(/::[a-zA-Z_][a-zA-Z0-9_." ]*(\[\])?$/, "").trim();
+
+  if (/^nextval\(/i.test(raw)) return undefined;
+  if (/^now\(\)$/i.test(raw) || /^CURRENT_TIMESTAMP$/i.test(raw)) {
+    return "now()";
+  }
+  if (/^(CURRENT_DATE|CURRENT_TIME)$/i.test(raw)) {
+    return raw.toUpperCase();
+  }
+  if (/^true$/i.test(raw) || /^false$/i.test(raw)) {
+    return raw.toLowerCase();
+  }
+  if (/^[+-]?\d+(\.\d+)?$/.test(raw)) return raw;
+
+  const stringMatch = raw.match(/^'(.*)'$/s);
+  if (stringMatch) {
+    return stringMatch[1].replace(/''/g, "'");
+  }
+
+  if (/^[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)$/.test(raw)) return raw;
+
+  return undefined;
+}
+
+function normalizeRule(rule: string): string {
+  return rule.toLowerCase().replace(/\s+/g, "_");
+}
