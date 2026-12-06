@@ -1,0 +1,305 @@
+import { describe, it, expect } from "vitest";
+import { YetiParser } from "@yeti/parse";
+import { validate } from "../index";
+
+function run(source: string) {
+  const { ast, errors } = new YetiParser(source).parse();
+  return { parseErrors: errors, diagnostics: validate(ast) };
+}
+
+function codes(source: string) {
+  return run(source).diagnostics.map((diagnostic) => diagnostic.code);
+}
+
+describe("valid schemas", () => {
+  it("returns no diagnostics", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar @unique @index
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("accepts case-insensitive enum references", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity users:
+    id: serial @pk
+    status: status
+
+  enum Status:
+    active
+    inactive
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("accepts valid cross-namespace foreign keys", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> auth.users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+});
+
+describe("duplicate names", () => {
+  it("detects duplicate namespaces", () => {
+    const result = codes(`
+namespace app:
+  entity a:
+    id: serial @pk
+namespace app:
+  entity b:
+    id: serial @pk
+`);
+    expect(result).toContain("VALIDATE.DUPLICATE_NAMESPACE");
+  });
+
+  it("detects duplicate entities", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+  entity t:
+    id: serial @pk
+`);
+    expect(result).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+
+  it("detects duplicate fields", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+    id: integer
+`);
+    expect(result).toContain("VALIDATE.DUPLICATE_FIELD");
+  });
+
+  it("detects duplicate enums and values", () => {
+    expect(
+      codes(`
+namespace app:
+  enum E:
+    a
+  enum E:
+    b
+`)
+    ).toContain("VALIDATE.DUPLICATE_ENUM");
+
+    expect(
+      codes(`
+namespace app:
+  enum E:
+    a
+    a
+`)
+    ).toContain("VALIDATE.DUPLICATE_ENUM_VALUE");
+  });
+
+  it("warns when an entity and enum share a name", () => {
+    const result = codes(`
+namespace app:
+  entity E:
+    id: serial @pk
+  enum E:
+    a
+`);
+    expect(result).toContain("VALIDATE.NAME_COLLISION");
+  });
+});
+
+describe("attribute rules", () => {
+  it("warns about unknown attributes", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity t:
+    id: serial @pk
+    email: varchar @unqiue
+`);
+    const unknown = diagnostics.find(
+      (diagnostic) => diagnostic.code === "VALIDATE.UNKNOWN_ATTRIBUTE"
+    );
+
+    expect(unknown).toBeDefined();
+    expect(unknown?.severity).toBe("warning");
+    expect(unknown?.loc).toBeDefined();
+  });
+
+  it("requires a default value", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+    x: text @default()
+`);
+    expect(result).toContain("VALIDATE.MISSING_DEFAULT");
+  });
+
+  it("requires an FK reference", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+    user_id: integer @fk()
+`);
+    expect(result).toContain("VALIDATE.MISSING_FK_REFERENCE");
+  });
+
+  it("warns about parameters on pk/unique/index", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk(1)
+`);
+    expect(result).toContain("VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS");
+  });
+});
+
+describe("type rules", () => {
+  it("warns about unknown types", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity t:
+    id: serial @pk
+    x: varchr
+`);
+    const unknown = diagnostics.find(
+      (diagnostic) => diagnostic.code === "VALIDATE.UNKNOWN_TYPE"
+    );
+
+    expect(unknown).toBeDefined();
+    expect(unknown?.severity).toBe("warning");
+  });
+
+  it("errors on empty enums", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+  enum E:
+`);
+    expect(result).toContain("VALIDATE.EMPTY_ENUM");
+  });
+});
+
+describe("foreign key rules", () => {
+  it("detects unknown tables", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+`);
+    expect(result).toContain("VALIDATE.UNKNOWN_FK_TARGET");
+  });
+
+  it("detects unknown columns", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.missing)
+`);
+    expect(result).toContain("VALIDATE.UNKNOWN_FK_COLUMN");
+  });
+
+  it("detects unknown namespaces", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> auth.users.id)
+`);
+    expect(result).toContain("VALIDATE.UNKNOWN_FK_NAMESPACE");
+  });
+
+  it("detects invalid referential actions", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id, onDelete: explode)
+`);
+    expect(result).toContain("VALIDATE.INVALID_REFERENTIAL_ACTION");
+  });
+
+  it("detects malformed references", () => {
+    const ast = [
+      {
+        name: "app",
+        enums: [],
+        entities: [
+          {
+            name: "t",
+            fields: [
+              {
+                name: "id",
+                type: "integer",
+                attributes: [{ name: "fk", params: ["> users"] }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const diagnostics = validate(ast as any);
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      "VALIDATE.INVALID_FK_REFERENCE"
+    );
+  });
+});
+
+describe("key rules", () => {
+  it("warns about missing primary keys", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity t:
+    name: varchar
+`);
+    const missing = diagnostics.find(
+      (diagnostic) => diagnostic.code === "VALIDATE.MISSING_PRIMARY_KEY"
+    );
+
+    expect(missing).toBeDefined();
+    expect(missing?.severity).toBe("warning");
+  });
+
+  it("errors on multiple primary keys", () => {
+    const result = codes(`
+namespace app:
+  entity t:
+    id: serial @pk
+    other: integer @pk
+`);
+    expect(result).toContain("VALIDATE.MULTIPLE_PRIMARY_KEYS");
+  });
+
+  it("warns about empty entities and namespaces", () => {
+    expect(
+      codes(`
+namespace app:
+  entity t:
+`)
+    ).toContain("VALIDATE.EMPTY_ENTITY");
+
+    expect(codes(`namespace app:`)).toContain("VALIDATE.EMPTY_NAMESPACE");
+  });
+});

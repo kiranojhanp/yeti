@@ -130,6 +130,20 @@
       "name": "@yeti/typescript-config",
       "version": "0.0.4",
     },
+    "packages/validate": {
+      "name": "@yeti/validate",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/parse": "*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
+      },
+    },
     "packages/vscode-plugin": {
       "name": "yeti-vscode-plugin",
       "version": "0.0.4",
@@ -762,6 +776,8 @@
     "@yeti/sqlite-generator": ["@yeti/sqlite-generator@workspace:packages/sqlite-generator"],
 
     "@yeti/typescript-config": ["@yeti/typescript-config@workspace:packages/typescript-config"],
+
+    "@yeti/validate": ["@yeti/validate@workspace:packages/validate"],
 
     "accepts": ["accepts@2.0.0", "", { "dependencies": { "mime-types": "^3.0.0", "negotiator": "^1.0.0" } }, "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng=="],
 
