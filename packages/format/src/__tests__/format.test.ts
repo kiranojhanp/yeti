@@ -1,0 +1,97 @@
+import { describe, it, expect } from "vitest";
+import { formatSource } from "../index";
+
+describe("formatSource", () => {
+  it("canonicalizes spacing and preserves comments", () => {
+    const source = `namespace app: # ns
+  # user comment
+  entity users:
+    id:serial @pk # id comment
+    email: varchar( 255 )! @unique # email
+  enum status: # status
+    # active comment
+    active # a
+    inactive
+`;
+
+    const expected = `namespace app: # ns
+
+  enum status: # status
+    # active comment
+    active # a
+    inactive
+
+  # user comment
+  entity users:
+    id: serial @pk # id comment
+    email: varchar(255)! @unique # email
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
+  it("is idempotent", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+`;
+
+    const once = formatSource(source).code;
+    const twice = formatSource(once).code;
+
+    expect(twice).toBe(once);
+  });
+
+  it("preserves import lines", () => {
+    const source = `use * from './base'
+# comment
+namespace app:
+  entity t:
+    id: serial @pk
+`;
+
+    const expected = `use * from './base'
+
+# comment
+namespace app:
+
+  entity t:
+    id: serial @pk
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
+  it("formats entity-level attributes and quoted metadata", () => {
+    const source = `namespace app:
+  entity bookings @primary_key(id, country) @unique(country) @note('bookings'):
+    id: integer
+    country: varchar
+    email: varchar @map('email_address') @note('Login email')
+`;
+
+    const code = formatSource(source).code;
+
+    expect(code).toContain(
+      "entity bookings @primary_key(id, country) @unique(country) @note('bookings'):"
+    );
+    expect(code).toContain("@note('Login email') @map('email_address')");
+  });
+
+  it("returns the original source and errors for invalid input", () => {
+    const source = `namespace app:
+  entity t:
+    x: ;;;
+`;
+
+    const result = formatSource(source);
+
+    expect(result.code).toBe(source);
+    expect(result.errors.length).toBeGreaterThan(0);
+  });
+
+  it("handles empty input", () => {
+    expect(formatSource("").code).toBe("");
+  });
+});

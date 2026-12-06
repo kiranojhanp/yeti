@@ -39,5 +39,6 @@ export type {
   Nullability,
   YetiError,
   ParseResult,
+  Comment as CommentNode,
 } from "./types";
 export type { IToken, CstNode } from "chevrotain";

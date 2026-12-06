@@ -1,0 +1,303 @@
+import { YetiParser } from "@yeti/parse";
+import type {
+  Attribute,
+  CommentNode,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+  YetiError,
+} from "@yeti/parse";
+
+export interface FormatResult {
+  code: string;
+  errors: YetiError[];
+}
+
+const IMPORT_PATTERN =
+  /^\s*(?:use\s+\*\s+from|import)\s+['"]([^'"]+)['"]\s*(?:#.*)?$/;
+
+const KEYWORDS = new Set([
+  "namespace",
+  "entity",
+  "enum",
+  "true",
+  "false",
+  "null",
+]);
+
+const FIELD_ATTRIBUTE_ORDER = [
+  "pk",
+  "unique",
+  "index",
+  "fk",
+  "default",
+  "note",
+  "map",
+  "not_null",
+  "null",
+];
+
+const ENTITY_ATTRIBUTE_ORDER = [
+  "primary_key",
+  "unique",
+  "index",
+  "check",
+  "note",
+  "map",
+];
+
+export function formatSource(source: string): FormatResult {
+  const imports: string[] = [];
+  const stripped = source
+    .split(/\r?\n/)
+    .map((line) => {
+      const match = line.match(IMPORT_PATTERN);
+      if (!match) return line;
+      imports.push(`use * from '${match[1]}'`);
+      return "";
+    })
+    .join("\n");
+
+  const parsed = new YetiParser(stripped).parse();
+
+  if (parsed.errors.length > 0) {
+    return { code: source, errors: parsed.errors };
+  }
+
+  const body = formatAst(parsed.ast);
+
+  if (imports.length === 0 && body === "") {
+    return { code: "", errors: [] };
+  }
+
+  const prefix = imports.length > 0 ? `${imports.join("\n")}\n\n` : "";
+  const code = `${prefix}${body}`.replace(/\s+$/, "") + "\n";
+
+  return { code, errors: [] };
+}
+
+export function formatAst(ast: Namespace[]): string {
+  const blocks = ast.map(renderNamespace).filter(Boolean);
+  return blocks.length > 0 ? `${blocks.join("\n\n")}\n` : "";
+}
+
+function renderNamespace(namespace: Namespace): string {
+  const lines: string[] = [];
+  lines.push(...renderComments(namespace.comments, 0));
+  lines.push(
+    `namespace ${renderIdentifier(namespace.name)}:${inline(
+      namespace.headerComment
+    )}`
+  );
+
+  const children: string[] = [];
+
+  for (const enumDef of namespace.enums) {
+    children.push(renderEnum(enumDef));
+  }
+  for (const entity of namespace.entities) {
+    children.push(renderEntity(entity));
+  }
+
+  if (children.length > 0) {
+    lines.push("", children.join("\n\n"));
+  }
+
+  if (namespace.trailingComments?.length) {
+    lines.push("", ...renderComments(namespace.trailingComments, 2));
+  }
+
+  return lines.join("\n");
+}
+
+function renderEnum(enumDef: Enum): string {
+  const lines: string[] = [];
+  lines.push(...renderComments(enumDef.comments, 2));
+  lines.push(
+    `  enum ${renderIdentifier(enumDef.name)}:${inline(
+      enumDef.headerComment
+    )}`
+  );
+
+  enumDef.values.forEach((value, index) => {
+    lines.push(...renderComments(enumDef.valueComments?.[index], 4));
+    lines.push(
+      `    ${renderIdentifier(value)}${inline(
+        enumDef.valueTrailingComments?.[index]
+      )}`
+    );
+  });
+
+  if (enumDef.trailingComments?.length) {
+    lines.push(...renderComments(enumDef.trailingComments, 4));
+  }
+
+  return lines.join("\n");
+}
+
+function renderEntity(entity: Entity): string {
+  const lines: string[] = [];
+  lines.push(...renderComments(entity.comments, 2));
+
+  const attributes = sortAttributes(
+    entity.attributes ?? [],
+    ENTITY_ATTRIBUTE_ORDER
+  )
+    .map(renderAttribute)
+    .join(" ");
+
+  lines.push(
+    `  entity ${renderIdentifier(entity.name)}${
+      attributes ? ` ${attributes}` : ""
+    }:${inline(entity.headerComment)}`
+  );
+
+  for (const field of entity.fields) {
+    lines.push(...renderComments(field.comments, 4));
+    lines.push(
+      `    ${renderField(entity, field)}${inline(field.trailingComment)}`
+    );
+  }
+
+  if (entity.trailingComments?.length) {
+    lines.push(...renderComments(entity.trailingComments, 4));
+  }
+
+  return lines.join("\n");
+}
+
+function renderField(entity: Entity, field: Field): string {
+  const typeArguments =
+    field.typeArgs && field.typeArgs.length > 0
+      ? `(${field.typeArgs.join(", ")})`
+      : "";
+  const array = field.isArray ? "[]" : "";
+  const notNull =
+    field.nullability === "not_null" && !isPrimaryKeyField(entity, field)
+      ? "!"
+      : "";
+  const attributes = sortAttributes(
+    field.attributes,
+    FIELD_ATTRIBUTE_ORDER
+  )
+    .map(renderAttribute)
+    .join(" ");
+
+  return `${renderIdentifier(field.name)}: ${renderIdentifier(
+    field.type
+  )}${typeArguments}${array}${notNull}${
+    attributes ? ` ${attributes}` : ""
+  }`;
+}
+
+function renderAttribute(attribute: Attribute): string {
+  if (!attribute.params || attribute.params.length === 0) {
+    return `@${attribute.name}`;
+  }
+
+  const name = attribute.name.toLowerCase();
+  const params = attribute.params.map((param) =>
+    renderAttributeParam(name, param)
+  );
+
+  return `@${attribute.name}(${params.join(", ")})`;
+}
+
+function renderAttributeParam(attributeName: string, param: string): string {
+  switch (attributeName) {
+    case "note":
+    case "check":
+    case "map":
+    case "renamed_from":
+      return quoteString(param);
+    case "primary_key":
+    case "unique":
+    case "index":
+      return renderIdentifier(param);
+    case "fk":
+      return param;
+    case "default":
+      return renderDefault(param);
+    default:
+      return renderDefault(param);
+  }
+}
+
+function renderDefault(value: string): string {
+  if (/^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(value)) return value;
+  if (value === "true" || value === "false" || value === "null") {
+    return value;
+  }
+  if (/^(now|current_timestamp|current_date|current_time)\(\)$/i.test(value)) {
+    return value;
+  }
+  if (/^(CURRENT_TIMESTAMP|CURRENT_DATE|CURRENT_TIME)$/.test(value)) {
+    return value;
+  }
+  if (/^[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)$/.test(value)) return value;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value;
+  return quoteString(value);
+}
+
+function sortAttributes(
+  attributes: Attribute[],
+  order: string[]
+): Attribute[] {
+  const priorities = new Map(
+    order.map((name, index) => [name, index])
+  );
+
+  return [...attributes].sort((a, b) => {
+    const left = priorities.get(a.name.toLowerCase()) ?? 999;
+    const right = priorities.get(b.name.toLowerCase()) ?? 999;
+    return left - right;
+  });
+}
+
+function isPrimaryKeyField(entity: Entity, field: Field): boolean {
+  if (
+    field.attributes.some(
+      (attribute) => attribute.name.toLowerCase() === "pk"
+    )
+  ) {
+    return true;
+  }
+
+  return (entity.attributes ?? []).some(
+    (attribute) =>
+      attribute.name.toLowerCase() === "primary_key" &&
+      attribute.params.includes(field.name)
+  );
+}
+
+function renderComments(
+  comments: CommentNode[] | undefined,
+  indent: number
+): string[] {
+  return (comments ?? []).map(
+    (comment) =>
+      `${" ".repeat(indent)}#${
+        comment.text ? ` ${comment.text}` : ""
+      }`
+  );
+}
+
+function inline(comment: CommentNode | undefined): string {
+  return comment ? ` #${comment.text ? ` ${comment.text}` : ""}` : "";
+}
+
+function renderIdentifier(name: string): string {
+  if (
+    /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) &&
+    !KEYWORDS.has(name.toLowerCase())
+  ) {
+    return name;
+  }
+
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+function quoteString(value: string): string {
+  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}

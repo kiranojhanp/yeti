@@ -47,6 +47,7 @@
       },
       "dependencies": {
         "@yeti/diff": "*",
+        "@yeti/format": "*",
         "@yeti/introspect": "*",
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
@@ -77,6 +78,20 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.6.1",
+        "@types/bun": "latest",
+        "@yeti/typescript-config": "*",
+        "tsup": "^8.3.5",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
+      },
+    },
+    "packages/format": {
+      "name": "@yeti/format",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti/parse": "*",
+      },
+      "devDependencies": {
         "@types/bun": "latest",
         "@yeti/typescript-config": "*",
         "tsup": "^8.3.5",
@@ -841,6 +856,8 @@
     "@yeti/cli": ["@yeti/cli@workspace:packages/cli"],
 
     "@yeti/diff": ["@yeti/diff@workspace:packages/diff"],
+
+    "@yeti/format": ["@yeti/format@workspace:packages/format"],
 
     "@yeti/generator": ["@yeti/generator@workspace:packages/generator"],
 

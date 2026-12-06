@@ -18,10 +18,18 @@ export type ParseResult = {
   errors: YetiError[];
 };
 
+export type Comment = {
+  text: string;
+  loc?: Location;
+};
+
 export type Namespace = {
   name: string;
   entities: Entity[];
   enums: Enum[];
+  comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
   loc?: Location;
 };
 
@@ -29,6 +37,9 @@ export type Entity = {
   name: string;
   fields: Field[];
   attributes?: Attribute[];
+  comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
   loc?: Location;
 };
 
@@ -41,6 +52,8 @@ export type Field = {
   isArray?: boolean;
   nullability?: Nullability;
   attributes: Attribute[];
+  comments?: Comment[];
+  trailingComment?: Comment;
   loc?: Location;
 };
 
@@ -53,5 +66,11 @@ export type Attribute = {
 export type Enum = {
   name: string;
   values: string[];
+  valueLocs?: (Location | undefined)[];
+  comments?: Comment[];
+  headerComment?: Comment;
+  valueComments?: Comment[][];
+  valueTrailingComments?: (Comment | undefined)[];
+  trailingComments?: Comment[];
   loc?: Location;
 };

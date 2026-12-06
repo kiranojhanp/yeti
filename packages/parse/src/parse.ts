@@ -13,6 +13,7 @@ import {
   Enum,
   Field,
   Attribute,
+  Comment as CommentNode,
   Location,
   Nullability,
   YetiError,
@@ -436,9 +437,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedEnum(ctx: any): Enum {
+    const valueTokens = (ctx.Identifier?.slice(1) ?? []) as IToken[];
+
     return {
       name: tokenText(ctx.Identifier?.[0]),
-      values: (ctx.Identifier?.slice(1) ?? []).map((t: IToken) => tokenText(t)),
+      values: valueTokens.map((token) => tokenText(token)),
+      valueLocs: valueTokens.map((token) => tokenLocation(token)),
     };
   }
 
@@ -577,6 +581,293 @@ class YetiAstVisitor extends BaseYetiVisitor {
 }
 
 // -----------------
+// 4b. Comment Attachment
+// -----------------
+
+type CommentTargetKind =
+  | "namespace"
+  | "entity"
+  | "enum"
+  | "field"
+  | "enumValue";
+
+interface CommentTarget {
+  kind: CommentTargetKind;
+  startLine: number;
+  startColumn: number;
+  endLine: number;
+  endColumn: number;
+  leading: (comment: CommentNode) => void;
+  inline: (comment: CommentNode) => void;
+  namespace: Namespace;
+}
+
+function attachComments(
+  ast: Namespace[],
+  tokens: IToken[],
+  source: string
+): void {
+  if (tokens.length === 0) return;
+
+  const lines = source.split(/\r?\n/);
+  const targets: CommentTarget[] = [];
+
+  for (const namespace of ast) {
+    if (namespace.loc) targets.push(namespaceTarget(namespace));
+
+    for (const enumDef of namespace.enums) {
+      if (enumDef.loc) targets.push(enumTarget(namespace, enumDef));
+
+      enumDef.values.forEach((_, index) => {
+        const loc = enumDef.valueLocs?.[index];
+        if (loc) {
+          targets.push(enumValueTarget(namespace, enumDef, index, loc));
+        }
+      });
+    }
+
+    for (const entity of namespace.entities) {
+      if (entity.loc) targets.push(entityTarget(namespace, entity));
+
+      for (const field of entity.fields) {
+        if (field.loc) {
+          targets.push(fieldTarget(namespace, entity, field));
+        }
+      }
+    }
+  }
+
+  targets.sort(
+    (a, b) => a.startLine - b.startLine || a.startColumn - b.startColumn
+  );
+
+  for (const token of tokens) {
+    const comment: CommentNode = {
+      text: token.image.replace(/^#\s?/, "").trimEnd(),
+      loc: tokenLocation(token),
+    };
+    const line = token.startLine ?? 0;
+
+    if (isInlineComment(token, lines)) {
+      findInlineTarget(targets, token)?.inline(comment);
+      continue;
+    }
+
+    const next = targets.find((target) => target.startLine > line);
+
+    if (next) {
+      next.leading(comment);
+      continue;
+    }
+
+    const namespace = findContainingNamespace(ast, line);
+    if (namespace) {
+      namespace.trailingComments = namespace.trailingComments ?? [];
+      namespace.trailingComments.push(comment);
+    }
+  }
+}
+
+function namespaceTarget(namespace: Namespace): CommentTarget {
+  const loc = namespace.loc!;
+
+  return {
+    kind: "namespace",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      namespace.comments = namespace.comments ?? [];
+      namespace.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        namespace.headerComment = comment;
+      } else {
+        namespace.trailingComments = namespace.trailingComments ?? [];
+        namespace.trailingComments.push(comment);
+      }
+    },
+    namespace,
+  };
+}
+
+function entityTarget(
+  namespace: Namespace,
+  entity: Entity
+): CommentTarget {
+  const loc = entity.loc!;
+
+  return {
+    kind: "entity",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      entity.comments = entity.comments ?? [];
+      entity.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        entity.headerComment = comment;
+      } else {
+        entity.trailingComments = entity.trailingComments ?? [];
+        entity.trailingComments.push(comment);
+      }
+    },
+    namespace,
+  };
+}
+
+function enumTarget(
+  namespace: Namespace,
+  enumDef: Enum
+): CommentTarget {
+  const loc = enumDef.loc!;
+
+  return {
+    kind: "enum",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      enumDef.comments = enumDef.comments ?? [];
+      enumDef.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        enumDef.headerComment = comment;
+      } else {
+        enumDef.trailingComments = enumDef.trailingComments ?? [];
+        enumDef.trailingComments.push(comment);
+      }
+    },
+    namespace,
+  };
+}
+
+function fieldTarget(
+  namespace: Namespace,
+  _entity: Entity,
+  field: Field
+): CommentTarget {
+  const loc = field.loc!;
+
+  return {
+    kind: "field",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      field.comments = field.comments ?? [];
+      field.comments.push(comment);
+    },
+    inline: (comment) => {
+      field.trailingComment = comment;
+    },
+    namespace,
+  };
+}
+
+function enumValueTarget(
+  namespace: Namespace,
+  enumDef: Enum,
+  index: number,
+  loc: Location
+): CommentTarget {
+  const ensureComments = (): CommentNode[][] => {
+    const comments = enumDef.valueComments ?? [];
+    while (comments.length < enumDef.values.length) comments.push([]);
+    enumDef.valueComments = comments;
+    return comments;
+  };
+
+  const ensureTrailing = (): (CommentNode | undefined)[] => {
+    const trailing = enumDef.valueTrailingComments ?? [];
+    while (trailing.length < enumDef.values.length) {
+      trailing.push(undefined);
+    }
+    enumDef.valueTrailingComments = trailing;
+    return trailing;
+  };
+
+  return {
+    kind: "enumValue",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      ensureComments()[index].push(comment);
+    },
+    inline: (comment) => {
+      ensureTrailing()[index] = comment;
+    },
+    namespace,
+  };
+}
+
+function findInlineTarget(
+  targets: CommentTarget[],
+  token: IToken
+): CommentTarget | undefined {
+  const line = token.startLine ?? 0;
+  const column = token.startColumn ?? 0;
+
+  const trailing = targets
+    .filter(
+      (target) =>
+        target.endLine === line &&
+        target.endColumn <= column &&
+        (target.kind === "field" || target.kind === "enumValue")
+    )
+    .sort((a, b) => b.endColumn - a.endColumn);
+
+  if (trailing[0]) return trailing[0];
+
+  const headers = targets
+    .filter(
+      (target) =>
+        target.startLine === line &&
+        target.startColumn < column &&
+        (target.kind === "namespace" ||
+          target.kind === "entity" ||
+          target.kind === "enum")
+    )
+    .sort((a, b) => b.startColumn - a.startColumn);
+
+  return headers[0];
+}
+
+function isInlineComment(token: IToken, lines: string[]): boolean {
+  const line = lines[(token.startLine ?? 1) - 1] ?? "";
+  return line.slice(0, (token.startColumn ?? 1) - 1).trim().length > 0;
+}
+
+function findContainingNamespace(
+  ast: Namespace[],
+  line: number
+): Namespace | undefined {
+  let found: Namespace | undefined;
+
+  for (const namespace of ast) {
+    if (
+      namespace.loc &&
+      namespace.loc.startLine <= line &&
+      line <= namespace.loc.endLine
+    ) {
+      found = namespace;
+    }
+  }
+
+  return found;
+}
+
+// -----------------
 // 5. Public API (Backward Compatibility)
 // -----------------
 export class YetiParser {
@@ -627,6 +918,10 @@ export class YetiParser {
     try {
       const visitor = new YetiAstVisitor();
       const ast = visitor.visit(cst) || [];
+      const groups = lexResult.groups as
+        | Record<string, IToken[]>
+        | undefined;
+      attachComments(ast, groups?.comments ?? [], this.input);
       return { ast, errors };
     } catch (error) {
       errors.push({
