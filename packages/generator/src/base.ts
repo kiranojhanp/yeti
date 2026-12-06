@@ -183,20 +183,8 @@ export abstract class BaseSQLGenerator {
     reference: string,
     params: string[] = []
   ): string {
-    const match = reference.match(
-      /^>\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2})$/
-    );
-    if (!match) {
-      throw new Error(
-        `Invalid foreign key reference "${reference}" on "${tableName}.${fieldName}". ` +
-          `Expected "> table.column" or "> schema.table.column".`
-      );
-    }
-
-    const parts = match[1].split(".");
-    const targetNamespace = parts.length === 3 ? parts[0] : this.namespace;
-    const targetTable = parts.length === 3 ? parts[1] : parts[0];
-    const targetColumn = parts.length === 3 ? parts[2] : parts[1];
+    const { targetNamespace, targetTable, targetColumn } =
+      this.parseForeignKeyReference(reference, `${tableName}.${fieldName}`);
 
     const options = this.parseAttributeOptions(params);
 
@@ -219,7 +207,33 @@ export abstract class BaseSQLGenerator {
     });
   }
 
-  private parseAttributeOptions(params: string[]): Map<string, string> {
+  protected parseForeignKeyReference(
+    reference: string,
+    context?: string
+  ): {
+    targetNamespace: string;
+    targetTable: string;
+    targetColumn: string;
+  } {
+    const match = reference.match(
+      /^>\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2})$/
+    );
+    if (!match) {
+      throw new Error(
+        `Invalid foreign key reference "${reference}"${context ? ` on "${context}"` : ""}. ` +
+          `Expected "> table.column" or "> schema.table.column".`
+      );
+    }
+
+    const parts = match[1].split(".");
+    return {
+      targetNamespace: parts.length === 3 ? parts[0] : this.namespace,
+      targetTable: parts.length === 3 ? parts[1] : parts[0],
+      targetColumn: parts.length === 3 ? parts[2] : parts[1],
+    };
+  }
+
+  protected parseAttributeOptions(params: string[]): Map<string, string> {
     const options = new Map<string, string>();
 
     for (const param of params) {
@@ -232,7 +246,7 @@ export abstract class BaseSQLGenerator {
     return options;
   }
 
-  private normalizeReferentialAction(
+  protected normalizeReferentialAction(
     value: string | undefined,
     optionName: string
   ): string | undefined {

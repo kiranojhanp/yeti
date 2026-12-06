@@ -1,0 +1,51 @@
+import type { TemplateProvider, FKParams } from "@yeti/generator";
+
+/**
+ * SQLite SQL templates.
+ *
+ * Namespaces are emitted as comments because SQLite has no schema concept.
+ * All identifier parameters are expected to be pre-quoted by the caller.
+ */
+export class SQLiteTemplates implements TemplateProvider {
+  schema(namespace: string): string {
+    return `-- schema: ${namespace}`;
+  }
+
+  enum(_namespace: string, _name: string, _values: string): string {
+    // SQLite has no enum types; SQLiteGenerator emits CHECK constraints.
+    return "";
+  }
+
+  table(_namespace: string, name: string, columns: string): string {
+    return `CREATE TABLE ${name} (\n  ${columns}\n);`;
+  }
+
+  index(_namespace: string, tableName: string, fieldName: string): string {
+    // SQLite requires an explicit index name, unlike PostgreSQL.
+    return `CREATE INDEX ${this.indexName(tableName, fieldName)} ON ${tableName} (${fieldName});`;
+  }
+
+  uniqueIndex(
+    _namespace: string,
+    tableName: string,
+    fieldName: string
+  ): string {
+    return `CREATE UNIQUE INDEX ${this.indexName(tableName, fieldName, "unique")} ON ${tableName} (${fieldName});`;
+  }
+
+  private indexName(
+    tableName: string,
+    fieldName: string,
+    suffix = "idx"
+  ): string {
+    const base = `${tableName}_${fieldName}`
+      .replace(/"/g, "")
+      .replace(/[^A-Za-z0-9_]/g, "_");
+    return `${base}_${suffix}`;
+  }
+
+  foreignKey(_params: FKParams): string {
+    // SQLite foreign keys are declared inside CREATE TABLE.
+    return "";
+  }
+}

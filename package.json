@@ -23,6 +23,10 @@
     "vitest": "^4.0.18"
   },
   "packageManager": "bun@1.2.19",
+  "trustedDependencies": [
+    "better-sqlite3",
+    "esbuild"
+  ],
   "engines": {
     "node": ">=18"
   }
