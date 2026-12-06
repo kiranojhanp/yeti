@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   YETI_ATTRIBUTES,
+  YETI_KEYWORDS,
   YETI_TYPES,
   yetiLanguage,
   yetiLanguageConfiguration,
@@ -85,6 +86,7 @@ describe("Monaco language definition", () => {
     expect(YETI_ATTRIBUTES).toContain("fk");
     expect(YETI_ATTRIBUTES).toContain("email");
     expect(YETI_ATTRIBUTES).toContain("relation");
+    expect(YETI_KEYWORDS).toContain("ref");
     expect(yetiMonarchLanguage.typeKeywords).toBe(YETI_TYPES);
   });
 

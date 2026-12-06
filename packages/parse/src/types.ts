@@ -30,6 +30,7 @@ export type Namespace = {
   partials?: Partial[];
   types?: TypeDeclaration[];
   views?: View[];
+  refs?: Ref[];
   docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
@@ -143,6 +144,27 @@ export type View = {
   comments?: Comment[];
   headerComment?: Comment;
   trailingComments?: Comment[];
+  loc?: Location;
+};
+
+export type RefOperator = ">" | "<" | "-" | "<>";
+
+export type RefEndpoint = {
+  namespace?: string;
+  table: string;
+  columns: string[];
+  loc?: Location;
+};
+
+export type Ref = {
+  name?: string;
+  operator: RefOperator;
+  left: RefEndpoint;
+  right: RefEndpoint;
+  /** Bracket settings such as onDelete, onUpdate, map, and name. */
+  attributes?: Attribute[];
+  docComment?: string;
+  comments?: Comment[];
   loc?: Location;
 };
 

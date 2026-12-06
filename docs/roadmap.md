@@ -365,6 +365,26 @@ other relation, and TypeScript/Zod expose relation fields.
 - Self-relations with names. (done)
 - `@relation` fields in TypeScript/Zod. (done)
 
+### 3.5 Top-level refs (done)
+
+Status: `ref` declarations support short and block forms, `<`, `>`, `-`, `<>`,
+composite endpoints, namespace-qualified endpoints, and bracket settings. Refs
+expand into the same FK attributes and join entities as field-level declarations
+for generation and diffing. They are DDL-only; relation fields still control
+TypeScript/Zod.
+
+```yeti
+ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+ref UserProfile { users.id - profiles.user_id }
+ref PostTags: posts.id <> tags.id
+```
+
+- Short and block syntax. (done)
+- One-to-one `-` adds a unique constraint. (done)
+- Composite and namespaced endpoints. (done)
+- Settings: `map`, `name`, `onDelete`, `onUpdate`. (done)
+- Formatter, validation, diff, and generation. (done)
+
 ## Phase 4 — Application semantics
 
 These features move Yeti closer to ZenStack. They are optional for a DDL tool,

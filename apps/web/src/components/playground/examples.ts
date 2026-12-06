@@ -121,7 +121,7 @@ namespace app:
 
   entity orders @index(customer_id, placed_at, sort: desc) @check('total >= 0', name: 'orders_total_nonnegative'):
     id: serial @pk
-    customer_id: integer! @fk(> customers.id, onDelete: cascade)
+    customer_id: integer!
     customer: customers @relation('OrderCustomer', >, from: customer_id, references: id, map: 'orders_customer_fk')
     warehouse_region: varchar(8)!
     warehouse_code: varchar(16)!
@@ -129,7 +129,6 @@ namespace app:
     total: money! @default(0) @gte(0)
     placed_at: timestamp! @default(now())
     items: order_items[]
-    @fk((warehouse_region, warehouse_code), > warehouses.(region_code, code), onDelete: restrict, name: 'orders_warehouse_fk')
 
   entity order_items @primary_key(order_id, product_id, name: 'order_items_pkey'):
     order_id: integer! @fk(> orders.id, onDelete: cascade)
@@ -147,6 +146,10 @@ namespace app:
     ''')
     order_id: integer!
     total: numeric(12, 2)!
+
+  ref OrderCustomer: orders.customer_id > customers.id [onDelete: cascade, map: 'orders_customer_fk']
+
+  ref OrderWarehouse: orders.(warehouse_region, warehouse_code) > warehouses.(region_code, code) [onDelete: restrict, name: 'orders_warehouse_fk']
 
   enum order_status:
     pending

@@ -94,7 +94,15 @@ const TYPES = [
   "blob",
 ];
 
-const KEYWORDS = ["namespace", "entity", "enum", "partial", "type", "view"];
+const KEYWORDS = [
+  "namespace",
+  "entity",
+  "enum",
+  "partial",
+  "type",
+  "view",
+  "ref",
+];
 
 export function getCompletions(
   source: string,

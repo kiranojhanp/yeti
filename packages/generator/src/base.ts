@@ -13,6 +13,7 @@ import {
   collectCompositeTypes,
   expandManyToMany,
   expandPartials,
+  expandRefs,
   getCompositeForeignKeys,
   getEntityAttributes,
   getEnumPhysicalValues,
@@ -42,7 +43,7 @@ export abstract class BaseSQLGenerator {
   // --- Public API ---
   public generateSQL(ast: Namespace[]): string {
     const expanded = resolveTypeAliases(
-      expandManyToMany(expandPartials(ast).ast).ast
+      expandManyToMany(expandRefs(expandPartials(ast).ast).ast).ast
     ).ast;
 
     this.entityIndex = new Map(
@@ -533,7 +534,11 @@ export abstract class BaseSQLGenerator {
 
     const options = this.parseAttributeOptions(params);
     const relation = getRelationForField(entity, field.name);
-    const constraintName = relation?.map ?? this.physicalFieldName(field);
+    const constraintName =
+      relation?.map ??
+      options.get("map") ??
+      options.get("name") ??
+      this.physicalFieldName(field);
 
     // Pre-quote all identifiers before passing to the template.
     return this.templates.foreignKey({

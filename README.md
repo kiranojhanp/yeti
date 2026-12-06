@@ -151,6 +151,7 @@ bun run yeti format schema.yeti --write
 | Add a read-only view               | `view active_users:` + `sql('SELECT ...')`                |
 | Describe a relation edge           | `author: users` + `posts: posts[]`                        |
 | Add a composite foreign key        | `@fk((order_id, region), > orders.(id, region))`          |
+| Declare a relationship separately  | `ref OrderCustomer: orders.customer_id > customers.id`    |
 | Add a many-to-many relation        | `tags: tags[]` + `posts: posts[]`                         |
 | Split the schema across files      | `use * from './base'`                                     |
 

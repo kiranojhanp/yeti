@@ -226,6 +226,47 @@ namespace app:
     expect(formatSource(once).code).toBe(once);
   });
 
+  it("preserves and formats top-level refs", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor {
+    posts.author_id>users.id [onDelete: cascade, map: 'posts_author_fk']
+  }
+  ref UserPosts:users.id<posts.author_id
+  ref PostTags:posts.id<>tags.id
+  entity tags:
+    id: serial @pk
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+
+  entity tags:
+    id: serial @pk
+
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+
+  ref UserPosts: users.id < posts.author_id
+
+  ref PostTags: posts.id <> tags.id
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
+
   it("preserves and formats views", () => {
     const source = `namespace app:
   view active_users:

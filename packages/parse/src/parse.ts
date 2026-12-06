@@ -24,6 +24,9 @@ import {
   CompositeType,
   TypeDeclaration,
   View,
+  Ref,
+  RefEndpoint,
+  RefOperator,
   YetiError,
   ParseResult,
 } from "./types";
@@ -85,6 +88,11 @@ export const SqlKeyword = createToken({
   pattern: /sql/,
   longer_alt: Identifier,
 });
+export const RefKeyword = createToken({
+  name: "RefKeyword",
+  pattern: /ref/,
+  longer_alt: Identifier,
+});
 export const True = createToken({
   name: "True",
   pattern: /true/,
@@ -115,6 +123,9 @@ export const ManyToManyOp = createToken({
   name: "ManyToManyOp",
   pattern: /<>/,
 });
+export const Minus = createToken({ name: "Minus", pattern: /-/ });
+export const LBrace = createToken({ name: "LBrace", pattern: /\{/ });
+export const RBrace = createToken({ name: "RBrace", pattern: /\}/ });
 export const Dot = createToken({ name: "Dot", pattern: /\./ });
 export const Slash = createToken({ name: "Slash", pattern: /\// }); // New Token
 export const Question = createToken({ name: "Question", pattern: /\?/ });
@@ -170,6 +181,7 @@ export const allTokens = [
   TypeKeyword,
   ViewKeyword,
   SqlKeyword,
+  RefKeyword,
   True,
   False,
   Null,
@@ -180,6 +192,8 @@ export const allTokens = [
   RBracket,
   Comma,
   At,
+  LBrace,
+  RBrace,
   ManyToManyOp,
   LessThan,
   GreaterThan,
@@ -192,6 +206,7 @@ export const allTokens = [
   MultilineStringLiteral,
   StringLiteral,
   NumberLiteral,
+  Minus,
   UrlLiteral,
   QuotedIdentifier,
   Identifier,
@@ -231,6 +246,7 @@ export class YetiCstParser extends CstParser {
         { ALT: () => this.SUBRULE(this.parsedPartial) },
         { ALT: () => this.SUBRULE(this.parsedType) },
         { ALT: () => this.SUBRULE(this.parsedView) },
+        { ALT: () => this.SUBRULE(this.parsedRef) },
       ]);
     });
   });
@@ -333,6 +349,67 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(StringLiteral) },
     ]);
     this.CONSUME(RParen);
+  });
+
+  public parsedRef = this.RULE("parsedRef", () => {
+    this.CONSUME(RefKeyword);
+    this.OPTION(() => {
+      this.CONSUME(Identifier); // optional ref name
+    });
+    this.OR([
+      {
+        ALT: () => {
+          this.CONSUME(LBrace);
+          this.SUBRULE(this.parsedRefLine);
+          this.CONSUME(RBrace);
+        },
+      },
+      {
+        ALT: () => {
+          this.CONSUME(Colon);
+          this.SUBRULE2(this.parsedRefLine);
+        },
+      },
+    ]);
+  });
+
+  public parsedRefLine = this.RULE("parsedRefLine", () => {
+    this.SUBRULE(this.parsedRefEndpoint);
+    this.OR([
+      { ALT: () => this.CONSUME(ManyToManyOp) },
+      { ALT: () => this.CONSUME(LessThan) },
+      { ALT: () => this.CONSUME(GreaterThan) },
+      { ALT: () => this.CONSUME(Minus) },
+    ]);
+    this.SUBRULE2(this.parsedRefEndpoint);
+    this.OPTION(() => {
+      this.CONSUME(LBracket);
+      this.MANY_SEP({
+        SEP: Comma,
+        DEF: () => this.SUBRULE(this.parsedParam),
+      });
+      this.CONSUME(RBracket);
+    });
+  });
+
+  public parsedRefEndpoint = this.RULE("parsedRefEndpoint", () => {
+    this.CONSUME(Identifier); // table or namespace
+    this.CONSUME(Dot);
+    this.OR([
+      {
+        ALT: () => {
+          this.CONSUME2(Identifier); // column or table
+          this.OPTION(() => {
+            this.CONSUME2(Dot);
+            this.OR1([
+              { ALT: () => this.CONSUME3(Identifier) },
+              { ALT: () => this.SUBRULE(this.parsedTuple) },
+            ]);
+          });
+        },
+      },
+      { ALT: () => this.SUBRULE2(this.parsedTuple) },
+    ]);
   });
 
   public parsedEnum = this.RULE("parsedEnum", () => {
@@ -638,6 +715,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
           view.loc = toLocation(node.location);
           return view;
         }) || [],
+      refs:
+        ctx.parsedRef?.map((node: CstNode) => {
+          const ref = this.visit(node);
+          ref.loc = toLocation(node.location);
+          return ref;
+        }) || [],
     };
   }
 
@@ -809,6 +892,65 @@ class YetiAstVisitor extends BaseYetiVisitor {
       return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
     }
     return "";
+  }
+
+  parsedRef(ctx: any): Ref {
+    const line = this.visit(ctx.parsedRefLine[0]) as Omit<Ref, "name" | "loc">;
+    return {
+      name: ctx.Identifier?.[0] ? tokenText(ctx.Identifier[0]) : undefined,
+      ...line,
+    };
+  }
+
+  parsedRefLine(ctx: any): Omit<Ref, "name" | "loc"> {
+    const left = this.visit(ctx.parsedRefEndpoint[0]) as RefEndpoint;
+    const right = this.visit(ctx.parsedRefEndpoint[1]) as RefEndpoint;
+    const operator: RefOperator = ctx.ManyToManyOp?.[0]
+      ? "<>"
+      : ctx.LessThan?.[0]
+        ? "<"
+        : ctx.GreaterThan?.[0]
+          ? ">"
+          : "-";
+    const params =
+      ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
+    const paramKinds =
+      ctx.parsedParam?.map((node: CstNode) => this.paramKind(node)) || [];
+
+    return {
+      operator,
+      left,
+      right,
+      attributes:
+        params.length > 0 ? [{ name: "ref", params, paramKinds }] : undefined,
+    };
+  }
+
+  parsedRefEndpoint(ctx: any): RefEndpoint {
+    const identifiers = (ctx.Identifier ?? []).map((token: IToken) =>
+      tokenText(token)
+    );
+    const tuple = ctx.parsedTuple?.[0]
+      ? (this.visit(ctx.parsedTuple[0]) as string[])
+      : undefined;
+
+    if (tuple) {
+      return identifiers.length === 2
+        ? {
+            namespace: identifiers[0],
+            table: identifiers[1]!,
+            columns: tuple,
+          }
+        : { table: identifiers[0]!, columns: tuple };
+    }
+
+    return identifiers.length === 3
+      ? {
+          namespace: identifiers[0],
+          table: identifiers[1]!,
+          columns: [identifiers[2]!],
+        }
+      : { table: identifiers[0]!, columns: [identifiers[1]!] };
   }
 
   parsedEnum(ctx: any): Enum {

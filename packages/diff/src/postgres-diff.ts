@@ -2,6 +2,7 @@ import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
   analyzeRelations,
   expandManyToMany,
+  expandRefs,
   getCompositeForeignKeys,
   getEnumPhysicalValues,
   getRelationForField,
@@ -348,7 +349,11 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
           namespace: namespace.name,
           sourceTablePhysical: physicalTable(entity),
           sourceColumnsPhysical: [physicalField(field)],
-          constraintName: relation?.map ?? physicalField(field),
+          constraintName:
+            relation?.map ??
+            options.get("map") ??
+            options.get("name") ??
+            physicalField(field),
           targetNamespace: targetNamespaceName,
           targetTablePhysical: physicalTable(targetEntity),
           targetColumnsPhysical: [physicalField(targetField)],
@@ -445,8 +450,8 @@ export function diffPostgres(
   oldAst: Namespace[],
   newAst: Namespace[]
 ): DiffResult {
-  const oldExpanded = expandManyToMany(oldAst).ast;
-  const newExpanded = expandManyToMany(newAst).ast;
+  const oldExpanded = expandManyToMany(expandRefs(oldAst).ast).ast;
+  const newExpanded = expandManyToMany(expandRefs(newAst).ast).ast;
   const oldForeignKeys = collectForeignKeys(oldExpanded);
   const newForeignKeys = collectForeignKeys(newExpanded);
 

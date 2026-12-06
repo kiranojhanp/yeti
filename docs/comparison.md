@@ -21,6 +21,7 @@ close the gaps.
 | Implicit many-to-many                                            | Yes (`@relation(<>)`) |          Yes          |         Yes          |              Yes              |
 | Composite foreign keys                                           |      Yes (`@fk`)      |          Yes          |         Yes          |              Yes              |
 | Relation names / FK map                                          |   Yes (`@relation`)   |          Yes          |         Yes          |              Yes              |
+| Top-level ref declarations                                       |      Yes (`ref`)      |          No           |     Yes (`Ref`)      |              No               |
 | Reusable field bundles                                           |    Yes (`partial`)    |     Yes (`mixin`)     | Yes (`TablePartial`) |         Yes (`with`)          |
 | Type aliases / composite types                                   |     Yes (`type`)      | Yes (`types`, `type`) |          No          |         Yes (`type`)          |
 | Inheritance / polymorphism                                       |          No           |    Yes (`@@base`)     |          No          | Yes (`extends`, `@@delegate`) |

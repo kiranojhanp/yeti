@@ -34,6 +34,7 @@ export const YETI_KEYWORDS = [
   "partial",
   "type",
   "view",
+  "ref",
 ];
 
 export const YETI_TYPES = [

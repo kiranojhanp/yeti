@@ -1,0 +1,204 @@
+import { describe, test, expect } from "vitest";
+import { YetiParser } from "../parse";
+import { expandRefs } from "../refs";
+
+describe("top-level refs", () => {
+  test("parses short-form refs with settings", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+`).parse();
+
+    expect(errors).toEqual([]);
+    const ref = ast[0].refs![0]!;
+    expect(ref.name).toBe("PostAuthor");
+    expect(ref.operator).toBe(">");
+    expect(ref.left).toMatchObject({ table: "posts", columns: ["author_id"] });
+    expect(ref.right).toMatchObject({ table: "users", columns: ["id"] });
+    expect(ref.attributes?.[0]?.params).toEqual([
+      "onDelete: cascade",
+      "map: posts_author_fk",
+    ]);
+  });
+
+  test("parses block-form refs", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor {
+    posts.author_id > users.id
+  }
+`).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0].refs![0]?.name).toBe("PostAuthor");
+  });
+
+  test("parses composite and namespaced endpoints", () => {
+    const { ast, errors } = new YetiParser(`
+namespace auth:
+  entity users:
+    id: integer!
+    region: varchar!
+namespace app:
+  entity order_items:
+    user_id: integer!
+    region: varchar!
+  ref UserOrder: order_items.(user_id, region) > auth.users.(id, region)
+`).parse();
+
+    expect(errors).toEqual([]);
+    const ref = ast[1].refs![0]!;
+    expect(ref.left.columns).toEqual(["user_id", "region"]);
+    expect(ref.right).toMatchObject({
+      namespace: "auth",
+      table: "users",
+      columns: ["id", "region"],
+    });
+  });
+
+  test("parses <, -, and <> operators", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  entity tags:
+    id: serial @pk
+  ref UserPosts: users.id < posts.author_id
+  ref UserProfile: users.id - posts.author_id
+  ref PostTags: posts.id <> tags.id
+`).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0].refs?.map((ref) => ref.operator)).toEqual(["<", "-", "<>"]);
+  });
+
+  test("expands a single-column ref into @fk", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+`).parse();
+    const expanded = expandRefs(ast);
+    const field = expanded.ast[0].entities[1].fields[1]!;
+
+    expect(expanded.errors).toEqual([]);
+    expect(field.attributes).toEqual([
+      {
+        name: "fk",
+        params: ["> users.id", "onDelete: cascade", "map: posts_author_fk"],
+      },
+    ]);
+  });
+
+  test("expands one-to-one refs with a unique constraint", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity profiles:
+    id: serial @pk
+    user_id: integer!
+  ref UserProfile: users.id - profiles.user_id
+`).parse();
+    const expanded = expandRefs(ast);
+    const field = expanded.ast[0].entities[1].fields[1]!;
+
+    expect(field.attributes).toEqual([
+      { name: "fk", params: ["> users.id"] },
+      { name: "unique", params: [] },
+    ]);
+  });
+
+  test("expands composite refs into entity body attributes", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+  ref OrderRef: order_items.(order_id, region) > orders.(id, region)
+`).parse();
+    const expanded = expandRefs(ast);
+    const entity = expanded.ast[0].entities[1];
+
+    expect(expanded.errors).toEqual([]);
+    expect(entity.bodyAttributes).toEqual(
+      expect.arrayContaining([
+        {
+          name: "fk",
+          params: ["(order_id, region)", "> orders.(id, region)"],
+        },
+      ])
+    );
+  });
+
+  test("expands many-to-many refs into a join entity", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity posts:
+    id: serial @pk
+  entity tags:
+    id: serial @pk
+  ref PostTags: posts.id <> tags.id
+`).parse();
+    const expanded = expandRefs(ast);
+    const join = expanded.ast[0].entities.find(
+      (entity) => entity.name === "posts_tags"
+    );
+
+    expect(expanded.errors).toEqual([]);
+    expect(join?.fields.map((field) => field.name)).toEqual([
+      "posts_id",
+      "tags_id",
+    ]);
+    expect(join?.attributes?.[0]).toEqual({
+      name: "primary_key",
+      params: ["posts_id", "tags_id"],
+    });
+  });
+
+  test("reports unknown tables and columns", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+  ref Bad: posts.missing > users.id
+  ref Worse: posts.id > missing.id
+`).parse();
+    const expanded = expandRefs(ast);
+
+    expect(
+      expanded.errors.some(
+        (error) => error.code === "VALIDATE.UNKNOWN_REF_COLUMN"
+      )
+    ).toBe(true);
+    expect(
+      expanded.errors.some(
+        (error) => error.code === "VALIDATE.UNKNOWN_REF_TABLE"
+      )
+    ).toBe(true);
+  });
+});

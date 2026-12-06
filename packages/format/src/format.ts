@@ -8,6 +8,7 @@ import type {
   Field,
   Namespace,
   Partial,
+  Ref,
   TypeDeclaration,
   View,
   YetiError,
@@ -28,6 +29,7 @@ const KEYWORDS = new Set([
   "partial",
   "type",
   "view",
+  "ref",
   "true",
   "false",
   "null",
@@ -120,6 +122,9 @@ function renderNamespace(namespace: Namespace): string {
   }
   for (const view of namespace.views ?? []) {
     children.push(renderView(view));
+  }
+  for (const ref of namespace.refs ?? []) {
+    children.push(renderRef(ref));
   }
 
   if (children.length > 0) {
@@ -256,6 +261,33 @@ function renderSqlBody(sql: string, indent: number): string[] {
     ...lines.map((line) => `${pad}  ${line}`),
     `${pad}''')`,
   ];
+}
+
+function renderRef(ref: Ref): string {
+  const name = ref.name ? ` ${renderIdentifier(ref.name)}` : "";
+  const settings = ref.attributes?.[0]?.params.map((param, index) =>
+    renderAttributeParam(
+      "ref",
+      param,
+      ref.attributes?.[0]?.paramKinds?.[index],
+      2
+    )
+  );
+  const suffix = settings?.length ? ` [${settings.join(", ")}]` : "";
+
+  return `  ref${name}: ${renderRefEndpoint(ref.left)} ${ref.operator} ${renderRefEndpoint(ref.right)}${suffix}`;
+}
+
+function renderRefEndpoint(endpoint: Ref["left"]): string {
+  const namespace = endpoint.namespace
+    ? `${renderIdentifier(endpoint.namespace)}.`
+    : "";
+  const columns =
+    endpoint.columns.length === 1
+      ? renderIdentifier(endpoint.columns[0]!)
+      : `(${endpoint.columns.map(renderIdentifier).join(", ")})`;
+
+  return `${namespace}${renderIdentifier(endpoint.table)}.${columns}`;
 }
 
 function renderType(type: TypeDeclaration): string {

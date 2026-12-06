@@ -663,3 +663,32 @@ namespace app:
     expect(sqlText).toContain("ON DELETE RESTRICT");
   });
 });
+
+describe("top-level refs", () => {
+  it("adds a foreign key from a ref", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(result.diagnostics).toEqual([]);
+    expect(sql(result)).toContain(
+      'ADD CONSTRAINT "posts_author_fk" FOREIGN KEY ("author_id") REFERENCES "app"."users" ("id") ON DELETE CASCADE'
+    );
+  });
+});

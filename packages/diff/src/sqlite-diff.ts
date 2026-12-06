@@ -2,6 +2,7 @@ import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
 import {
   analyzeRelations,
   expandManyToMany,
+  expandRefs,
   getEnumPhysicalValues,
   splitAttributeParams,
 } from "@yeti/parse";
@@ -248,8 +249,8 @@ export function diffSQLite(
 ): DiffResult {
   const statements: DiffStatement[] = [];
   const diagnostics: DiffDiagnostic[] = [];
-  const oldByPhysical = flatten(expandManyToMany(oldAst).ast);
-  const newByPhysical = flatten(expandManyToMany(newAst).ast);
+  const oldByPhysical = flatten(expandManyToMany(expandRefs(oldAst).ast).ast);
+  const newByPhysical = flatten(expandManyToMany(expandRefs(newAst).ast).ast);
   const oldByLogical = new Map(
     [...oldByPhysical.values()].map((flat) => [flat.entity.name, flat])
   );

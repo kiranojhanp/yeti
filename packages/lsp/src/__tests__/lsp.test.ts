@@ -96,6 +96,7 @@ describe("completion", () => {
     expect(labels).toContain("status");
     expect(labels).toContain("@pk");
     expect(labels).toContain("varchar");
+    expect(labels).toContain("ref");
   });
 
   it("suggests attributes after @", () => {

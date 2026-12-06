@@ -118,6 +118,8 @@ describe("playground compiler", () => {
       "@db.Text",
       "@db.Timestamptz(",
       "@relation(",
+      "ref OrderCustomer:",
+      "ref OrderWarehouse:",
       "<>",
       "through:",
       "map: '",

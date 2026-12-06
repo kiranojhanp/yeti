@@ -1255,3 +1255,96 @@ namespace app:
     expect(result).toContain("VALIDATE.RELATION_FIELD_ATTRIBUTE");
   });
 });
+
+describe("top-level refs", () => {
+  it("accepts a valid ref", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade]
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("accepts one-to-one and many-to-many refs", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity profiles:
+    id: serial @pk
+    user_id: integer!
+  entity tags:
+    id: serial @pk
+  ref UserProfile: users.id - profiles.user_id
+  ref PostTags: users.id <> tags.id
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("reports unknown tables and columns", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+  ref Bad: posts.missing > users.id
+  ref Worse: posts.id > missing.id
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_REF_COLUMN");
+    expect(result).toContain("VALIDATE.UNKNOWN_REF_TABLE");
+  });
+
+  it("reports column count mismatches", () => {
+    const result = codes(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    @primary_key(order_id)
+  ref Bad: order_items.(order_id) > orders.(id, region)
+`);
+
+    expect(result).toContain("VALIDATE.REF_COLUMN_COUNT_MISMATCH");
+  });
+
+  it("reports duplicate ref names", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref Same: posts.author_id > users.id
+  ref Same: posts.id > users.id
+`);
+
+    expect(result).toContain("VALIDATE.DUPLICATE_REF_NAME");
+  });
+
+  it("reports duplicate FK declarations", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+  ref PostAuthor: posts.author_id > users.id
+`);
+
+    expect(result).toContain("VALIDATE.DUPLICATE_REF_FK");
+  });
+});

@@ -11,6 +11,7 @@ export {
   TypeKeyword,
   ViewKeyword,
   SqlKeyword,
+  RefKeyword,
   True,
   False,
   Null,
@@ -22,6 +23,9 @@ export {
   Comma,
   At,
   ManyToManyOp,
+  Minus,
+  LBrace,
+  RBrace,
   LessThan,
   GreaterThan,
   Dot,
@@ -50,6 +54,9 @@ export type {
   CompositeType,
   TypeDeclaration,
   View,
+  Ref,
+  RefEndpoint,
+  RefOperator,
   Location,
   Nullability,
   AttributeParamKind,
@@ -60,6 +67,7 @@ export type {
 export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
 export { expandPartials } from "./partials";
 export { expandManyToMany } from "./many-to-many";
+export { expandRefs } from "./refs";
 export { analyzeRelations, findEntity } from "./relations-analysis";
 export {
   getRelation,

@@ -28,6 +28,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Validation attributes](#validation-attributes)
 - [Physical names](#physical-names)
 - [Relationships](#relationships)
+- [Top-level refs](#top-level-refs)
 - [Relation fields](#relation-fields)
 - [Many-to-many relations](#many-to-many-relations)
 - [Enums](#enums)
@@ -597,6 +598,52 @@ Supported actions are `cascade`, `restrict`, `set null`, `set default`, and
 
 If you omit `onDelete`, generators emit `ON DELETE SET NULL`. Write the action
 you want explicitly.
+
+## Top-level refs
+
+A `ref` declares a relationship without putting an attribute on a field. Both
+short and block forms are supported:
+
+```yeti
+ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+
+ref UserProfile {
+  users.id - profiles.user_id
+}
+```
+
+| Operator | Meaning      | FK side                         |
+| -------- | ------------ | ------------------------------- |
+| `>`      | many-to-one  | left                            |
+| `<`      | one-to-many  | right                           |
+| `-`      | one-to-one   | right, plus a unique constraint |
+| `<>`     | many-to-many | generates a join table          |
+
+Composite endpoints use parentheses:
+
+```yeti
+ref OrderWarehouse: orders.(region_code, warehouse_code) > warehouses.(region_code, code)
+```
+
+Namespace-qualified endpoints work too:
+
+```yeti
+ref PostAuthor: posts.author_id > auth.users.id
+```
+
+Settings are written in brackets:
+
+```yeti
+ref PostAuthor: posts.author_id > users.id [onDelete: cascade, onUpdate: restrict, map: 'posts_author_fk']
+```
+
+- `map:` names the FK constraint. `name:` is an alias for the same setting.
+- `onDelete:` and `onUpdate:` set referential actions.
+- A `<>` ref uses `map:` for the join-table name. Without it, the join table is
+  named after the two entities, e.g. `posts_tags`.
+
+Top-level refs generate DDL and diff changes. They do not create TypeScript/Zod
+relation properties; add entity-typed fields for those.
 
 ## Relation fields
 
