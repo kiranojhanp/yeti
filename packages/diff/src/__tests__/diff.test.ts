@@ -79,6 +79,35 @@ namespace app:
     expect(sql(result)).not.toContain("DROP TABLE");
     expect(sql(result)).not.toContain("CREATE TABLE");
   });
+
+  it("drops old-named columns and constraints before renaming", () => {
+    const oldAst = ast(`
+namespace app:
+  entity people:
+    id: serial @pk
+    email: varchar @unique
+    legacy: text @index
+`);
+    const newAst = ast(`
+namespace app:
+  entity users @renamed_from('people'):
+    id: serial @pk
+    email: varchar
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+    const output = sql(result);
+
+    expect(output).toContain(
+      'ALTER TABLE "app"."people" DROP COLUMN "legacy";'
+    );
+    expect(output).toContain(
+      'ALTER TABLE "app"."people" DROP CONSTRAINT "people_email_key";'
+    );
+    expect(output).toContain(
+      'ALTER TABLE "app"."people" RENAME TO "users";'
+    );
+  });
 });
 
 describe("columns", () => {

@@ -642,7 +642,7 @@ function diffEntity(
   for (const oldField of oldEntity.fields) {
     if (!newFields.has(oldField.name) && !renamedOld.has(oldField.name)) {
       statements.push({
-        sql: `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} DROP COLUMN ${q(physicalField(oldField))};`,
+        sql: `ALTER TABLE ${q(namespace.name)}.${q(oldPhysicalTable)} DROP COLUMN ${q(physicalField(oldField))};`,
         phase: PHASE.dropColumns,
         destructive: true,
         description: `Drop column "${newPhysicalTable}.${physicalField(oldField)}"`,
@@ -791,7 +791,7 @@ function diffField(
     if (oldUnique) {
       statements.push({
         sql:
-          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `ALTER TABLE ${q(namespace.name)}.${q(oldPhysicalTable)} ` +
           `DROP CONSTRAINT ${q(`${oldPhysicalTable}_${oldPhysical}_key`)};`,
         phase: PHASE.dropConstraints,
         description: `Drop unique constraint on "${newPhysicalTable}.${newPhysical}"`,
@@ -823,7 +823,7 @@ function diffField(
     if (oldPk) {
       statements.push({
         sql:
-          `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} ` +
+          `ALTER TABLE ${q(namespace.name)}.${q(oldPhysicalTable)} ` +
           `DROP CONSTRAINT ${q(`${oldPhysicalTable}_pkey`)};`,
         phase: PHASE.dropConstraints,
         destructive: true,
