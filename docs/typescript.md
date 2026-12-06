@@ -361,6 +361,7 @@ create/update input schemas yet.
 ## Validation
 
 Validation attributes add Zod constraints. They do not change TypeScript types.
+SQL generators also emit `CHECK` constraints where the dialect supports them.
 
 ```yeti
 entity users:

@@ -522,8 +522,9 @@ columns. `@check` is an entity attribute today.
 
 ## Validation attributes
 
-Validation attributes describe application-level rules. They do not change DDL;
-they flow into generated Zod schemas.
+Validation attributes add Zod constraints and, where the dialect can express them,
+database `CHECK` constraints. Transformations such as `@trim` remain
+application-only because a `CHECK` cannot change a stored value.
 
 ```yeti
 entity users:
@@ -534,16 +535,16 @@ entity users:
   tags: text[] @length(1, 5)
 ```
 
-| Attribute                                              | Applies to     | Zod output                                    |
-| ------------------------------------------------------ | -------------- | --------------------------------------------- |
-| `@length(min, max?)`                                   | String or list | `.min(min)` / `.max(max)`                     |
-| `@email`, `@url`, `@uuid`                              | String         | `.email()`, `.url()`, `.uuid()`               |
-| `@date`, `@time`, `@datetime`                          | String         | `.date()`, `.time()`, `.datetime()`           |
-| `@phone`                                               | String         | E.164 regex                                   |
-| `@regex('pattern')`                                    | String         | `.regex(new RegExp(...))`                     |
-| `@startsWith('x')`, `@endsWith('x')`, `@contains('x')` | String         | `.startsWith`, `.endsWith`, `.includes`       |
-| `@gt(n)`, `@gte(n)`, `@lt(n)`, `@lte(n)`               | Number         | `.gt`, `.gte`, `.lt`, `.lte`                  |
-| `@trim`, `@lower`, `@upper`                            | String         | `.trim()`, `.toLowerCase()`, `.toUpperCase()` |
+| Attribute                                              | Applies to     | Zod output                                    | Database check                              |
+| ------------------------------------------------------ | -------------- | --------------------------------------------- | ------------------------------------------- |
+| `@length(min, max?)`                                   | String or list | `.min(min)` / `.max(max)`                     | `CHAR_LENGTH`, `LENGTH`, or `CARDINALITY`   |
+| `@email`, `@url`, `@uuid`                              | String         | `.email()`, `.url()`, `.uuid()`               | Regex on PostgreSQL/MySQL                   |
+| `@date`, `@time`, `@datetime`                          | String         | `.date()`, `.time()`, `.datetime()`           | Column type only                            |
+| `@phone`                                               | String         | E.164 regex                                   | Regex on PostgreSQL/MySQL                   |
+| `@regex('pattern')`                                    | String         | `.regex(new RegExp(...))`                     | `~` on PostgreSQL, `REGEXP` on MySQL        |
+| `@startsWith('x')`, `@endsWith('x')`, `@contains('x')` | String         | `.startsWith`, `.endsWith`, `.includes`       | `POSITION`, `INSTR`, or `CHARINDEX`         |
+| `@gt(n)`, `@gte(n)`, `@lt(n)`, `@lte(n)`               | Number         | `.gt`, `.gte`, `.lt`, `.lte`                  | Comparison operator                         |
+| `@trim`, `@lower`, `@upper`                            | String         | `.trim()`, `.toLowerCase()`, `.toUpperCase()` | None; transformations stay application-only |
 
 Each validator accepts an optional message as the last quoted parameter:
 
@@ -551,8 +552,11 @@ Each validator accepts an optional message as the last quoted parameter:
 email: text! @email('Enter a valid email')
 ```
 
-`@starts_with` and `@ends_with` are aliases. Validation attributes are ignored by
-`yeti generate`; use `@check` when you need the database to enforce a rule.
+`@starts_with` and `@ends_with` are aliases. Checks are named
+`<table>_<column>_<validator>_check` and appear inside `CREATE TABLE`. SQLite and
+SQL Server do not have a native regex operator, so `@email`, `@url`, `@uuid`,
+`@phone`, and `@regex` remain Zod-only there. Nullable columns pass their checks
+when the value is `NULL`.
 
 ## Physical names
 

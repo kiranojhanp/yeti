@@ -169,8 +169,10 @@ use a function your target database provides.
 SQL. `cuid()`, `nanoid()`, and `ulid()` are application-generated, so no SQL
 default is emitted. `@updated_at`, `@on_create`, and `@on_update` are
 application-managed and do not change DDL. Validation attributes such as
-`@email` and `@length` are also application/Zod-only; use `@check` for database
-enforcement.
+`@email` and `@length` also emit `CHECK` constraints where the dialect supports
+them: length, comparisons, and string-position checks work everywhere;
+regex-based checks work on PostgreSQL and MySQL. `@trim`, `@lower`, and `@upper`
+remain application-only.
 
 ## Constraint and index options
 

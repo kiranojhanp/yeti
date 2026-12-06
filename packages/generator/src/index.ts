@@ -1,4 +1,6 @@
 export { BaseSQLGenerator } from "./base";
+export { validationChecks } from "./checks";
+export type { ValidationCheck } from "./checks";
 export {
   constraintName,
   indexOptions,

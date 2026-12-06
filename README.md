@@ -144,7 +144,7 @@ bun run yeti format schema.yeti --write
 | Add a note                         | `@note('Customer invoices')`                              |
 | Document a declaration             | `/// Login email.`                                        |
 | Mark an application-managed update | `updated_at: timestamp @updated_at`                       |
-| Validate a field for Zod           | `@email`, `@length(8, 64)`, `@gte(0)`                     |
+| Validate a field for Zod and SQL   | `@email`, `@length(8, 64)`, `@gte(0)`                     |
 | Reuse fields across entities       | `partial timestamps:` + `~timestamps`                     |
 | Name a reusable field type         | `type email = varchar(255)`                               |
 | Declare a PostgreSQL composite     | `type address:` with fields                               |

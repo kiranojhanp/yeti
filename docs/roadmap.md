@@ -170,7 +170,8 @@ entity users:
 
 Status: all listed validators parse, validate target types and parameters, and
 chain into Zod before `.nullable()`. Completion covers every validator. Optional
-messages are supported. Hover text and branded TypeScript types remain.
+messages are supported. SQL generators emit `CHECK` constraints for validators
+the dialect can express. Hover text and branded TypeScript types remain.
 
 ```yeti
 entity users:
@@ -188,8 +189,9 @@ entity users:
 - Zod: append the matching Zod methods before `.nullable()`. (done)
 - TypeScript: no type change, but emit JSDoc and optional branded types later.
   (remaining)
-- DDL: validation is application-level; do not emit checks unless the user asks
-  for `@check`. (done)
+- DDL: emit `CHECK` constraints for length, comparisons, and string-position
+  validators on every dialect; emit regex checks on PostgreSQL and MySQL. Keep
+  transformations (`@trim`, `@lower`, `@upper`) application-only. (done)
 - LSP/Monaco: completion and hover. (completion done; hover remaining)
 
 ## Phase 2 — Reuse and views (done)

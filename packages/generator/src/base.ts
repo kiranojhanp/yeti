@@ -23,6 +23,7 @@ import {
   type CompositeForeignKey,
 } from "@yeti/parse";
 import { indexOptions, isAutoincrement } from "./constraint";
+import { validationChecks } from "./checks";
 
 /**
  * Abstract base class for SQL generators
@@ -362,6 +363,16 @@ export abstract class BaseSQLGenerator {
       } else if (name === "check" && positional[0]) {
         constraints.push(`${prefix}CHECK (${positional[0]})`);
       }
+    }
+
+    for (const check of validationChecks(entity, {
+      dialect: this.dialect,
+      tableName: this.physicalTableName(entity),
+      columnName: (field) => this.physicalFieldName(field),
+    })) {
+      constraints.push(
+        `CONSTRAINT ${this.dialect.quoteIdentifier(check.name)} CHECK (${check.expression})`
+      );
     }
 
     return constraints;

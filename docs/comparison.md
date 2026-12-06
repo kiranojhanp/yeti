@@ -35,7 +35,7 @@ close the gaps.
 | Doc comments / multiline notes                                   |          Yes          |          Yes          |         Yes          |              Yes              |
 | Project / groups / metadata / dependencies / records             |          No           |          No           |         Yes          |            Partial            |
 | Lifecycle defaults (`@updatedAt`, `@onCreate`, `@onUpdate`, IDs) |        Partial        |          Yes          |          No          |              Yes              |
-| Validation attributes                                            |          Zod          |          No           |     Checks only      |              Yes              |
+| Validation attributes                                            |     Zod + checks      |          No           |     Checks only      |              Yes              |
 | Access policies / RLS / auth                                     |          No           |      Yes (repo)       |          No          |              Yes              |
 | Computed fields / procedures / custom attributes                 |          No           |        Partial        |          No          |              Yes              |
 | `@ignore` / `@omit` / `@sensitive`                               |          No           |          Yes          |          No          |              Yes              |
@@ -206,10 +206,11 @@ ZenStack adds a complete application layer:
 Prisma 8 in this checkout also has `policy_*` blocks, `role` blocks, `@@rls`,
 `@onCreate`, `@onUpdate`, `@@check`, `@@base`, and `@@discriminator`.
 
-Yeti has none of this. Validation attributes are the highest-value piece for
-Yeti because `yeti types --zod` already exists: the same schema could generate
-Zod validators, not just shapes. Access policies and procedures are a larger
-step toward being an application framework.
+Yeti now covers validation attributes, relation fields, composite foreign keys,
+views, type aliases, and partials. The remaining gaps are access policies,
+procedures and functions, delegation, typed JSON, custom attributes, and
+metadata/omit controls. Access policies and procedures are a larger step toward
+being an application framework.
 
 ## Documentation and metadata
 
