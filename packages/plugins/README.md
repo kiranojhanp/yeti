@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/plugins.png" alt="@yeti/plugins" width="100%" />
+
 # @yeti/plugins
 
 Plugin API for Yeti schema tooling.

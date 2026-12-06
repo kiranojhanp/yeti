@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/sqlite-generator.png" alt="@yeti/sqlite-generator" width="100%" />
+
 # @yeti/sqlite-generator
 
 SQLite SQL generator for Yeti schemas.

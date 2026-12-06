@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/format.png" alt="@yeti/format" width="100%" />
+
 # @yeti/format
 
 Canonical formatter for Yeti schemas.

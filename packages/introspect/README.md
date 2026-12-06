@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/introspect.png" alt="@yeti/introspect" width="100%" />
+
 # @yeti/introspect
 
 Introspect PostgreSQL, SQLite, MySQL, and SQL Server databases into Yeti

@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/vscode-plugin.png" alt="Yeti for VS Code" width="100%" />
+
 # Yeti for VS Code
 
 Schema-aware editing for `.yeti` files. The extension starts a bundled Yeti

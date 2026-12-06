@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/mysql-generator.png" alt="@yeti/mysql-generator" width="100%" />
+
 # @yeti/mysql-generator
 
 MySQL SQL generator for Yeti schemas.

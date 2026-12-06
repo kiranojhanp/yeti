@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/mssql-generator.png" alt="@yeti/mssql-generator" width="100%" />
+
 # @yeti/mssql-generator
 
 SQL Server (MSSQL) SQL generator for Yeti schemas.

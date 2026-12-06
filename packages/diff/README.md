@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/diff.png" alt="@yeti/diff" width="100%" />
+
 # @yeti/diff
 
 Schema diffing for Yeti. Produces PostgreSQL and SQLite `ALTER` statements

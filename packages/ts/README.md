@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/ts.png" alt="@yeti/ts" width="100%" />
+
 # @yeti/ts
 
 Generate TypeScript types and Zod schemas from Yeti schemas.

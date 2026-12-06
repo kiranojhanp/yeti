@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/web.png" alt="Yeti web" width="100%" />
+
 # Yeti web
 
 The Yeti marketing site and the browser playground.

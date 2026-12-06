@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/monaco.png" alt="@yeti/monaco" width="100%" />
+
 # @yeti/monaco
 
 Dependency-free Monaco language definitions for Yeti schemas.

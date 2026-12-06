@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./apps/web/public/icon.png" alt="Yeti" width="80" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/yeti.png" alt="Yeti: one schema, four databases, plain SQL" width="100%" />
 
 # Yeti
 
