@@ -19,8 +19,9 @@ shippable, includes tests, and leaves the repo in a working state.
   complete with tests; typed attribute params remain deferred. Phase 6
   (PostgreSQL schema diff, CLI `diff`, destructive gating, PGlite integration)
   complete with tests; SQLite diff is deferred. Phase 7 started with
-  TypeScript/Zod generation (`@yeti/ts`, `yeti types`); multi-file imports,
-  introspection, formatter, LSP, more dialects, and plugins remain.
+  TypeScript/Zod generation (`@yeti/ts`, `yeti types`) and database
+  introspection (`@yeti/introspect`, `yeti pull`); multi-file imports,
+  formatter, LSP, more dialects, and plugins remain.
 
 ---
 

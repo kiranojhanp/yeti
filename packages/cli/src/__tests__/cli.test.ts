@@ -3,11 +3,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 
-const cli = join(process.cwd(), "src", "index.ts");
+const cli = join(process.cwd(), "dist", "index.js");
 
 function run(args: string[]) {
-  const result = spawnSync("bun", [cli, ...args], { encoding: "utf8" });
+  const result = spawnSync("node", [cli, ...args], { encoding: "utf8" });
 
   return {
     status: result.status ?? 1,
@@ -168,6 +169,69 @@ describe("yeti types", () => {
 
     expect(result.status).toBe(3);
     expect(result.stderr).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+});
+
+describe("yeti pull", () => {
+  function createDatabase() {
+    const dbPath = join(
+      dir,
+      `pull-${Math.random().toString(36).slice(2)}.sqlite`
+    );
+    const db = new Database(dbPath);
+    db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL UNIQUE
+      );
+    `);
+    db.close();
+    return dbPath;
+  }
+
+  it("introspects a SQLite database", () => {
+    const dbPath = createDatabase();
+    const out = join(dir, "pulled.yeti");
+
+    const result = run([
+      "pull",
+      "--dialect",
+      "sqlite",
+      "--path",
+      dbPath,
+      "-o",
+      out,
+    ]);
+
+    expect(result.status).toBe(0);
+
+    const source = readFileSync(out, "utf8");
+    expect(source).toContain("namespace main:");
+    expect(source).toContain("id: serial @pk");
+    expect(source).toContain("email: text! @unique");
+  });
+
+  it("emits the AST as JSON", () => {
+    const dbPath = createDatabase();
+    const result = run([
+      "pull",
+      "--dialect",
+      "sqlite",
+      "--path",
+      dbPath,
+      "--json",
+    ]);
+
+    expect(result.status).toBe(0);
+    const ast = JSON.parse(result.stdout);
+    expect(ast[0].name).toBe("main");
+  });
+
+  it("requires a SQLite path", () => {
+    const result = run(["pull", "--dialect", "sqlite"]);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("requires --path");
   });
 });
 

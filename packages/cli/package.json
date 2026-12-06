@@ -29,20 +29,25 @@
     "build": "tsup",
     "prepack": "tsup",
     "dev": "tsup --watch",
-    "test": "vitest run",
+    "test": "tsup && vitest run",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "@yeti/diff": "*",
+    "@yeti/introspect": "*",
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",
     "@yeti/sqlite-generator": "*",
     "@yeti/ts": "*",
     "@yeti/validate": "*",
-    "commander": "^12.1.0"
+    "better-sqlite3": "^11.8.1",
+    "commander": "^12.1.0",
+    "pg": "^8.13.1"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
     "@types/bun": "latest",
+    "@types/pg": "^8.11.10",
     "@yeti/typescript-config": "*",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",

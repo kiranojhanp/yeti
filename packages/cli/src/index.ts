@@ -2,6 +2,8 @@ import { Command } from "commander";
 import { runDiff } from "./commands/diff";
 import { runGenerate } from "./commands/generate";
 import { runParse } from "./commands/parse";
+import { runPull } from "./commands/pull";
+import type { PullOptions } from "./commands/pull";
 import { runTypes } from "./commands/types";
 import { runValidate } from "./commands/validate";
 
@@ -73,6 +75,21 @@ program
   );
 
 program
+  .command("pull")
+  .description("Introspect a database into a .yeti schema")
+  .option("-d, --dialect <dialect>", "postgres or sqlite", "postgres")
+  .option("--url <connection-string>", "PostgreSQL connection string")
+  .option("--path <file>", "SQLite database file")
+  .option("--schema <name>", "PostgreSQL schema to include")
+  .option("--namespace <name>", "namespace for SQLite tables", "main")
+  .option("-o, --out-file <path>", "write the schema to a file")
+  .option("--no-header", "omit the generated-by header")
+  .option("--json", "emit the AST as JSON")
+  .action(async (options: PullOptions) => {
+    process.exitCode = await runPull(options);
+  });
+
+program
   .command("diff <old> <new>")
   .description("Generate SQL to migrate from one schema to another")
   .option("-d, --dialect <dialect>", "postgres", "postgres")
@@ -96,4 +113,4 @@ program
     }
   );
 
-program.parse();
+await program.parseAsync();

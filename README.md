@@ -98,6 +98,10 @@ yeti parse schema.yeti
 yeti types schema.yeti -o types.ts
 yeti types schema.yeti --zod -o schemas.ts
 
+# Introspect an existing database into a .yeti schema
+yeti pull --dialect sqlite --path app.sqlite -o schema.yeti
+yeti pull --dialect postgres --url postgres://user:pass@localhost/app --schema public -o schema.yeti
+
 # Produce a migration script between two schemas
 yeti diff old.yeti new.yeti -o 002_change.sql
 yeti diff old.yeti new.yeti --allow-destructive --transaction
