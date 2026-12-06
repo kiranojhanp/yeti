@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/parse.png" alt="@yeti/parse" width="100%" />
 
-# @yeti/parse
-
 Turn `.yeti` schema text into a typed AST. The parser keeps going after a
 syntax error and reports every error with a line and column.
 

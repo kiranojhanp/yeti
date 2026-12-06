@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/pg-generator.png" alt="@yeti/pg-generator" width="100%" />
 
-# @yeti/pg-generator
-
 Generate PostgreSQL DDL from a Yeti AST.
 
 Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not

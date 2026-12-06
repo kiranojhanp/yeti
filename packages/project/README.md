@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/project.png" alt="@yeti/project" width="100%" />
 
-# @yeti/project
-
 Load multi-file Yeti schema projects.
 
 ```yeti

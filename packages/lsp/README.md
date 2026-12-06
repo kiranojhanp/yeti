@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/lsp.png" alt="@yeti/lsp" width="100%" />
 
-# @yeti/lsp
-
 Language server for Yeti schemas.
 
 ```bash

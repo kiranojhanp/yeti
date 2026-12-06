@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/cli.png" alt="@yeti/cli" width="100%" />
 
-# @yeti/cli
-
 Command-line interface for Yeti schemas.
 
 ```bash

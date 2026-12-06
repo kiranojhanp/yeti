@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/yeti.png" alt="Yeti: one schema, four databases, plain SQL" width="100%" />
-
-# Yeti
-
-**Write your schema once. Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server.**
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/yeti.png" alt="Yeti: Write your schema once. Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server." width="100%" />
 
 [![CI](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml/badge.svg)](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

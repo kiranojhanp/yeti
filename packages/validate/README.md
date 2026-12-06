@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/validate.png" alt="@yeti/validate" width="100%" />
 
-# @yeti/validate
-
 Semantic validation for Yeti schemas.
 
 ```ts

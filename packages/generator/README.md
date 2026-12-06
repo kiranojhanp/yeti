@@ -1,7 +1,5 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/generator.png" alt="@yeti/generator" width="100%" />
 
-# @yeti/generator
-
 The base class behind every SQL dialect. It walks the AST and leaves the
 database-specific syntax to a `SQLDialect` and a `TemplateProvider`.
 
