@@ -51,23 +51,4 @@ namespace app:
       'ALTER TABLE "app"."order_items" ADD CONSTRAINT "order_items_account_fk" FOREIGN KEY ("account_id", "region") REFERENCES "auth"."accounts" ("id", "region")'
     );
   });
-
-  it("skips composite foreign keys on SQLite", async () => {
-    const { SQLiteGenerator } = await import("@yeti/sqlite-generator");
-    const sql = new SQLiteGenerator().generateSQL(
-      ast(`
-namespace app:
-  entity orders:
-    id: integer!
-    region: varchar!
-    @primary_key(id, region)
-  entity order_items:
-    order_id: integer!
-    region: varchar!
-    @fk((order_id, region), > orders.(id, region))
-`)
-    );
-
-    expect(sql).not.toContain("FOREIGN KEY");
-  });
 });

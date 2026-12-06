@@ -91,3 +91,23 @@ describe("SQLite generator", () => {
     );
   });
 });
+
+describe("composite foreign keys", () => {
+  it("skips composite foreign keys", () => {
+    const { ast: parsed, errors } = new YetiParser(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @fk((order_id, region), > orders.(id, region))
+`).parse();
+
+    expect(errors).toEqual([]);
+    const sql = new SQLiteGenerator().generateSQL(parsed);
+    expect(sql).not.toContain("FOREIGN KEY");
+  });
+});
