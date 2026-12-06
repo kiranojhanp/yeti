@@ -7,6 +7,7 @@ import type {
   Enum,
   Field,
   Namespace,
+  Partial,
   YetiError,
 } from "@yeti/parse";
 
@@ -22,6 +23,7 @@ const KEYWORDS = new Set([
   "namespace",
   "entity",
   "enum",
+  "partial",
   "true",
   "false",
   "null",
@@ -97,6 +99,9 @@ function renderNamespace(namespace: Namespace): string {
 
   const children: string[] = [];
 
+  for (const partial of namespace.partials ?? []) {
+    children.push(renderPartial(partial));
+  }
   for (const enumDef of namespace.enums) {
     children.push(renderEnum(enumDef));
   }
@@ -173,6 +178,10 @@ function renderEntity(entity: Entity): string {
     );
   }
 
+  for (const include of entity.includes ?? []) {
+    lines.push(`    ~${renderIdentifier(include.name)}`);
+  }
+
   if (entity.trailingComments?.length) {
     lines.push(...renderComments(entity.trailingComments, 4));
   }
@@ -180,14 +189,44 @@ function renderEntity(entity: Entity): string {
   return lines.join("\n");
 }
 
-function renderField(entity: Entity, field: Field): string {
+function renderPartial(partial: Partial): string {
+  const lines: string[] = [];
+  lines.push(...renderDocComment(partial.docComment, 2));
+  lines.push(...renderComments(partial.comments, 2));
+  lines.push(
+    `  partial ${renderIdentifier(partial.name)}:${inline(
+      partial.headerComment
+    )}`
+  );
+
+  for (const field of partial.fields) {
+    lines.push(...renderDocComment(field.docComment, 4));
+    lines.push(...renderComments(field.comments, 4));
+    lines.push(
+      `    ${renderField(null, field)}${inline(field.trailingComment)}`
+    );
+  }
+
+  for (const include of partial.includes ?? []) {
+    lines.push(`    ~${renderIdentifier(include.name)}`);
+  }
+
+  if (partial.trailingComments?.length) {
+    lines.push(...renderComments(partial.trailingComments, 4));
+  }
+
+  return lines.join("\n");
+}
+
+function renderField(entity: Entity | null, field: Field): string {
   const typeArguments =
     field.typeArgs && field.typeArgs.length > 0
       ? `(${field.typeArgs.join(", ")})`
       : "";
   const array = field.isArray ? "[]" : "";
   const notNull =
-    field.nullability === "not_null" && !isPrimaryKeyField(entity, field)
+    field.nullability === "not_null" &&
+    !(entity ? isPrimaryKeyField(entity, field) : false)
       ? "!"
       : "";
   const attributes = sortAttributes(field.attributes, FIELD_ATTRIBUTE_ORDER)

@@ -18,6 +18,8 @@ import {
   Comment as CommentNode,
   Location,
   Nullability,
+  Partial,
+  PartialRef,
   YetiError,
   ParseResult,
 } from "./types";
@@ -58,6 +60,11 @@ export const EnumKeyword = createToken({
   pattern: /enum/,
   longer_alt: Identifier,
 });
+export const PartialKeyword = createToken({
+  name: "PartialKeyword",
+  pattern: /partial/,
+  longer_alt: Identifier,
+});
 export const True = createToken({
   name: "True",
   pattern: /true/,
@@ -87,6 +94,7 @@ export const Dot = createToken({ name: "Dot", pattern: /\./ });
 export const Slash = createToken({ name: "Slash", pattern: /\// }); // New Token
 export const Question = createToken({ name: "Question", pattern: /\?/ });
 export const Bang = createToken({ name: "Bang", pattern: /!/ });
+export const Tilde = createToken({ name: "Tilde", pattern: /~/ });
 
 // Literals
 export const MultilineStringLiteral = createToken({
@@ -132,6 +140,7 @@ export const allTokens = [
   NamespaceKeyword,
   EntityKeyword,
   EnumKeyword,
+  PartialKeyword,
   True,
   False,
   Null,
@@ -147,6 +156,7 @@ export const allTokens = [
   Slash,
   Question,
   Bang,
+  Tilde,
   MultilineStringLiteral,
   StringLiteral,
   NumberLiteral,
@@ -186,6 +196,7 @@ export class YetiCstParser extends CstParser {
       this.OR([
         { ALT: () => this.SUBRULE(this.parsedEntity) },
         { ALT: () => this.SUBRULE(this.parsedEnum) },
+        { ALT: () => this.SUBRULE(this.parsedPartial) },
       ]);
     });
   });
@@ -198,8 +209,28 @@ export class YetiCstParser extends CstParser {
     });
     this.CONSUME(Colon);
     this.MANY2(() => {
-      this.SUBRULE(this.parsedField);
+      this.OR([
+        { ALT: () => this.SUBRULE(this.parsedField) },
+        { ALT: () => this.SUBRULE(this.parsedInclude) },
+      ]);
     });
+  });
+
+  public parsedPartial = this.RULE("parsedPartial", () => {
+    this.CONSUME(PartialKeyword);
+    this.CONSUME(Identifier); // partial name
+    this.CONSUME(Colon);
+    this.MANY(() => {
+      this.OR([
+        { ALT: () => this.SUBRULE(this.parsedField) },
+        { ALT: () => this.SUBRULE(this.parsedInclude) },
+      ]);
+    });
+  });
+
+  public parsedInclude = this.RULE("parsedInclude", () => {
+    this.CONSUME(Tilde);
+    this.CONSUME(Identifier); // partial name
   });
 
   public parsedEnum = this.RULE("parsedEnum", () => {
@@ -459,6 +490,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
           en.loc = toLocation(node.location);
           return en;
         }) || [],
+      partials:
+        ctx.parsedPartial?.map((node: CstNode) => {
+          const partial = this.visit(node);
+          partial.loc = toLocation(node.location);
+          return partial;
+        }) || [],
     };
   }
 
@@ -470,9 +507,18 @@ class YetiAstVisitor extends BaseYetiVisitor {
         return attr;
       }) || [];
 
+    const includes: PartialRef[] = (ctx.parsedInclude ?? []).map(
+      (node: CstNode) => {
+        const include = this.visit(node);
+        include.loc = toLocation(node.location);
+        return include;
+      }
+    );
+
     return {
       name: tokenText(ctx.Identifier?.[0]),
       attributes,
+      includes,
       fields:
         ctx.parsedField?.map((node: CstNode) => {
           const f = this.visit(node);
@@ -480,6 +526,31 @@ class YetiAstVisitor extends BaseYetiVisitor {
           return f;
         }) || [],
     };
+  }
+
+  parsedPartial(ctx: any): Partial {
+    const includes: PartialRef[] = (ctx.parsedInclude ?? []).map(
+      (node: CstNode) => {
+        const include = this.visit(node);
+        include.loc = toLocation(node.location);
+        return include;
+      }
+    );
+
+    return {
+      name: tokenText(ctx.Identifier?.[0]),
+      includes,
+      fields:
+        ctx.parsedField?.map((node: CstNode) => {
+          const f = this.visit(node);
+          f.loc = toLocation(node.location);
+          return f;
+        }) || [],
+    };
+  }
+
+  parsedInclude(ctx: any): PartialRef {
+    return { name: tokenText(ctx.Identifier?.[0]) };
   }
 
   parsedEnum(ctx: any): Enum {
@@ -690,6 +761,7 @@ type CommentTargetKind =
   | "namespace"
   | "entity"
   | "enum"
+  | "partial"
   | "field"
   | "enumValue";
 
@@ -746,12 +818,22 @@ function attachComments(
       });
     }
 
+    for (const partial of namespace.partials ?? []) {
+      if (partial.loc) targets.push(partialTarget(namespace, partial));
+
+      for (const field of partial.fields) {
+        if (field.loc) {
+          targets.push(fieldTarget(namespace, field));
+        }
+      }
+    }
+
     for (const entity of namespace.entities) {
       if (entity.loc) targets.push(entityTarget(namespace, entity));
 
       for (const field of entity.fields) {
         if (field.loc) {
-          targets.push(fieldTarget(namespace, entity, field));
+          targets.push(fieldTarget(namespace, field));
         }
       }
     }
@@ -855,6 +937,34 @@ function entityTarget(namespace: Namespace, entity: Entity): CommentTarget {
   };
 }
 
+function partialTarget(namespace: Namespace, partial: Partial): CommentTarget {
+  const loc = partial.loc!;
+
+  return {
+    kind: "partial",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      partial.comments = partial.comments ?? [];
+      partial.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        partial.headerComment = comment;
+      } else {
+        partial.trailingComments = partial.trailingComments ?? [];
+        partial.trailingComments.push(comment);
+      }
+    },
+    doc: docSetter((value) => {
+      partial.docComment = value;
+    }),
+    namespace,
+  };
+}
+
 function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
   const loc = enumDef.loc!;
 
@@ -883,11 +993,7 @@ function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
   };
 }
 
-function fieldTarget(
-  namespace: Namespace,
-  _entity: Entity,
-  field: Field
-): CommentTarget {
+function fieldTarget(namespace: Namespace, field: Field): CommentTarget {
   const loc = field.loc!;
 
   return {

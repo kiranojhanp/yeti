@@ -1,4 +1,5 @@
 import type { Namespace } from "@yeti/parse";
+import { expandPartials } from "@yeti/parse";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,
@@ -14,6 +15,7 @@ export function generateTypes(
   ast: Namespace[],
   options: GenerateOptions = {}
 ): string {
+  ast = expandPartials(ast).ast;
   const prefix = options.namespacePrefix ?? ast.length > 1;
   const names = buildTypeNames(ast, prefix);
   const lines: string[] = [];

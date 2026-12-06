@@ -235,6 +235,9 @@ function hoverMarkdown(symbol: YetiSymbol): string {
     case "enum":
       base = `enum \`${symbol.name}\`\n\n${symbol.detail ?? ""}`;
       break;
+    case "partial":
+      base = `partial \`${symbol.name}\``;
+      break;
     case "enumValue":
       base = `enum value \`${symbol.enumName}.${symbol.name}\``;
       break;
@@ -254,6 +257,8 @@ function symbolKind(kind: YetiSymbol["kind"]): SymbolKind {
       return SymbolKind.Class;
     case "enum":
       return SymbolKind.Enum;
+    case "partial":
+      return SymbolKind.Module;
     case "enumValue":
       return SymbolKind.EnumMember;
     case "field":

@@ -785,3 +785,61 @@ namespace app:
     expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
   });
 });
+
+describe("partials", () => {
+  it("accepts a valid partial", () => {
+    const result = codes(`
+namespace app:
+  partial timestamps:
+    created_at: timestamp! @default(now())
+    updated_at: timestamp! @updatedAt
+
+  entity users:
+    id: serial @pk
+    ~timestamps
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("reports unknown partials", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    ~missing
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_PARTIAL");
+  });
+
+  it("reports cycles", () => {
+    const result = codes(`
+namespace app:
+  partial a:
+    ~b
+  partial b:
+    ~a
+  entity users:
+    id: serial @pk
+    ~a
+`);
+
+    expect(result).toContain("VALIDATE.PARTIAL_CYCLE");
+  });
+
+  it("reports duplicate fields after expansion", () => {
+    const result = codes(`
+namespace app:
+  partial timestamps:
+    created_at: timestamp!
+
+  entity users:
+    id: serial @pk
+    created_at: timestamp! @default(now())
+    ~timestamps
+`);
+
+    expect(result).toContain("VALIDATE.DUPLICATE_FIELD");
+  });
+});

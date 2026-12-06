@@ -1,4 +1,5 @@
 import type { Namespace } from "@yeti/parse";
+import { expandPartials } from "@yeti/parse";
 import { validateAttributes } from "./rules/attributes";
 import { validateDuplicates } from "./rules/duplicates";
 import { validateKeys } from "./rules/keys";
@@ -16,14 +17,17 @@ export function validate(
   ast: Namespace[],
   options: ValidateOptions = {}
 ): Diagnostic[] {
+  const expanded = expandPartials(ast);
+
   return [
-    ...validateDuplicates(ast),
-    ...validateAttributes(ast),
-    ...validateTypes(ast, options.knownTypes),
-    ...validateReferences(ast),
-    ...validateKeys(ast),
-    ...validateLifecycle(ast),
-    ...validateValidationAttributes(ast),
+    ...expanded.errors,
+    ...validateDuplicates(expanded.ast),
+    ...validateAttributes(expanded.ast),
+    ...validateTypes(expanded.ast, options.knownTypes),
+    ...validateReferences(expanded.ast),
+    ...validateKeys(expanded.ast),
+    ...validateLifecycle(expanded.ast),
+    ...validateValidationAttributes(expanded.ast),
   ];
 }
 

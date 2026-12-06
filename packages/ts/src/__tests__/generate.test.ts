@@ -224,3 +224,31 @@ describe("Zod validation attributes", () => {
     );
   });
 });
+
+describe("partials", () => {
+  const partialSchema = `
+namespace app:
+  partial timestamps:
+    created_at: timestamp! @default(now())
+    updated_at: timestamp! @updatedAt
+
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+    ~timestamps
+`;
+
+  it("expands partial fields into TypeScript", () => {
+    const output = generateTypes(ast(partialSchema));
+
+    expect(output).toContain("created_at: string;");
+    expect(output).toContain("updated_at: string;");
+  });
+
+  it("expands partial fields into Zod", () => {
+    const output = generateZod(ast(partialSchema));
+
+    expect(output).toContain("created_at: z.string(),");
+    expect(output).toContain("updated_at: z.string(),");
+  });
+});

@@ -1,6 +1,10 @@
 import type { SQLDialect, TemplateProvider } from "./types";
 import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
-import { getEnumPhysicalValues, splitAttributeParams } from "@yeti/parse";
+import {
+  expandPartials,
+  getEnumPhysicalValues,
+  splitAttributeParams,
+} from "@yeti/parse";
 import { indexOptions, isAutoincrement } from "./constraint";
 
 /**
@@ -19,8 +23,10 @@ export abstract class BaseSQLGenerator {
 
   // --- Public API ---
   public generateSQL(ast: Namespace[]): string {
+    const expanded = expandPartials(ast).ast;
+
     this.entityIndex = new Map(
-      ast.map((namespace) => [
+      expanded.map((namespace) => [
         namespace.name,
         new Map(namespace.entities.map((entity) => [entity.name, entity])),
       ])
@@ -29,13 +35,13 @@ export abstract class BaseSQLGenerator {
     const sqlParts: string[] = [];
 
     // First pass: schemas, enums, tables, indexes, and comments.
-    for (const namespace of ast) {
+    for (const namespace of expanded) {
       sqlParts.push(...this.generateNamespaceStructureSQL(namespace));
     }
 
     // Second pass: foreign keys. Doing this globally lets a table reference a
     // table in a namespace that is declared later in the schema.
-    for (const namespace of ast) {
+    for (const namespace of expanded) {
       sqlParts.push(...this.generateNamespaceForeignKeySQL(namespace));
     }
 

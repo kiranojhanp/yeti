@@ -27,6 +27,7 @@ export type Namespace = {
   name: string;
   entities: Entity[];
   enums: Enum[];
+  partials?: Partial[];
   docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
@@ -38,6 +39,8 @@ export type Entity = {
   name: string;
   fields: Field[];
   attributes?: Attribute[];
+  /** Reusable field bundles included with `~name`. */
+  includes?: PartialRef[];
   docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
@@ -78,6 +81,23 @@ export type Attribute = {
    * consumers should fall back to string heuristics when it is missing.
    */
   paramKinds?: AttributeParamKind[];
+  loc?: Location;
+};
+
+export type PartialRef = {
+  name: string;
+  loc?: Location;
+};
+
+export type Partial = {
+  name: string;
+  fields: Field[];
+  /** Other partials included with `~name`. */
+  includes?: PartialRef[];
+  docComment?: string;
+  comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
   loc?: Location;
 };
 

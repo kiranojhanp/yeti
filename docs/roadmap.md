@@ -194,7 +194,11 @@ entity users:
 
 ## Phase 2 — Reuse and views
 
-### 2.1 Partials and mixins
+### 2.1 Partials and mixins (done)
+
+Status: `partial` declarations and `~name` inclusion parse, expand before
+generation, round-trip through the formatter, and report unknown/cyclic/duplicate
+partials. Partials can include other partials and fields expand in source order.
 
 ```yeti
 partial timestamps:
@@ -207,13 +211,15 @@ entity users:
   ~timestamps
 ```
 
-- Parser: a `partial` declaration and `~name` inclusion in entities.
+- Parser: a `partial` declaration and `~name` inclusion in entities. (done)
 - Validation: no recursive partials, no duplicate fields after expansion, and no
-  partials inside partials that cause cycles.
+  partials inside partials that cause cycles. (done)
 - Generators: expand before generation. The AST can keep both the inclusion and
-  the expanded fields, or the project loader can expand.
-- Formatter: preserve `~name` lines.
+  the expanded fields, or the project loader can expand. (done via
+  `expandPartials`)
+- Formatter: preserve `~name` lines. (done)
 - Diff/introspection: expanded fields are indistinguishable from written fields.
+  (done)
 
 ### 2.2 Type aliases and composite types
 

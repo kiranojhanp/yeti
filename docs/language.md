@@ -10,6 +10,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Comments](#comments)
 - [Namespaces](#namespaces)
 - [Entities](#entities)
+- [Partials](#partials)
 - [Fields](#fields)
 - [Types](#types)
 - [Type arguments](#type-arguments)
@@ -129,6 +130,36 @@ entity post_tags @primary_key(post_id, tag_id):
   post_id: integer!
   tag_id: integer!
 ```
+
+## Partials
+
+A partial is a reusable bundle of fields. Include it with `~name` inside an
+entity. Partials expand before generation, so the resulting table has the fields
+in the position where `~name` appears.
+
+```yeti
+partial timestamps:
+  created_at: timestamp! @default(now())
+  updated_at: timestamp! @updated_at
+
+entity users:
+  id: serial @pk
+  email: varchar(255)! @unique
+  ~timestamps
+```
+
+Partials can include other partials:
+
+```yeti
+partial audited:
+  ~timestamps
+  created_by: integer
+```
+
+The formatter keeps `~name` lines. Validation rejects unknown partials, include
+cycles, duplicate partial names, and duplicate fields after expansion. Included
+fields are indistinguishable from written fields for SQL, diff, and
+introspection.
 
 ## Fields
 

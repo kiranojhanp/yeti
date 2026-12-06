@@ -1,5 +1,10 @@
 export const sampleSchema = `/// Kitchen-sink example.
 namespace app:
+  /// Shared audit columns.
+  partial timestamps:
+    created_at: timestamp! @default(now())
+    updated_at: timestamp! @updated_at
+
   /// Application users.
   entity users @index(created_at, name: 'users_created_idx', sort: desc):
     id: integer @pk @default(autoincrement())
@@ -7,14 +12,14 @@ namespace app:
     name: varchar(80)! @length(2, 80) @trim
     role: role! @default('member')
     external_id: uuid @db.Uuid @on_create(uuid())
-    created_at: timestamp! @default(now())
-    updated_at: timestamp! @updated_at
 
     # A multiline note survives parsing and formatting.
     bio: text @note('''
       Free-form biography.
       Shown on the profile page.
     ''')
+
+    ~timestamps
 
   /// Blog posts.
   entity posts @unique(author_id, title, name: 'posts_author_title_key'):
@@ -23,6 +28,7 @@ namespace app:
     title: varchar(200)!
     body: text
     published_at: timestamp @index(name: 'posts_published_idx', sort: desc)
+    ~timestamps
 
   entity tags:
     id: integer @pk @default(autoincrement())

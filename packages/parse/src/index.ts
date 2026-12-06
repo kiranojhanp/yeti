@@ -7,6 +7,7 @@ export {
   NamespaceKeyword,
   EntityKeyword,
   EnumKeyword,
+  PartialKeyword,
   True,
   False,
   Null,
@@ -22,6 +23,7 @@ export {
   Slash,
   Question,
   Bang,
+  Tilde,
   StringLiteral,
   NumberLiteral,
   UrlLiteral,
@@ -36,6 +38,8 @@ export type {
   EnumMember,
   Field,
   Namespace,
+  Partial,
+  PartialRef,
   Location,
   Nullability,
   AttributeParamKind,
@@ -44,6 +48,7 @@ export type {
   Comment as CommentNode,
 } from "./types";
 export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
+export { expandPartials } from "./partials";
 export { attributeOption, splitAttributeParams } from "./attribute";
 export type { ParsedAttributeParams } from "./attribute";
 export type { IToken, CstNode } from "chevrotain";

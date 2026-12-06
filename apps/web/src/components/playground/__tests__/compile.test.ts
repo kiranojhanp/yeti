@@ -30,10 +30,12 @@ describe("playground compiler", () => {
     expect(result.types).toContain("export interface Users");
     expect(result.types).toContain("export type Role");
     expect(result.types).toContain("Free-form biography.");
+    expect(result.types).toContain("created_at: string;");
     expect(result.zod).toContain("export const Users = z.object(");
     expect(result.zod).toContain(".email()");
     expect(result.zod).toContain(".min(2).max(80)");
     expect(result.zod).toContain("z.enum(");
+    expect(result.zod).toContain("created_at: z.string(),");
   });
 
   it("reports parse errors and skips output", () => {

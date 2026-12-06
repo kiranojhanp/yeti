@@ -15,31 +15,31 @@ close the gaps.
 
 ## At a glance
 
-| Capability                                                       |  Yeti   |     Prisma (repo)     |         DBML         |           ZenStack            |
-| ---------------------------------------------------------------- | :-----: | :-------------------: | :------------------: | :---------------------------: |
-| Back-relations / relation fields                                 |   No    |          Yes          |         Yes          |              Yes              |
-| Implicit many-to-many                                            |   No    |          Yes          |         Yes          |              Yes              |
-| Composite foreign keys                                           |   No    |          Yes          |         Yes          |              Yes              |
-| Relation names / FK map                                          |   No    |          Yes          |         Yes          |              Yes              |
-| Reusable field bundles                                           |   No    |     Yes (`mixin`)     | Yes (`TablePartial`) |         Yes (`with`)          |
-| Type aliases / composite types                                   |   No    | Yes (`types`, `type`) |          No          |         Yes (`type`)          |
-| Inheritance / polymorphism                                       |   No    |    Yes (`@@base`)     |          No          | Yes (`extends`, `@@delegate`) |
-| Views                                                            |   No    |          Yes          |          No          |              Yes              |
-| Native types (`@db.*`)                                           | Partial |          Yes          |       Partial        |              Yes              |
-| Index tuning                                                     | Partial |          Yes          |       Partial        |              Yes              |
-| Expression / partial / full-text indexes                         |   No    |          Yes          |       Partial        |            Partial            |
-| Named constraints and checks                                     | Partial |          Yes          |         Yes          |              Yes              |
-| Field-level checks                                               |   No    |        Partial        |         Yes          |              No               |
-| Enum member values / mapping / notes                             | Partial |          Yes          |         Yes          |              Yes              |
-| Doc comments / multiline notes                                   |   Yes   |          Yes          |         Yes          |              Yes              |
-| Project / groups / metadata / dependencies / records             |   No    |          No           |         Yes          |            Partial            |
-| Lifecycle defaults (`@updatedAt`, `@onCreate`, `@onUpdate`, IDs) | Partial |          Yes          |          No          |              Yes              |
-| Validation attributes                                            |   Zod   |          No           |     Checks only      |              Yes              |
-| Access policies / RLS / auth                                     |   No    |      Yes (repo)       |          No          |              Yes              |
-| Computed fields / procedures / custom attributes                 |   No    |        Partial        |          No          |              Yes              |
-| `@ignore` / `@omit` / `@sensitive`                               |   No    |          Yes          |          No          |              Yes              |
-| Multi-file imports                                               |   Yes   |        Partial        |       Partial        |              Yes              |
-| Multi-dialect DDL + introspection + diff                         |   Yes   |          Yes          |       Partial        |          Via Prisma           |
+| Capability                                                       |      Yeti       |     Prisma (repo)     |         DBML         |           ZenStack            |
+| ---------------------------------------------------------------- | :-------------: | :-------------------: | :------------------: | :---------------------------: |
+| Back-relations / relation fields                                 |       No        |          Yes          |         Yes          |              Yes              |
+| Implicit many-to-many                                            |       No        |          Yes          |         Yes          |              Yes              |
+| Composite foreign keys                                           |       No        |          Yes          |         Yes          |              Yes              |
+| Relation names / FK map                                          |       No        |          Yes          |         Yes          |              Yes              |
+| Reusable field bundles                                           | Yes (`partial`) |     Yes (`mixin`)     | Yes (`TablePartial`) |         Yes (`with`)          |
+| Type aliases / composite types                                   |       No        | Yes (`types`, `type`) |          No          |         Yes (`type`)          |
+| Inheritance / polymorphism                                       |       No        |    Yes (`@@base`)     |          No          | Yes (`extends`, `@@delegate`) |
+| Views                                                            |       No        |          Yes          |          No          |              Yes              |
+| Native types (`@db.*`)                                           |     Partial     |          Yes          |       Partial        |              Yes              |
+| Index tuning                                                     |     Partial     |          Yes          |       Partial        |              Yes              |
+| Expression / partial / full-text indexes                         |       No        |          Yes          |       Partial        |            Partial            |
+| Named constraints and checks                                     |     Partial     |          Yes          |         Yes          |              Yes              |
+| Field-level checks                                               |       No        |        Partial        |         Yes          |              No               |
+| Enum member values / mapping / notes                             |     Partial     |          Yes          |         Yes          |              Yes              |
+| Doc comments / multiline notes                                   |       Yes       |          Yes          |         Yes          |              Yes              |
+| Project / groups / metadata / dependencies / records             |       No        |          No           |         Yes          |            Partial            |
+| Lifecycle defaults (`@updatedAt`, `@onCreate`, `@onUpdate`, IDs) |     Partial     |          Yes          |          No          |              Yes              |
+| Validation attributes                                            |       Zod       |          No           |     Checks only      |              Yes              |
+| Access policies / RLS / auth                                     |       No        |      Yes (repo)       |          No          |              Yes              |
+| Computed fields / procedures / custom attributes                 |       No        |        Partial        |          No          |              Yes              |
+| `@ignore` / `@omit` / `@sensitive`                               |       No        |          Yes          |          No          |              Yes              |
+| Multi-file imports                                               |       Yes       |        Partial        |       Partial        |              Yes              |
+| Multi-dialect DDL + introspection + diff                         |       Yes       |          Yes          |       Partial        |          Via Prisma           |
 
 ## Relational modeling
 
@@ -100,15 +100,26 @@ DBML supports composite refs, many-to-many refs, named refs, colors, and notes.
 
 ## Reuse and abstraction
 
-Yeti can split a schema across files with `use * from './base'`, but it cannot
-reuse a bundle of fields inside an entity.
+Yeti can split a schema across files with `use * from './base'` and reuse field
+bundles with a `partial` plus `~name`:
+
+```yeti
+partial timestamps:
+  created_at: timestamp! @default(now())
+  updated_at: timestamp! @updated_at
+
+entity users:
+  id: serial @pk
+  ~timestamps
+```
+
+Partials expand before generation, so audit columns (`created_at`, `updated_at`,
+`org_id`) are written once. Nested partials are supported; cycles and duplicate
+fields are rejected.
 
 - **DBML** has `TablePartial` and `~partial` injection.
 - **Prisma 8** has `model mixin`, `type mixin`, and `enum mixin`.
 - **ZenStack** has `type ... with`, `model ... with`, and `extends`.
-
-This is the second-biggest gap after relations. Audit columns (`id`,
-`created_at`, `updated_at`, `org_id`) have to be repeated in every entity.
 
 ## Database fidelity
 

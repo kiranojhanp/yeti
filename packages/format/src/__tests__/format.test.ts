@@ -202,4 +202,33 @@ namespace app:
   it("handles empty input", () => {
     expect(formatSource("").code).toBe("");
   });
+
+  it("preserves and formats partials", () => {
+    const source = `namespace app:
+  partial timestamps:
+    created_at: timestamp! @default(now())
+    updated_at: timestamp! @updatedAt
+  entity users:
+    id: serial @pk
+    email: varchar( 255 )! @unique
+    ~timestamps
+`;
+
+    const expected = `namespace app:
+
+  partial timestamps:
+    created_at: timestamp! @default(now())
+    updated_at: timestamp! @updatedAt
+
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+    ~timestamps
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
 });

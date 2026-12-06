@@ -93,7 +93,7 @@ const TYPES = [
   "blob",
 ];
 
-const KEYWORDS = ["namespace", "entity", "enum"];
+const KEYWORDS = ["namespace", "entity", "enum", "partial"];
 
 export function getCompletions(
   source: string,
@@ -122,6 +122,18 @@ export function getCompletions(
     for (const attribute of ATTRIBUTES) {
       add(attribute, CompletionItemKind.Keyword, `@${attribute}`);
     }
+    return [...items.values()];
+  }
+
+  if (/~\s*$/.test(before)) {
+    const { ast } = new YetiParser(source).parse();
+
+    for (const namespace of ast) {
+      for (const partial of namespace.partials ?? []) {
+        add(partial.name, CompletionItemKind.Module, "Partial");
+      }
+    }
+
     return [...items.values()];
   }
 
@@ -165,6 +177,12 @@ export function getCompletions(
       add(enumDef.name, CompletionItemKind.Enum);
       for (const value of enumDef.values) {
         add(value, CompletionItemKind.EnumMember);
+      }
+    }
+    for (const partial of namespace.partials ?? []) {
+      add(partial.name, CompletionItemKind.Module, "Partial");
+      for (const field of partial.fields) {
+        add(field.name, CompletionItemKind.Field);
       }
     }
     for (const entity of namespace.entities) {
