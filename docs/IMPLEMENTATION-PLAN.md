@@ -23,8 +23,8 @@ shippable, includes tests, and leaves the repo in a working state.
   (`@yeti/introspect`, `yeti pull`), multi-file imports (`@yeti/project`), the
   formatter (`@yeti/format`, `yeti format`), the language server
   (`@yeti/lsp`, `yeti lsp`), MySQL/SQL Server generators, typed attribute
-  params, and the plugin API (`@yeti/plugins`, `--plugin`); SQLite diffing and
-  VS Code LSP-client adoption remain.
+  params, the plugin API (`@yeti/plugins`, `--plugin`), and VS Code LSP-client
+  adoption; SQLite diffing remains.
 
 ---
 
@@ -267,15 +267,14 @@ dependency.
       Server → `.yeti` (modeled on DBML `db2dbml` and Prisma `db pull`).
 - [x] **Formatter:** comment-preserving canonical output (modeled on ZenStack's
       formatter).
-- [x] **LSP:** language features in `@yeti/lsp`; the VS Code client still needs
-      to adopt the LSP client.
+- [x] **LSP:** language features in `@yeti/lsp`; the VS Code extension now
+      starts the bundled server through `vscode-languageclient`.
 - [x] **TypeScript/Zod generation:** `@yeti/ts` / `yeti types` from the AST.
 - [x] **More dialects:** MySQL, MSSQL generators and introspectors (DBML has
       exporters for both).
 - [x] **Plugin API:** generator/validator plugin interface (ZenStack-style).
 - [ ] **JSON/AST export + Monaco tokens** for editor/playground consumers.
 - [ ] **SQLite diff** support.
-- [ ] **VS Code LSP-client adoption.**
 
 ---
 

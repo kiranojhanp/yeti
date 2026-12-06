@@ -72,9 +72,10 @@
   "icon": "images/logo.webp",
   "dependencies": {
     "@yeti/generator": "workspace:*",
+    "@yeti/lsp": "workspace:*",
     "@yeti/parse": "workspace:*",
     "@yeti/pg-generator": "workspace:*",
-    "@yeti/validate": "workspace:*"
+    "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

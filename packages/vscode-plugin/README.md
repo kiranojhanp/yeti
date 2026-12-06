@@ -23,6 +23,7 @@
 - **Built-in constraints** — types, defaults, and relationships live in the schema
 - **Relationship support** — one-to-one, one-to-many, and many-to-many work out of the box
 - **Index definitions** — declare indexes directly on fields
+- **Language server** — live diagnostics, completion, hover, go-to-definition, rename, document symbols, and formatting powered by `@yeti/lsp`
 
 ---
 
