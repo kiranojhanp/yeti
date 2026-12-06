@@ -546,3 +546,34 @@ namespace app:
     expect(result).toContain("VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS");
   });
 });
+
+describe("native type attributes", () => {
+  it("accepts dotted native types on fields", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @db.VarChar(255)
+    created_at: timestamp @db.Timestamptz(3)
+`);
+    expect(result).toEqual([]);
+  });
+
+  it("warns when a native type is used on an entity", () => {
+    const result = codes(`
+namespace app:
+  entity users @db.VarChar(255):
+    id: serial @pk
+`);
+    expect(result).toContain("VALIDATE.NATIVE_TYPE_ON_ENTITY");
+  });
+
+  it("warns when a native type overrides serial identity", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk @db.BigInt
+`);
+    expect(result).toContain("VALIDATE.NATIVE_TYPE_OVERRIDES_SERIAL");
+  });
+});

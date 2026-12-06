@@ -209,3 +209,15 @@ namespace app:
     });
   });
 });
+
+describe("native type attributes", () => {
+  test("parses dotted attribute names", () => {
+    const { field, errors } = parseField(
+      "price: decimal(10, 2) @db.Decimal(12, 4)"
+    );
+
+    expect(errors).toEqual([]);
+    expect(field?.attributes[0]?.name).toBe("db.Decimal");
+    expect(field?.attributes[0]?.params).toEqual(["12", "4"]);
+  });
+});

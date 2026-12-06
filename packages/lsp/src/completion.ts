@@ -19,6 +19,24 @@ const ATTRIBUTES = [
   "not_null",
   "null",
   "renamed_from",
+  "db.Text",
+  "db.VarChar",
+  "db.Char",
+  "db.Uuid",
+  "db.Timestamp",
+  "db.Timestamptz",
+  "db.Decimal",
+  "db.Json",
+  "db.JsonB",
+  "db.Int",
+  "db.BigInt",
+  "db.Boolean",
+  "db.NVarChar",
+  "db.NChar",
+  "db.DateTime2",
+  "db.UniqueIdentifier",
+  "db.ByteA",
+  "db.Blob",
 ];
 
 const TYPES = [
@@ -65,11 +83,7 @@ export function getCompletions(
   const before = source.slice(0, word ? word.start : offset);
   const items = new Map<string, CompletionItem>();
 
-  const add = (
-    label: string,
-    kind: CompletionItemKind,
-    detail?: string
-  ) => {
+  const add = (label: string, kind: CompletionItemKind, detail?: string) => {
     if (items.has(label)) return;
     items.set(label, {
       label,
@@ -139,11 +153,7 @@ export function getCompletions(
   return [...items.values()];
 }
 
-function offsetAt(
-  source: string,
-  line: number,
-  character: number
-): number {
+function offsetAt(source: string, line: number, character: number): number {
   const lines = source.split("\n");
   let offset = 0;
 
@@ -154,11 +164,7 @@ function offsetAt(
   return offset + character;
 }
 
-function rangeAt(
-  source: string,
-  start: number,
-  end: number
-): Range {
+function rangeAt(source: string, start: number, end: number): Range {
   return {
     start: positionAt(source, start),
     end: positionAt(source, end),

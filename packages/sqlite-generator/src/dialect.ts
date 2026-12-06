@@ -44,6 +44,8 @@ export class SQLiteDialect implements SQLDialect {
     ["enum", "TEXT"],
   ]);
 
+  readonly nativeTypeMap = new Map<string, string>();
+
   generateConstraint(attr: Attribute, fieldType: string): string | null {
     switch (attr.name) {
       case "pk":

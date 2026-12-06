@@ -249,6 +249,10 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(True) },
       { ALT: () => this.CONSUME(False) },
     ]);
+    this.MANY(() => {
+      this.CONSUME(Dot);
+      this.CONSUME2(Identifier);
+    });
     this.OPTION(() => {
       this.CONSUME(LParen);
       this.MANY_SEP({
@@ -541,8 +545,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedAttribute(ctx: any): Attribute {
-    const name = ctx.Identifier?.[0]
-      ? tokenText(ctx.Identifier[0])
+    const nameParts = [
+      ...(ctx.Identifier ?? []).map((token: IToken) => tokenText(token)),
+      ...(ctx.Identifier2 ?? []).map((token: IToken) => tokenText(token)),
+    ];
+    const name = nameParts.length
+      ? nameParts.join(".")
       : ctx.Null
         ? "null"
         : ctx.True

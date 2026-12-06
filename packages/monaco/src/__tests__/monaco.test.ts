@@ -64,6 +64,9 @@ describe("Monaco language definition", () => {
     expect(tokenFor("id: serial @pk", "id")).toBe("type.identifier");
     expect(tokenFor("id: serial @pk", "serial")).toBe("type");
     expect(tokenFor("id: serial @pk", "@pk")).toBe("annotation");
+    expect(tokenFor("name: text @db.VarChar(255)", "@db.VarChar")).toBe(
+      "annotation"
+    );
   });
 
   it("highlights comments, strings, numbers, and foreign keys", () => {

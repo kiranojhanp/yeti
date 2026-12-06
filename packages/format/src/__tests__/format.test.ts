@@ -142,6 +142,23 @@ namespace app:
     expect(formatSource(source).code).toBe(expected);
   });
 
+  it("formats native type attributes", () => {
+    const source = `namespace app:
+  entity users:
+    price: decimal(10,2) @db.Decimal( 12 , 4 )
+    name: text @db.VarChar( 255 )
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    price: decimal(10, 2) @db.Decimal(12, 4)
+    name: text @db.VarChar(255)
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("handles empty input", () => {
     expect(formatSource("").code).toBe("");
   });

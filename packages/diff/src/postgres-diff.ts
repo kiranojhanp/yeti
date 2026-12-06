@@ -85,7 +85,26 @@ function findEnum(namespace: Namespace, type: string): Enum | undefined {
   );
 }
 
+function nativeTypeSql(field: Field): string | undefined {
+  const attr = field.attributes.find((candidate) =>
+    candidate.name.toLowerCase().startsWith("db.")
+  );
+  if (!attr) return undefined;
+
+  const base = dialect.nativeTypeMap.get(attr.name.slice(3).toLowerCase());
+  if (!base) return undefined;
+
+  const { positional } = splitAttributeParams(attr);
+  const resolved =
+    positional.length > 0 ? `${base}(${positional.join(", ")})` : base;
+
+  return field.isArray ? `${resolved}[]` : resolved;
+}
+
 function typeSql(namespace: Namespace, field: Field): string {
+  const native = nativeTypeSql(field);
+  if (native) return native;
+
   const normalized = field.type.toLowerCase();
   let resolved: string;
 

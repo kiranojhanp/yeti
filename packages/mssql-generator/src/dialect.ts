@@ -38,6 +38,39 @@ export class MSSQLDialect implements SQLDialect {
     ["blob", "VARBINARY(MAX)"],
   ]);
 
+  readonly nativeTypeMap = new Map([
+    ["char", "CHAR"],
+    ["nchar", "NCHAR"],
+    ["varchar", "VARCHAR"],
+    ["nvarchar", "NVARCHAR"],
+    ["text", "TEXT"],
+    ["ntext", "NTEXT"],
+    ["bit", "BIT"],
+    ["tinyint", "TINYINT"],
+    ["smallint", "SMALLINT"],
+    ["int", "INT"],
+    ["integer", "INT"],
+    ["bigint", "BIGINT"],
+    ["decimal", "DECIMAL"],
+    ["numeric", "NUMERIC"],
+    ["money", "MONEY"],
+    ["smallmoney", "SMALLMONEY"],
+    ["float", "FLOAT"],
+    ["real", "REAL"],
+    ["date", "DATE"],
+    ["time", "TIME"],
+    ["datetime", "DATETIME"],
+    ["datetime2", "DATETIME2"],
+    ["smalldatetime", "SMALLDATETIME"],
+    ["datetimeoffset", "DATETIMEOFFSET"],
+    ["uniqueidentifier", "UNIQUEIDENTIFIER"],
+    ["binary", "BINARY"],
+    ["varbinary", "VARBINARY"],
+    ["image", "IMAGE"],
+    ["xml", "XML"],
+    ["json", "JSON"],
+  ]);
+
   generateConstraint(attr: Attribute, _fieldType: string): string | null {
     switch (attr.name.toLowerCase()) {
       case "pk":

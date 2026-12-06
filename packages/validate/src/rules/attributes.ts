@@ -96,6 +96,18 @@ function validateEntityAttributes(
     const name = attr.name.toLowerCase();
 
     if (!KNOWN_ATTRIBUTES.has(name)) {
+      if (name.startsWith("db.")) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.NATIVE_TYPE_ON_ENTITY",
+            `@${attr.name} is a native column type and is ignored on an entity`,
+            "warning",
+            attr.loc
+          )
+        );
+        continue;
+      }
+
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_ATTRIBUTE",
@@ -175,6 +187,20 @@ function validateFieldAttributes(
     const name = attr.name.toLowerCase();
 
     if (!KNOWN_ATTRIBUTES.has(name)) {
+      if (name.startsWith("db.")) {
+        if (field.type.toLowerCase() === "serial") {
+          diagnostics.push(
+            diagnostic(
+              "VALIDATE.NATIVE_TYPE_OVERRIDES_SERIAL",
+              `@${attr.name} on "${entity.name}.${field.name}" overrides serial identity; use bigserial or smallserial instead`,
+              "warning",
+              attr.loc
+            )
+          );
+        }
+        continue;
+      }
+
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_ATTRIBUTE",

@@ -94,7 +94,12 @@ Start with `name` and `map`. Then add:
 Each option must be validated per dialect and reported when unsupported. Diff
 must use the physical names when dropping or renaming constraints/indexes.
 
-### 1.3 Native type attributes
+### 1.3 Native type attributes (partial)
+
+Status: dotted `@db.*` names parse, validate, format, and override the generated
+type for PostgreSQL, MySQL, and SQL Server. SQLite ignores native types.
+Unsupported native types fall back to the logical type. Native type introspection
+is still pending.
 
 ```yeti
 price: decimal(10, 2) @db.Decimal(10, 2)
@@ -102,13 +107,14 @@ name: text @db.VarChar(255)
 created_at: timestamp @db.Timestamptz(3)
 ```
 
-- Parser: allow dotted attribute names such as `@db.VarChar`.
-- Validator: only allow native types when the selected dialect understands them;
-  otherwise warn and fall back to the logical type.
+- Parser: allow dotted attribute names such as `@db.VarChar`. (done)
+- Validator: reject native types on entities and warn when a native type
+  overrides `serial` identity. (done)
 - Generators: use the native type as the column type. Preserve the logical type
-  for TypeScript/Zod and for other dialects.
-- Formatter: round-trip dotted attribute names.
+  for TypeScript/Zod and for other dialects. (done)
+- Formatter: round-trip dotted attribute names. (done)
 - Introspection: optionally emit native types for PostgreSQL and SQL Server.
+  (remaining)
 
 ### 1.4 Doc comments and multiline notes
 

@@ -91,9 +91,7 @@ describe("completion", () => {
   entity users:
     id: serial @pk
     status: `;
-    const labels = getCompletions(source, 5, 12).map(
-      (item) => item.label
-    );
+    const labels = getCompletions(source, 5, 12).map((item) => item.label);
 
     expect(labels).toContain("status");
     expect(labels).toContain("@pk");
@@ -104,13 +102,12 @@ describe("completion", () => {
     const source = `namespace app:
   entity users:
     id: serial @`;
-    const labels = getCompletions(source, 2, 16).map(
-      (item) => item.label
-    );
+    const labels = getCompletions(source, 2, 16).map((item) => item.label);
 
     expect(labels).toContain("pk");
     expect(labels).toContain("unique");
     expect(labels).toContain("renamed_from");
+    expect(labels).toContain("db.VarChar");
   });
 
   it("suggests FK targets after >", () => {
@@ -119,9 +116,7 @@ describe("completion", () => {
     id: serial @pk
   entity posts:
     user_id: integer @fk(> `;
-    const labels = getCompletions(source, 4, 27).map(
-      (item) => item.label
-    );
+    const labels = getCompletions(source, 4, 27).map((item) => item.label);
 
     expect(labels).toContain("users.id");
     expect(labels).toContain("app.users.id");

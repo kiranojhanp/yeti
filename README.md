@@ -138,6 +138,7 @@ bun run yeti format schema.yeti --write
 | Add a composite unique constraint | `@unique(country, number)`                                |
 | Name a constraint or index        | `@unique(email, name: 'users_email_key')`                 |
 | Choose an index type or sort      | `@index(created_at, type: hash, sort: desc)`              |
+| Use a database-native type        | `@db.VarChar(255)`, `@db.Timestamptz(3)`                  |
 | Add a check                       | `@check('total >= 0')`                                    |
 | Map a physical name               | `@map('users_tbl')` on an entity or field                 |
 | Add a note                        | `@note('Customer invoices')`                              |

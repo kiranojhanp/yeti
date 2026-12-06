@@ -232,6 +232,10 @@ function renderAttributeParam(
     )}`;
   }
 
+  if (attributeName.startsWith("db.")) {
+    return kind === "string" ? quoteString(param) : param;
+  }
+
   switch (attributeName) {
     case "note":
     case "check":

@@ -3,6 +3,7 @@ import type { Attribute } from "@yeti/parse";
 export interface SQLDialect {
   readonly name: string;
   readonly typeMap: Map<string, string>;
+  readonly nativeTypeMap: Map<string, string>;
   readonly quoteIdentifier: (id: string) => string;
   readonly serialType: string;
   readonly supportsArrays: boolean;

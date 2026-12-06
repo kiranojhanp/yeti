@@ -13,6 +13,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Fields](#fields)
 - [Types](#types)
 - [Type arguments](#type-arguments)
+- [Native types](#native-types)
 - [Arrays](#arrays)
 - [Nullability](#nullability)
 - [Defaults](#defaults)
@@ -153,6 +154,36 @@ total: numeric(12, 2)
 
 Arguments may be numbers or identifiers. The generator replaces its default
 argument list with the ones you provide.
+
+## Native types
+
+Use a dotted `@db.*` attribute to choose the database's exact type:
+
+```yeti
+name: text @db.VarChar(255)
+created_at: timestamp @db.Timestamptz(3)
+price: decimal(10, 2) @db.Decimal(12, 4)
+```
+
+The native type overrides the logical type for the selected dialect. Other
+dialects fall back to the logical type. TypeScript and Zod keep using the
+logical type.
+
+- Native type attributes are field-only. On an entity they are ignored with a
+  warning.
+- `@db.*` on a `serial` field overrides the serial identity. Use `bigserial` or
+  `smallserial` when you want identity plus a wider integer.
+- A native type the dialect does not know is ignored and the logical type is
+  used. Check the generated SQL.
+
+Examples by target:
+
+| Dialect    | Examples                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| PostgreSQL | `@db.VarChar(255)`, `@db.Text`, `@db.Uuid`, `@db.Timestamptz(3)`, `@db.Decimal(12, 4)`, `@db.JsonB` |
+| MySQL      | `@db.VarChar(255)`, `@db.UnsignedInt`, `@db.LongText`, `@db.Json`                                   |
+| SQLite     | Native types are ignored; SQLite uses its affinity types                                            |
+| SQL Server | `@db.NVarChar(255)`, `@db.NChar(10)`, `@db.DateTime2`, `@db.UniqueIdentifier`                       |
 
 ## Arrays
 

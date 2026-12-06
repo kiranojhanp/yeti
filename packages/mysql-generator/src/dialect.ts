@@ -38,6 +38,44 @@ export class MySQLDialect implements SQLDialect {
     ["blob", "BLOB"],
   ]);
 
+  readonly nativeTypeMap = new Map([
+    ["char", "CHAR"],
+    ["varchar", "VARCHAR"],
+    ["text", "TEXT"],
+    ["tinytext", "TINYTEXT"],
+    ["mediumtext", "MEDIUMTEXT"],
+    ["longtext", "LONGTEXT"],
+    ["bit", "BIT"],
+    ["varbit", "VARBIT"],
+    ["tinyint", "TINYINT"],
+    ["unsignedtinyint", "TINYINT UNSIGNED"],
+    ["smallint", "SMALLINT"],
+    ["unsignedsmallint", "SMALLINT UNSIGNED"],
+    ["mediumint", "MEDIUMINT"],
+    ["unsignedmediumint", "MEDIUMINT UNSIGNED"],
+    ["int", "INT"],
+    ["integer", "INT"],
+    ["unsignedint", "INT UNSIGNED"],
+    ["bigint", "BIGINT"],
+    ["unsignedbigint", "BIGINT UNSIGNED"],
+    ["decimal", "DECIMAL"],
+    ["numeric", "DECIMAL"],
+    ["float", "FLOAT"],
+    ["double", "DOUBLE"],
+    ["date", "DATE"],
+    ["time", "TIME"],
+    ["datetime", "DATETIME"],
+    ["timestamp", "TIMESTAMP"],
+    ["year", "YEAR"],
+    ["json", "JSON"],
+    ["binary", "BINARY"],
+    ["varbinary", "VARBINARY"],
+    ["tinyblob", "TINYBLOB"],
+    ["blob", "BLOB"],
+    ["mediumblob", "MEDIUMBLOB"],
+    ["longblob", "LONGBLOB"],
+  ]);
+
   generateConstraint(attr: Attribute, _fieldType: string): string | null {
     switch (attr.name.toLowerCase()) {
       case "pk":

@@ -38,6 +38,40 @@ export class PostgresDialect implements SQLDialect {
     ["bytea", "BYTEA"],
   ]);
 
+  readonly nativeTypeMap = new Map([
+    ["text", "TEXT"],
+    ["char", "CHAR"],
+    ["varchar", "VARCHAR"],
+    ["bit", "BIT"],
+    ["varbit", "VARBIT"],
+    ["uuid", "UUID"],
+    ["xml", "XML"],
+    ["inet", "INET"],
+    ["citext", "CITEXT"],
+    ["timestamp", "TIMESTAMP"],
+    ["timestamptz", "TIMESTAMPTZ"],
+    ["date", "DATE"],
+    ["time", "TIME"],
+    ["timetz", "TIMETZ"],
+    ["decimal", "DECIMAL"],
+    ["numeric", "NUMERIC"],
+    ["money", "MONEY"],
+    ["json", "JSON"],
+    ["jsonb", "JSONB"],
+    ["bytea", "BYTEA"],
+    ["doubleprecision", "DOUBLE PRECISION"],
+    ["real", "REAL"],
+    ["float4", "REAL"],
+    ["float8", "DOUBLE PRECISION"],
+    ["int", "INTEGER"],
+    ["integer", "INTEGER"],
+    ["smallint", "SMALLINT"],
+    ["bigint", "BIGINT"],
+    ["boolean", "BOOLEAN"],
+    ["bool", "BOOLEAN"],
+    ["oid", "OID"],
+  ]);
+
   generateConstraint(attr: Attribute, _fieldType: string): string | null {
     switch (attr.name) {
       case "pk":

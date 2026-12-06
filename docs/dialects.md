@@ -14,6 +14,7 @@ are emitted.
 - [Type mapping](#type-mapping)
 - [Defaults and expressions](#defaults-and-expressions)
 - [Constraint and index options](#constraint-and-index-options)
+- [Native types](#native-types)
 - [Enums](#enums)
 - [Notes and comments](#notes-and-comments)
 - [Arrays](#arrays)
@@ -174,6 +175,22 @@ options differ by target:
 Unsupported options are ignored by that dialect, so check the generated SQL.
 Expression indexes, partial indexes (`where:`), operator classes, and full-text
 indexes are not implemented yet.
+
+## Native types
+
+`@db.*` overrides the logical type when the target understands it:
+
+| Dialect    | Examples                                                                                | Behavior                                      |
+| ---------- | --------------------------------------------------------------------------------------- | --------------------------------------------- |
+| PostgreSQL | `@db.VarChar(255)`, `@db.Timestamptz(3)`, `@db.Decimal(12, 4)`, `@db.Uuid`, `@db.JsonB` | Used as the column type                       |
+| MySQL      | `@db.VarChar(255)`, `@db.UnsignedInt`, `@db.LongText`, `@db.Json`                       | Used as the column type                       |
+| SQLite     | `@db.VarChar(255)`                                                                      | Ignored; logical type maps to SQLite affinity |
+| SQL Server | `@db.NVarChar(255)`, `@db.DateTime2`, `@db.UniqueIdentifier`                            | Used as the column type                       |
+
+A native type that a dialect does not know falls back to the logical type.
+TypeScript and Zod always use the logical type. Native type introspection is not
+implemented yet, so `yeti pull` emits logical types unless the catalog type has
+no logical equivalent.
 
 ## Enums
 

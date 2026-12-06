@@ -11,6 +11,7 @@ const testDialect: SQLDialect = {
     ["varchar", "VARCHAR(255)"],
     ["serial", "SERIAL"],
   ]),
+  nativeTypeMap: new Map(),
   serialType: "SERIAL",
   supportsArrays: true,
   quoteIdentifier: (id: string) => `"${id}"`,

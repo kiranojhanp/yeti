@@ -449,6 +449,21 @@ export abstract class BaseSQLGenerator {
   }
 
   private resolveFieldType(field: Field): string {
+    const native = this.resolveNativeType(field);
+
+    if (native) {
+      let resolved = native;
+
+      if (field.isArray) {
+        if (!this.dialect.supportsArrays) {
+          throw new Error(`Arrays are not supported by ${this.dialect.name}`);
+        }
+        resolved += "[]";
+      }
+
+      return resolved;
+    }
+
     const normalized = field.type.toLowerCase();
     let resolved: string;
 
@@ -485,5 +500,19 @@ export abstract class BaseSQLGenerator {
 
   private formatEnumValues(values: string[]): string {
     return values.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ");
+  }
+
+  private resolveNativeType(field: Field): string | undefined {
+    const attr = field.attributes.find((candidate) =>
+      candidate.name.toLowerCase().startsWith("db.")
+    );
+    if (!attr) return undefined;
+
+    const key = attr.name.slice(3).toLowerCase();
+    const base = this.dialect.nativeTypeMap.get(key);
+    if (!base) return undefined;
+
+    const { positional } = splitAttributeParams(attr);
+    return positional.length > 0 ? `${base}(${positional.join(", ")})` : base;
   }
 }

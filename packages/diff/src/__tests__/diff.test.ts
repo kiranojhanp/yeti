@@ -463,3 +463,26 @@ namespace app:
     ).toBe(true);
   });
 });
+
+describe("native types", () => {
+  it("alters a PostgreSQL column when the native type changes", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @db.VarChar(100)
+`);
+    const newAst = ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+    name: text @db.VarChar(200)
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain(
+      'ALTER COLUMN "name" TYPE VARCHAR(200) USING "name"::VARCHAR(200);'
+    );
+  });
+});
