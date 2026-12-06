@@ -1,8 +1,8 @@
 export const siteLinks = {
   github: "https://github.com/kiranojhanp/yeti",
+  packages: "https://github.com/kiranojhanp/yeti/tree/main/packages",
   vscode:
     "https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin",
-  npm: "https://www.npmjs.com/package/@yeti/parse",
   buyMeCoffee: "https://buymeacoffee.com",
   email: "mailto:hello@yetiql.dev",
 } as const;
@@ -33,7 +33,7 @@ export const heroContent = {
     emphasis: "plain text.",
   },
   description:
-    "Yeti is a schema language for databases. Describe what you need: entities, relationships, constraints. It handles the SQL. No ORM lock-in, no boilerplate, just a",
+    "Yeti is a schema language for databases. Describe entities, relationships, and constraints once, then generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server. No ORM lock-in, no boilerplate, just a",
   ctas: {
     primary: { label: "Get started", href: siteLinks.github },
     secondary: { label: "Install VS Code extension", href: siteLinks.vscode },
@@ -58,9 +58,9 @@ export const featuresSectionContent = {
       iconKey: "parser",
     },
     {
-      title: "Full PostgreSQL DDL",
+      title: "Four SQL dialects",
       description:
-        "@yeti/pg-generator converts your schema to valid PostgreSQL. Enum types, foreign key ordering, double-quoted identifiers, and SQL injection-safe defaults are all handled. You write the schema. It writes the SQL.",
+        "Write the schema once and generate PostgreSQL, MySQL, SQLite, or SQL Server DDL. Enums, keys, indexes, foreign keys, defaults, and notes are translated for each target.",
       iconKey: "postgres",
     },
     {
@@ -92,10 +92,10 @@ export const comparisonContent = {
       values: {
         Yeti: "yes",
         DBML: "yes",
-        Prisma: "yes",
+        Prisma: "partial",
         Drizzle: "no",
       },
-      notes: { Prisma: "PSL (ORM-coupled, not standalone)" },
+      notes: { Prisma: "PSL is ORM-coupled" },
     },
     {
       label: "ORM-free",
@@ -164,7 +164,7 @@ export const comparisonContent = {
   blurbs: {
     DBML: {
       headline: "Great DSL. Documentation-first.",
-      body: "DBML is the closest thing to what Yeti is building: clean, ORM-free schema syntax. But it stops at documentation. There's no VS Code extension with real language features — no autocomplete, no go-to-definition. Yeti is what DBML would be if it took editor tooling seriously.",
+      body: "DBML is the closest thing to what Yeti is building: clean, ORM-free schema syntax. Its editor support is thinner, though: there is no schema-aware language server for completion, go-to-definition, and rename. Yeti ships one in the repo.",
     },
     Prisma: {
       headline: "Best ORM DX. Tied to Prisma.",
@@ -184,7 +184,7 @@ export const comparisonContent = {
     nativeSupport: "Native support",
     partialSupport: "Partial support",
     notAvailable: "Not available",
-    footnote: "Snapshot from public docs (Feb 2026).",
+    footnote: "Snapshot from public docs. Verify current support with each project.",
   },
 } as const satisfies {
   label: string;
@@ -250,14 +250,15 @@ export const pricingSectionContent = {
     badge: "Open Source",
     title: "Free. All of it.",
     description:
-      'Every package. The VS Code extension. Future adapters. MIT licensed. No account, no usage limits, no "community tier."',
+      'Every package. The VS Code extension. The playground. MIT licensed. No account, no usage limits, no "community tier."',
     ctaText: "Get Started",
     ctaHref: siteLinks.github,
     features: [
-      "@yeti/parse (the parser)",
-      "@yeti/generator (base SQL generator)",
-      "@yeti/pg-generator (PostgreSQL DDL)",
-      "VS Code extension",
+      "@yeti/parse and @yeti/validate",
+      "PostgreSQL, MySQL, SQLite, and SQL Server generators",
+      "CLI, introspection, and diffing",
+      "VS Code extension and language server",
+      "Playground and Monaco tokens",
       "MIT licensed",
     ],
   },
@@ -276,7 +277,7 @@ export const faqSectionContent = {
     {
       question: "What databases does Yeti support?",
       answer:
-        "PostgreSQL is the primary target today, with a full generator. More adapters are planned, and the generator architecture was designed to make adding new targets straightforward.",
+        "PostgreSQL, MySQL, SQLite, and SQL Server. PostgreSQL has the most complete support: generation, introspection, and diffing. MySQL and SQL Server support generation and introspection; diffing is available for PostgreSQL and SQLite.",
     },
     {
       question: "Is this an ORM?",
@@ -286,17 +287,17 @@ export const faqSectionContent = {
     {
       question: "Does Yeti generate TypeScript types?",
       answer:
-        "Not yet, but it's on the roadmap. The AST already has all the information needed to generate types.",
+        "Yes. `yeti types` generates TypeScript interfaces, and `yeti types --zod` generates Zod schemas with inferred types. Fields are nullable unless they are required or part of a primary key.",
     },
     {
       question: "What version is this?",
       answer:
-        "v0.0.4. The project is early. Language syntax is mostly stable, but the APIs may change between minor versions. Check the changelog before upgrading in production.",
+        "v0.0.4. The project is early. The syntax is usable, but the APIs may change before 1.0. Check the release notes or commit history before upgrading in production.",
     },
     {
       question: "Can I use Yeti without VS Code?",
       answer:
-        "Yes. The editor extension is optional. The parser and generator are standalone npm packages that work in any Node.js or Bun project.",
+        "Yes. The editor extension is optional. The CLI, parser, generators, and language server work without it. The packages live in the GitHub repo and are not published to npm yet, so build from source.",
     },
     {
       question: "Who maintains this?",
@@ -323,14 +324,14 @@ export const footerContent = {
   primaryCta: { label: "Get started", href: siteLinks.github },
   secondaryCta: { label: "Get in touch", href: siteLinks.email },
   stats: [
+    { value: "4", label: "Dialects" },
     { value: "MIT", label: "Licensed" },
-    { value: "4", label: "Packages" },
     { value: "100%", label: "Free" },
   ],
   copyright: "© 2026 Yeti. MIT licensed.",
   links: [
     { name: "GitHub", href: siteLinks.github },
-    { name: "npm", href: siteLinks.npm },
+    { name: "Packages", href: siteLinks.packages },
     { name: "VS Code", href: siteLinks.vscode },
     { name: "Playground", href: "/playground" },
     { name: "Features", href: "#features" },
