@@ -12,6 +12,7 @@ const KEYWORDS = new Set([
   "enum",
   "partial",
   "type",
+  "view",
   "true",
   "false",
   "null",
@@ -104,6 +105,41 @@ export function renderSchema(
 
       for (const field of entity.fields) {
         lines.push(`    ${renderField(entity, field)}`);
+      }
+
+      lines.push("");
+    }
+
+    for (const view of namespace.views ?? []) {
+      const attributes = sortAttributes(
+        (view.attributes ?? []).filter(
+          (attribute) => attribute.name.toLowerCase() === "map"
+        ),
+        ["map"]
+      )
+        .map(renderAttribute)
+        .join(" ");
+
+      lines.push(
+        `  view ${renderIdentifier(view.name)}${
+          attributes ? ` ${attributes}` : ""
+        }:`
+      );
+
+      if (view.sql) {
+        if (view.sql.includes("\n")) {
+          lines.push("    sql('''");
+          for (const line of view.sql.replace(/\s+$/, "").split(/\r?\n/)) {
+            lines.push(`      ${line}`);
+          }
+          lines.push("    ''')");
+        } else {
+          lines.push(`    sql(${quoteString(view.sql)})`);
+        }
+      }
+
+      for (const field of view.fields) {
+        lines.push(`    ${renderTypeField(field)}`);
       }
 
       lines.push("");

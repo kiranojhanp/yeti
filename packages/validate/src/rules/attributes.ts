@@ -74,6 +74,35 @@ export function validateAttributes(ast: Namespace[]): Diagnostic[] {
         }
       }
     }
+
+    for (const view of ns.views ?? []) {
+      for (const attr of view.attributes ?? []) {
+        const name = attr.name.toLowerCase();
+
+        if (name !== "map" && name !== "note") {
+          diagnostics.push(
+            diagnostic(
+              "VALIDATE.INVALID_VIEW_ATTRIBUTE",
+              `@${attr.name} is not valid on view "${view.name}"`,
+              "warning",
+              attr.loc
+            )
+          );
+          continue;
+        }
+
+        if (!attr.params[0]) {
+          diagnostics.push(
+            diagnostic(
+              "VALIDATE.MISSING_ATTRIBUTE_VALUE",
+              `@${name} on view "${view.name}" requires a value`,
+              "error",
+              attr.loc
+            )
+          );
+        }
+      }
+    }
   }
 
   return diagnostics;

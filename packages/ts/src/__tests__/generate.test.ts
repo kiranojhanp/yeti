@@ -296,3 +296,29 @@ namespace app:
     expect(output).toContain("home: Address.nullable(),");
   });
 });
+
+describe("views", () => {
+  const viewSchema = `
+namespace app:
+  view active_users:
+    sql('SELECT id, email FROM app.users WHERE active')
+    id: integer!
+    email: text!
+`;
+
+  it("generates readonly TypeScript view types", () => {
+    const output = generateTypes(ast(viewSchema));
+
+    expect(output).toContain("export interface ActiveUsers {");
+    expect(output).toContain("readonly id: number;");
+    expect(output).toContain("readonly email: string;");
+  });
+
+  it("generates readonly Zod view schemas", () => {
+    const output = generateZod(ast(viewSchema));
+
+    expect(output).toContain("export const ActiveUsers = z.object({");
+    expect(output).toContain("id: z.number().int(),");
+    expect(output).toContain("}).readonly();");
+  });
+});

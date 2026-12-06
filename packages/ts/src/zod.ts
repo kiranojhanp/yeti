@@ -136,5 +136,43 @@ export function generateZod(
     }
   }
 
+  for (const namespace of ast) {
+    for (const view of namespace.views ?? []) {
+      const name =
+        names.views.get(`${namespace.name}.${view.name}`) ??
+        pascalCase(view.name);
+      const note = view.docComment ?? attrParam(view.attributes, "note");
+
+      if (note) {
+        lines.push(...renderJsDoc(note));
+      }
+
+      lines.push(`export const ${name} = z.object({`);
+
+      for (const field of view.fields) {
+        const fieldNote =
+          field.docComment ?? attrParam(field.attributes, "note");
+        if (fieldNote) {
+          lines.push(...renderJsDoc(fieldNote).map((line) => `  ${line}`));
+        }
+
+        lines.push(
+          `  ${propertyName(field.name)}: ${zodFieldType(
+            { name: view.name, fields: view.fields, attributes: [] },
+            field,
+            namespace,
+            names
+          )},`
+        );
+      }
+
+      lines.push(
+        "}).readonly();",
+        `export type ${name} = z.infer<typeof ${name}>;`,
+        ""
+      );
+    }
+  }
+
   return lines.join("\n").trimEnd() + "\n";
 }

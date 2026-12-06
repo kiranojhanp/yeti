@@ -6,6 +6,7 @@ import type {
   Enum,
   Field,
   Namespace,
+  View,
 } from "@yeti/parse";
 import {
   collectCompositeTypes,
@@ -97,6 +98,18 @@ export abstract class BaseSQLGenerator {
     );
   }
 
+  protected createView(view: View): string | undefined {
+    if (!view.sql || !this.supportsViews() || !this.templates.view) {
+      return undefined;
+    }
+
+    const qNamespace = this.dialect.quoteIdentifier(this.namespace);
+    const physical =
+      this.getAttributeParam(view.attributes, "map") ?? view.name;
+    const qName = this.dialect.quoteIdentifier(physical);
+    return this.templates.view(qNamespace, qName, view.sql.trim());
+  }
+
   protected createTable(entity: Entity): string {
     const columns = entity.fields.map((field) =>
       this.generateColumnDefinition(field)
@@ -153,6 +166,7 @@ export abstract class BaseSQLGenerator {
       ...this.generateCompositeTypeStatements(namespace),
       ...this.generateEnumStatements(namespace.enums),
       ...this.generateTableStatements(namespace.entities),
+      ...this.generateViewStatements(namespace.views ?? []),
       ...this.generateCommentStatements(namespace),
     ];
   }
@@ -190,6 +204,10 @@ export abstract class BaseSQLGenerator {
 
   protected supportsCompositeTypes(): boolean {
     return false;
+  }
+
+  protected supportsViews(): boolean {
+    return true;
   }
 
   // --- Name helpers ---
@@ -321,6 +339,15 @@ export abstract class BaseSQLGenerator {
       "",
       ...this.generateTableIndexes(entity),
     ]);
+  }
+
+  private generateViewStatements(views: View[]): string[] {
+    const statements = views.flatMap((view) => {
+      const sql = this.createView(view);
+      return sql ? [sql, ""] : [];
+    });
+
+    return statements;
   }
 
   private generateTableIndexes(entity: Entity): string[] {

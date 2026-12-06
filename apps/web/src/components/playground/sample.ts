@@ -49,6 +49,17 @@ namespace app:
     post_id: integer! @fk(> posts.id, onDelete: cascade)
     tag_id: integer! @fk(> tags.id, onDelete: cascade)
 
+  /// Published posts, exposed as a read-only view.
+  view published_posts:
+    sql('''
+      SELECT id, title, published_at
+        FROM app.posts
+       WHERE published_at IS NOT NULL
+    ''')
+    id: integer!
+    title: varchar(200)!
+    published_at: timestamp
+
   /// Access roles.
   enum role:
     member

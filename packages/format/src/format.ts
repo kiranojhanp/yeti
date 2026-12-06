@@ -9,6 +9,7 @@ import type {
   Namespace,
   Partial,
   TypeDeclaration,
+  View,
   YetiError,
 } from "@yeti/parse";
 
@@ -26,6 +27,7 @@ const KEYWORDS = new Set([
   "enum",
   "partial",
   "type",
+  "view",
   "true",
   "false",
   "null",
@@ -51,6 +53,8 @@ const ENTITY_ATTRIBUTE_ORDER = [
   "note",
   "map",
 ];
+
+const VIEW_ATTRIBUTE_ORDER = ["map", "note"];
 
 const ENUM_MEMBER_ATTRIBUTE_ORDER = ["map", "note"];
 
@@ -112,6 +116,9 @@ function renderNamespace(namespace: Namespace): string {
   }
   for (const entity of namespace.entities) {
     children.push(renderEntity(entity));
+  }
+  for (const view of namespace.views ?? []) {
+    children.push(renderView(view));
   }
 
   if (children.length > 0) {
@@ -192,6 +199,55 @@ function renderEntity(entity: Entity): string {
   }
 
   return lines.join("\n");
+}
+
+function renderView(view: View): string {
+  const lines: string[] = [];
+  lines.push(...renderDocComment(view.docComment, 2));
+  lines.push(...renderComments(view.comments, 2));
+
+  const attributes = sortAttributes(view.attributes ?? [], VIEW_ATTRIBUTE_ORDER)
+    .map((attribute) => renderAttribute(attribute, 2))
+    .join(" ");
+
+  lines.push(
+    `  view ${renderIdentifier(view.name)}${
+      attributes ? ` ${attributes}` : ""
+    }:${inline(view.headerComment)}`
+  );
+
+  if (view.sql !== undefined) {
+    lines.push(...renderSqlBody(view.sql, 4));
+  }
+
+  for (const field of view.fields) {
+    lines.push(...renderDocComment(field.docComment, 4));
+    lines.push(...renderComments(field.comments, 4));
+    lines.push(
+      `    ${renderField(null, field)}${inline(field.trailingComment)}`
+    );
+  }
+
+  if (view.trailingComments?.length) {
+    lines.push(...renderComments(view.trailingComments, 4));
+  }
+
+  return lines.join("\n");
+}
+
+function renderSqlBody(sql: string, indent: number): string[] {
+  const pad = " ".repeat(indent);
+
+  if (!sql.includes("\n")) {
+    return [`${pad}sql('${sql.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')`];
+  }
+
+  const lines = sql.replace(/\s+$/, "").split(/\r?\n/);
+  return [
+    `${pad}sql('''`,
+    ...lines.map((line) => `${pad}  ${line}`),
+    `${pad}''')`,
+  ];
 }
 
 function renderType(type: TypeDeclaration): string {

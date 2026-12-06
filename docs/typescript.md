@@ -12,6 +12,7 @@ share one source of truth between DDL and application code.
 - [Names and physical mappings](#names-and-physical-mappings)
 - [Enums](#enums)
 - [Type aliases and composites](#type-aliases-and-composites)
+- [Views](#views)
 - [Multiple namespaces](#multiple-namespaces)
 - [Zod schemas](#zod-schemas)
 - [Doc comments](#doc-comments)
@@ -188,6 +189,36 @@ export const Address = z.object({
 Entities reference the named types (`email: Email`, `home: Address`). Alias
 declarations are emitted in source order, so declare a base alias before another
 alias that uses it. Composite types are PostgreSQL-only for SQL generation.
+
+## Views
+
+Views become read-only types. TypeScript properties use `readonly`; Zod objects
+use `.readonly()`.
+
+```yeti
+view active_users:
+  sql('SELECT id, email FROM app.users WHERE active')
+  id: integer!
+  email: text!
+```
+
+```ts
+export interface ActiveUsers {
+  readonly id: number;
+  readonly email: string;
+}
+```
+
+```ts
+export const ActiveUsers = z
+  .object({
+    id: z.number().int(),
+    email: z.string(),
+  })
+  .readonly();
+```
+
+A view without fields does not produce a TypeScript or Zod type.
 
 ## Multiple namespaces
 

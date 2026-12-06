@@ -61,6 +61,7 @@ export interface TypeNames {
   entities: Map<string, string>;
   enums: Map<string, string>;
   types: Map<string, string>;
+  views: Map<string, string>;
 }
 
 export function pascalCase(value: string): string {
@@ -105,6 +106,7 @@ export function buildTypeNames(ast: Namespace[], prefix: boolean): TypeNames {
   const entities = new Map<string, string>();
   const enums = new Map<string, string>();
   const types = new Map<string, string>();
+  const views = new Map<string, string>();
 
   for (const namespace of ast) {
     const namespacePrefix = prefix ? pascalCase(namespace.name) : "";
@@ -129,9 +131,16 @@ export function buildTypeNames(ast: Namespace[], prefix: boolean): TypeNames {
         `${namespacePrefix}${pascalCase(type.name)}`
       );
     }
+
+    for (const view of namespace.views ?? []) {
+      views.set(
+        `${namespace.name}.${view.name}`,
+        `${namespacePrefix}${pascalCase(view.name)}`
+      );
+    }
   }
 
-  return { entities, enums, types };
+  return { entities, enums, types, views };
 }
 
 export function findEnum(namespace: Namespace, type: string): Enum | undefined {

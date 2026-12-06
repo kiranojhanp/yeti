@@ -5,7 +5,14 @@ export function validateKeys(ast: Namespace[]): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
-    if (ns.entities.length === 0 && ns.enums.length === 0) {
+    const hasContent =
+      ns.entities.length > 0 ||
+      ns.enums.length > 0 ||
+      (ns.partials?.length ?? 0) > 0 ||
+      (ns.types?.length ?? 0) > 0 ||
+      (ns.views?.length ?? 0) > 0;
+
+    if (!hasContent) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.EMPTY_NAMESPACE",

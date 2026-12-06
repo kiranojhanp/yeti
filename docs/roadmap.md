@@ -246,7 +246,13 @@ type address:
 - Introspection: PostgreSQL composite types map back; other dialects do not.
   (done for PostgreSQL)
 
-### 2.3 Views
+### 2.3 Views (done)
+
+Status: `view` declarations emit `CREATE VIEW` from a raw `sql('...')` body on
+all four dialects, render fields for read-only TypeScript/Zod types, and
+round-trip through the formatter. Views without SQL represent existing views,
+require `@map`, are skipped by `generate`, and are emitted by PostgreSQL
+introspection with `@map` plus columns.
 
 ```yeti
 view active_users:
@@ -255,12 +261,12 @@ view active_users:
   ''')
 ```
 
-- A view is DDL, so it needs a body or a reference to an existing view.
+- A view is DDL, so it needs a body or a reference to an existing view. (done)
 - Prefer explicit `sql('...')` for generated views and a `view name @map('...')`
-  form for introspecting existing views.
+  form for introspecting existing views. (done)
 - Add a dialect capability flag: PostgreSQL, MySQL, SQLite, and SQL Server all
-  support views, but the body syntax is the user's responsibility.
-- TypeScript/Zod: treat views as read-only entities.
+  support views, but the body syntax is the user's responsibility. (done)
+- TypeScript/Zod: treat views as read-only entities. (done)
 
 ## Phase 3 — Relational model
 

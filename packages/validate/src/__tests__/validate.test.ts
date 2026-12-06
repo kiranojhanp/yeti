@@ -911,3 +911,57 @@ namespace app:
     expect(result).toContain("VALIDATE.TYPE_ALIAS_CYCLE");
   });
 });
+
+describe("views", () => {
+  it("accepts a view with sql", () => {
+    const result = codes(`
+namespace app:
+  view active_users:
+    sql('SELECT 1')
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("accepts an existing view mapping", () => {
+    const result = codes(`
+namespace app:
+  view active_users @map('active_users_v'):
+    id: integer!
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("requires a body or mapping", () => {
+    const result = codes(`
+namespace app:
+  view active_users:
+    id: integer!
+`);
+
+    expect(result).toContain("VALIDATE.VIEW_WITHOUT_BODY");
+  });
+
+  it("rejects empty sql", () => {
+    const result = codes(`
+namespace app:
+  view active_users:
+    sql('')
+`);
+
+    expect(result).toContain("VALIDATE.EMPTY_VIEW_SQL");
+  });
+
+  it("reports duplicate view names", () => {
+    const result = codes(`
+namespace app:
+  view active_users:
+    sql('SELECT 1')
+  view active_users:
+    sql('SELECT 2')
+`);
+
+    expect(result).toContain("VALIDATE.DUPLICATE_VIEW");
+  });
+});

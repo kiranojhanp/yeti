@@ -24,7 +24,7 @@ close the gaps.
 | Reusable field bundles                                           | Yes (`partial`) |     Yes (`mixin`)     | Yes (`TablePartial`) |         Yes (`with`)          |
 | Type aliases / composite types                                   |  Yes (`type`)   | Yes (`types`, `type`) |          No          |         Yes (`type`)          |
 | Inheritance / polymorphism                                       |       No        |    Yes (`@@base`)     |          No          | Yes (`extends`, `@@delegate`) |
-| Views                                                            |       No        |          Yes          |          No          |              Yes              |
+| Views                                                            |   Yes (`sql`)   |          Yes          |          No          |              Yes              |
 | Native types (`@db.*`)                                           |     Partial     |          Yes          |       Partial        |              Yes              |
 | Index tuning                                                     |     Partial     |          Yes          |       Partial        |              Yes              |
 | Expression / partial / full-text indexes                         |       No        |          Yes          |       Partial        |            Partial            |
@@ -130,6 +130,18 @@ type address:
 Aliases are inlined in SQL and become named TypeScript/Zod types. Composites
 emit PostgreSQL `CREATE TYPE` and round-trip through introspection.
 
+Views carry a raw SQL body, so generated views do not need another DSL:
+
+```yeti
+view active_users:
+  sql('SELECT id, email FROM app.users WHERE active')
+  id: integer!
+  email: text!
+```
+
+The fields produce read-only TypeScript/Zod types. Views without SQL represent
+existing views and use `@map`.
+
 - **DBML** has `TablePartial` and `~partial` injection.
 - **Prisma 8** has `model mixin`, `type mixin`, and `enum mixin`.
 - **ZenStack** has `type ... with`, `model ... with`, and `extends`.
@@ -151,7 +163,7 @@ primary keys, foreign keys, and entity-level checks. The others go further:
 | Named checks                | Partial        | `@@check(name:, map:)`           | `checks { ... [name] }` | `@@validate` (app-level)            |
 | SQL expressions in checks   | No             | `sql\`...\``                     | Backticks               | Policy expressions                  |
 | Native column types         | Partial        | `@db.*`                          | Raw type strings        | `@db.*`                             |
-| Views                       | No             | Yes                              | No                      | Yes                                 |
+| Views                       | Yes            | Yes                              | No                      | Yes                                 |
 | Composite types             | PostgreSQL     | Yes                              | No                      | Yes                                 |
 | Type aliases                | Yes            | `types { Email = String }`       | No                      | `type Email with String`            |
 | Enum member mapping         | `@map`, notes  | `@map`, values                   | `[note]`                | Enum attributes                     |

@@ -17,6 +17,7 @@ are emitted.
 - [Native types](#native-types)
 - [Enums](#enums)
 - [Composite types](#composite-types)
+- [Views](#views)
 - [Notes and comments](#notes-and-comments)
 - [Arrays](#arrays)
 - [Identifiers](#identifiers)
@@ -32,6 +33,7 @@ are emitted.
 | Native enum type       |    Yes     |  Inline `ENUM`   | `TEXT` + `CHECK` | `NVARCHAR` + `CHECK` |
 | Arrays                 |    Yes     |        No        |        No        |          No          |
 | Composite types        |    Yes     |     Rejected     |     Rejected     |       Rejected       |
+| Views                  |    Yes     |       Yes        |       Yes        |         Yes          |
 | Table and column notes |  Comments  |    `COMMENT`     |     Ignored      | Extended properties  |
 | Auto-increment         |  `SERIAL`  | `AUTO_INCREMENT` | `AUTOINCREMENT`  |   `IDENTITY(1,1)`    |
 
@@ -249,6 +251,26 @@ CREATE TYPE "address" AS (
 MySQL, SQLite, and SQL Server reject composite types because they have no
 equivalent. Simple `type name = ...` aliases work on every dialect because they
 are inlined before generation.
+
+## Views
+
+Views emit after tables:
+
+```yeti
+view active_users:
+  sql('SELECT id, email FROM app.users WHERE active')
+```
+
+| Dialect    | Output                                              |
+| ---------- | --------------------------------------------------- |
+| PostgreSQL | `CREATE VIEW "app"."active_users" AS SELECT ...;`   |
+| MySQL      | ``CREATE VIEW `app`.`active_users` AS SELECT ...;`` |
+| SQLite     | `CREATE VIEW "active_users" AS SELECT ...;`         |
+| SQL Server | `CREATE VIEW [app].[active_users] AS SELECT ...;`   |
+
+The `SELECT` body is emitted as written, so use syntax the target supports. A
+view without `sql` is treated as an existing view and is skipped by `generate`;
+`yeti pull` renders it with `@map`.
 
 ## Notes and comments
 

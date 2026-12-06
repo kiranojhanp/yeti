@@ -27,7 +27,14 @@ export const yetiLanguage: MonacoLanguageDefinition = {
   mimetype: "text/x-yeti",
 };
 
-export const YETI_KEYWORDS = ["namespace", "entity", "enum", "partial", "type"];
+export const YETI_KEYWORDS = [
+  "namespace",
+  "entity",
+  "enum",
+  "partial",
+  "type",
+  "view",
+];
 
 export const YETI_TYPES = [
   "serial",

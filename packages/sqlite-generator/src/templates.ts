@@ -16,6 +16,10 @@ export class SQLiteTemplates implements TemplateProvider {
     return "";
   }
 
+  view(_namespace: string, name: string, sql: string): string {
+    return `CREATE VIEW ${name} AS ${ensureSemicolon(sql)}`;
+  }
+
   table(_namespace: string, name: string, columns: string): string {
     return `CREATE TABLE ${name} (\n  ${columns}\n);`;
   }
@@ -59,4 +63,8 @@ export class SQLiteTemplates implements TemplateProvider {
     // SQLite foreign keys are declared inside CREATE TABLE.
     return "";
   }
+}
+
+function ensureSemicolon(sql: string): string {
+  return sql.trimEnd().endsWith(";") ? sql.trimEnd() : `${sql.trimEnd()};`;
 }

@@ -7,6 +7,7 @@ export type YetiSymbolKind =
   | "enum"
   | "partial"
   | "type"
+  | "view"
   | "enumValue"
   | "field";
 
@@ -83,6 +84,29 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
             entity: type.name,
           });
         }
+      }
+    }
+
+    for (const view of namespace.views ?? []) {
+      symbols.push({
+        kind: "view",
+        name: view.name,
+        detail: view.sql ? "sql view" : "existing view",
+        docComment: view.docComment,
+        loc: view.loc,
+        namespace: namespace.name,
+      });
+
+      for (const field of view.fields) {
+        symbols.push({
+          kind: "field",
+          name: field.name,
+          detail: field.type,
+          docComment: field.docComment,
+          loc: field.loc,
+          namespace: namespace.name,
+          entity: view.name,
+        });
       }
     }
 

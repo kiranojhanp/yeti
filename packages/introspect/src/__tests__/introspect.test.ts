@@ -40,6 +40,8 @@ describe("PostgreSQL introspection", () => {
               REFERENCES app.users(id) ON DELETE CASCADE
           );
           CREATE INDEX posts_body_idx ON app.posts (body);
+          CREATE VIEW app.active_users AS
+            SELECT id, email FROM app.users;
           COMMENT ON TABLE app.users IS 'Application users';
           COMMENT ON COLUMN app.users.email IS 'Login email';
         `);
@@ -66,6 +68,8 @@ describe("PostgreSQL introspection", () => {
         "user_id: integer! @fk(> users.id, onDelete: cascade)"
       );
       expect(source).toContain("body: text @index");
+      expect(source).toContain("view active_users @map('active_users'):");
+      expect(source).toContain("email: varchar(255)");
 
       const parsed = new YetiParser(source).parse();
       expect(parsed.errors).toEqual([]);

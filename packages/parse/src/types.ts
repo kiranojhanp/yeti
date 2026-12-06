@@ -29,6 +29,7 @@ export type Namespace = {
   enums: Enum[];
   partials?: Partial[];
   types?: TypeDeclaration[];
+  views?: View[];
   docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;
@@ -127,6 +128,19 @@ export type CompositeType = {
 };
 
 export type TypeDeclaration = TypeAlias | CompositeType;
+
+export type View = {
+  name: string;
+  /** Raw SELECT body. Views without SQL represent existing views. */
+  sql?: string;
+  fields: Field[];
+  attributes?: Attribute[];
+  docComment?: string;
+  comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
+  loc?: Location;
+};
 
 export type EnumMember = {
   name: string;

@@ -12,6 +12,10 @@ export class MySQLTemplates implements TemplateProvider {
     return "";
   }
 
+  view(namespace: string, name: string, sql: string): string {
+    return `CREATE VIEW ${namespace}.${name} AS ${ensureSemicolon(sql)}`;
+  }
+
   table(namespace: string, name: string, columns: string): string {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }
@@ -71,4 +75,8 @@ export class MySQLTemplates implements TemplateProvider {
       .replace(/[^A-Za-z0-9_]/g, "_");
     return `\`${base}_${suffix}\``;
   }
+}
+
+function ensureSemicolon(sql: string): string {
+  return sql.trimEnd().endsWith(";") ? sql.trimEnd() : `${sql.trimEnd()};`;
 }

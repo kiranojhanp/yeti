@@ -226,6 +226,28 @@ namespace app:
     expect(formatSource(once).code).toBe(once);
   });
 
+  it("preserves and formats views", () => {
+    const source = `namespace app:
+  view active_users:
+    sql('''SELECT id, email FROM app.users WHERE active''')
+    id: integer!
+    email:text!
+`;
+
+    const expected = `namespace app:
+
+  view active_users:
+    sql('SELECT id, email FROM app.users WHERE active')
+    id: integer!
+    email: text!
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+
+    const once = formatSource(source).code;
+    expect(formatSource(once).code).toBe(once);
+  });
+
   it("preserves and formats partials", () => {
     const source = `namespace app:
   partial timestamps:

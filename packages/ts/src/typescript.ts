@@ -131,5 +131,39 @@ export function generateTypes(
     }
   }
 
+  for (const namespace of ast) {
+    for (const view of namespace.views ?? []) {
+      const name =
+        names.views.get(`${namespace.name}.${view.name}`) ??
+        pascalCase(view.name);
+      const note = view.docComment ?? attrParam(view.attributes, "note");
+
+      if (note) {
+        lines.push(...renderJsDoc(note));
+      }
+
+      lines.push(`export interface ${name} {`);
+
+      for (const field of view.fields) {
+        const fieldNote =
+          field.docComment ?? attrParam(field.attributes, "note");
+        if (fieldNote) {
+          lines.push(...renderJsDoc(fieldNote).map((line) => `  ${line}`));
+        }
+
+        lines.push(
+          `  readonly ${propertyName(field.name)}: ${tsFieldType(
+            { name: view.name, fields: view.fields, attributes: [] },
+            field,
+            namespace,
+            names
+          )};`
+        );
+      }
+
+      lines.push("}", "");
+    }
+  }
+
   return lines.join("\n").trimEnd() + "\n";
 }

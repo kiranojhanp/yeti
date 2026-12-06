@@ -42,6 +42,18 @@ export function validateTypes(
       }
     }
 
+    for (const view of ns.views ?? []) {
+      for (const field of view.fields) {
+        checkFieldType(
+          ns,
+          namespaceKnown,
+          field,
+          `view "${view.name}.${field.name}"`,
+          diagnostics
+        );
+      }
+    }
+
     for (const enumDef of ns.enums) {
       if (enumDef.values.length === 0) {
         diagnostics.push(

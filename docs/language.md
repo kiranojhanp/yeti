@@ -17,6 +17,7 @@ and produces an AST; generators turn that AST into SQL.
 - [Native types](#native-types)
 - [Type aliases](#type-aliases)
 - [Composite types](#composite-types)
+- [Views](#views)
 - [Arrays](#arrays)
 - [Nullability](#nullability)
 - [Defaults](#defaults)
@@ -317,6 +318,43 @@ export interface Address {
 
 Composite types round-trip through PostgreSQL introspection. Other dialects do
 not support them.
+
+## Views
+
+A `view` declares a read-only query. Give it a raw `sql('...')` body and the
+generator emits `CREATE VIEW`. The body is the user's responsibility; every
+dialect supports views but not every `SELECT` is portable.
+
+```yeti
+view active_users:
+  sql('''
+    SELECT id, email FROM app.users WHERE active
+  ''')
+```
+
+Add fields to describe the view's columns for TypeScript and Zod:
+
+```yeti
+view active_users:
+  sql('SELECT id, email FROM app.users WHERE active')
+  id: integer!
+  email: text!
+```
+
+The generated types are read-only: TypeScript properties use `readonly` and Zod
+objects use `.readonly()`.
+
+A view without a body represents an existing database view. Use `@map` to name
+it, or introspect it with `yeti pull`:
+
+```yeti
+view active_users @map('active_users_v'):
+  id: integer!
+  email: text!
+```
+
+A view needs a `sql` body or `@map`; an empty `sql('')` is rejected. Views emit
+after tables so they can reference them. `@map` overrides the physical view name.
 
 ## Arrays
 

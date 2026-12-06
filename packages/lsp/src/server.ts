@@ -243,6 +243,9 @@ function hoverMarkdown(symbol: YetiSymbol): string {
         ? `type \`${symbol.name}\` = \`${symbol.detail}\``
         : `type \`${symbol.name}\``;
       break;
+    case "view":
+      base = `view \`${symbol.name}\` (${symbol.detail})`;
+      break;
     case "enumValue":
       base = `enum value \`${symbol.enumName}.${symbol.name}\``;
       break;
@@ -266,6 +269,8 @@ function symbolKind(kind: YetiSymbol["kind"]): SymbolKind {
       return SymbolKind.Module;
     case "type":
       return SymbolKind.TypeParameter;
+    case "view":
+      return SymbolKind.Interface;
     case "enumValue":
       return SymbolKind.EnumMember;
     case "field":

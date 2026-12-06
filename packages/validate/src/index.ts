@@ -8,6 +8,7 @@ import { validateReferences } from "./rules/references";
 import { validateTypeDeclarations } from "./rules/type-declarations";
 import { validateTypes } from "./rules/types";
 import { validateValidationAttributes } from "./rules/validation-attributes";
+import { validateViews } from "./rules/views";
 import type { Diagnostic } from "./utils";
 
 export interface ValidateOptions {
@@ -28,6 +29,7 @@ export function validate(
     ...validateAttributes(expanded.ast),
     ...validateTypes(expanded.ast, options.knownTypes),
     ...validateTypeDeclarations(expanded.ast),
+    ...validateViews(expanded.ast),
     ...validateReferences(expanded.ast),
     ...validateKeys(expanded.ast),
     ...validateLifecycle(expanded.ast),

@@ -23,6 +23,7 @@ import {
   TypeAlias,
   CompositeType,
   TypeDeclaration,
+  View,
   YetiError,
   ParseResult,
 } from "./types";
@@ -71,6 +72,16 @@ export const PartialKeyword = createToken({
 export const TypeKeyword = createToken({
   name: "TypeKeyword",
   pattern: /type(?!\s*:)/,
+  longer_alt: Identifier,
+});
+export const ViewKeyword = createToken({
+  name: "ViewKeyword",
+  pattern: /view/,
+  longer_alt: Identifier,
+});
+export const SqlKeyword = createToken({
+  name: "SqlKeyword",
+  pattern: /sql/,
   longer_alt: Identifier,
 });
 export const True = createToken({
@@ -151,6 +162,8 @@ export const allTokens = [
   EnumKeyword,
   PartialKeyword,
   TypeKeyword,
+  ViewKeyword,
+  SqlKeyword,
   True,
   False,
   Null,
@@ -209,6 +222,7 @@ export class YetiCstParser extends CstParser {
         { ALT: () => this.SUBRULE(this.parsedEnum) },
         { ALT: () => this.SUBRULE(this.parsedPartial) },
         { ALT: () => this.SUBRULE(this.parsedType) },
+        { ALT: () => this.SUBRULE(this.parsedView) },
       ]);
     });
   });
@@ -278,6 +292,31 @@ export class YetiCstParser extends CstParser {
     this.MANY(() => {
       this.SUBRULE(this.parsedField);
     });
+  });
+
+  public parsedView = this.RULE("parsedView", () => {
+    this.CONSUME(ViewKeyword);
+    this.CONSUME(Identifier); // view name
+    this.MANY(() => {
+      this.SUBRULE(this.parsedAttribute); // view-level attributes
+    });
+    this.CONSUME(Colon);
+    this.MANY2(() => {
+      this.OR([
+        { ALT: () => this.SUBRULE(this.parsedViewSql) },
+        { ALT: () => this.SUBRULE(this.parsedField) },
+      ]);
+    });
+  });
+
+  public parsedViewSql = this.RULE("parsedViewSql", () => {
+    this.CONSUME(SqlKeyword);
+    this.CONSUME(LParen);
+    this.OR([
+      { ALT: () => this.CONSUME(MultilineStringLiteral) },
+      { ALT: () => this.CONSUME(StringLiteral) },
+    ]);
+    this.CONSUME(RParen);
   });
 
   public parsedEnum = this.RULE("parsedEnum", () => {
@@ -549,6 +588,12 @@ class YetiAstVisitor extends BaseYetiVisitor {
           type.loc = toLocation(node.location);
           return type;
         }) || [],
+      views:
+        ctx.parsedView?.map((node: CstNode) => {
+          const view = this.visit(node);
+          view.loc = toLocation(node.location);
+          return view;
+        }) || [],
     };
   }
 
@@ -641,6 +686,39 @@ class YetiAstVisitor extends BaseYetiVisitor {
           return field;
         }) || [],
     };
+  }
+
+  parsedView(ctx: any): View {
+    const attributes: Attribute[] =
+      ctx.parsedAttribute?.map((node: CstNode) => {
+        const attr = this.visit(node);
+        attr.loc = toLocation(node.location);
+        return attr;
+      }) || [];
+
+    return {
+      name: tokenText(ctx.Identifier?.[0]),
+      attributes,
+      sql: ctx.parsedViewSql?.[0]
+        ? this.visit(ctx.parsedViewSql[0])
+        : undefined,
+      fields:
+        ctx.parsedField?.map((node: CstNode) => {
+          const field = this.visit(node);
+          field.loc = toLocation(node.location);
+          return field;
+        }) || [],
+    };
+  }
+
+  parsedViewSql(ctx: any): string {
+    if (ctx.MultilineStringLiteral?.[0]) {
+      return normalizeMultilineString(ctx.MultilineStringLiteral[0].image);
+    }
+    if (ctx.StringLiteral?.[0]) {
+      return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
+    }
+    return "";
   }
 
   parsedEnum(ctx: any): Enum {
@@ -853,6 +931,7 @@ type CommentTargetKind =
   | "enum"
   | "partial"
   | "type"
+  | "view"
   | "field"
   | "enumValue";
 
@@ -927,6 +1006,16 @@ function attachComments(
           if (field.loc) {
             targets.push(fieldTarget(namespace, field));
           }
+        }
+      }
+    }
+
+    for (const view of namespace.views ?? []) {
+      if (view.loc) targets.push(viewTarget(namespace, view));
+
+      for (const field of view.fields) {
+        if (field.loc) {
+          targets.push(fieldTarget(namespace, field));
         }
       }
     }
@@ -1099,6 +1188,34 @@ function typeTarget(
   };
 }
 
+function viewTarget(namespace: Namespace, view: View): CommentTarget {
+  const loc = view.loc!;
+
+  return {
+    kind: "view",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      view.comments = view.comments ?? [];
+      view.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        view.headerComment = comment;
+      } else {
+        view.trailingComments = view.trailingComments ?? [];
+        view.trailingComments.push(comment);
+      }
+    },
+    doc: docSetter((value) => {
+      view.docComment = value;
+    }),
+    namespace,
+  };
+}
+
 function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
   const loc = enumDef.loc!;
 
@@ -1219,7 +1336,8 @@ function findInlineTarget(
           target.kind === "entity" ||
           target.kind === "enum" ||
           target.kind === "partial" ||
-          target.kind === "type")
+          target.kind === "type" ||
+          target.kind === "view")
     )
     .sort((a, b) => b.startColumn - a.startColumn);
 

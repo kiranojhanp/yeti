@@ -92,6 +92,11 @@ export function resolveTypeAliases(ast: Namespace[]): {
       fields: entity.fields.map(resolveField),
     }));
 
+    const views = namespace.views?.map((view) => ({
+      ...view,
+      fields: view.fields.map(resolveField),
+    }));
+
     const types = namespace.types?.map((type): TypeDeclaration => {
       if (type.kind === "alias") return type;
 
@@ -102,7 +107,7 @@ export function resolveTypeAliases(ast: Namespace[]): {
       return composite;
     });
 
-    return { ...namespace, entities, types };
+    return { ...namespace, entities, types, views };
   });
 
   return { ast: expanded, errors };

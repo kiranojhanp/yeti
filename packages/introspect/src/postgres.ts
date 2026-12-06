@@ -5,6 +5,7 @@ import type {
   Enum,
   Field,
   Namespace,
+  View,
 } from "@yeti/parse";
 
 export interface PostgresQueryable {
@@ -150,6 +151,26 @@ const COLUMNS_SQL = `
       ON t.table_schema = c.table_schema
      AND t.table_name = c.table_name
    WHERE t.table_type = 'BASE TABLE'
+   ORDER BY c.table_schema, c.table_name, c.ordinal_position
+`;
+
+const VIEW_COLUMNS_SQL = `
+  SELECT c.table_schema,
+         c.table_name,
+         c.column_name,
+         c.data_type,
+         c.udt_name,
+         c.is_nullable,
+         c.column_default,
+         c.character_maximum_length,
+         c.numeric_precision,
+         c.numeric_scale,
+         c.ordinal_position,
+         'NO' AS is_identity
+    FROM information_schema.columns c
+    JOIN information_schema.views v
+      ON v.table_schema = c.table_schema
+     AND v.table_name = c.table_name
    ORDER BY c.table_schema, c.table_name, c.ordinal_position
 `;
 
@@ -338,6 +359,12 @@ export async function introspectPostgres(
   const columnRows = await db.query<ColumnRow>(COLUMNS_SQL);
   const columnsByTable = groupBy(
     columnRows.rows.filter((row) => schemaSet.has(row.table_schema)),
+    (row) => tableKey(row.table_schema, row.table_name)
+  );
+
+  const viewColumnRows = await db.query<ColumnRow>(VIEW_COLUMNS_SQL);
+  const viewColumnsByView = groupBy(
+    viewColumnRows.rows.filter((row) => schemaSet.has(row.table_schema)),
     (row) => tableKey(row.table_schema, row.table_name)
   );
 
@@ -538,11 +565,29 @@ export async function introspectPostgres(
       });
     }
 
+    const viewKeys = [...viewColumnsByView.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .sort();
+    const views: View[] = viewKeys.map((key) => {
+      const [, viewName] = splitTableKey(key);
+      const rows = viewColumnsByView.get(key) ?? [];
+      const fields = rows.map((row) =>
+        buildField(row, enumMap, compositeMap, [], false)
+      );
+
+      return {
+        name: viewName,
+        fields,
+        attributes: [{ name: "map", params: [viewName] }],
+      };
+    });
+
     namespaces.push({
       name: schemaName,
       entities,
       enums: [...enumMap.values()],
       types: [...compositeMap.values()],
+      views,
     });
   }
 

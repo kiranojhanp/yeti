@@ -148,6 +148,7 @@ bun run yeti format schema.yeti --write
 | Reuse fields across entities       | `partial timestamps:` + `~timestamps`                     |
 | Name a reusable field type         | `type email = varchar(255)`                               |
 | Declare a PostgreSQL composite     | `type address:` with fields                               |
+| Add a read-only view               | `view active_users:` + `sql('SELECT ...')`                |
 | Split the schema across files      | `use * from './base'`                                     |
 
 Indentation is for humans. Yeti is whitespace-insensitive; the formatter applies two-space indentation for you.

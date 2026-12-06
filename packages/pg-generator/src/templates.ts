@@ -20,6 +20,10 @@ export class PostgresTemplates implements TemplateProvider {
     return `CREATE TYPE ${namespace}.${name} AS (\n  ${fields}\n);`;
   }
 
+  view(namespace: string, name: string, sql: string): string {
+    return `CREATE VIEW ${namespace}.${name} AS ${ensureSemicolon(sql)}`;
+  }
+
   table(namespace: string, name: string, columns: string): string {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }
@@ -79,4 +83,8 @@ export class PostgresTemplates implements TemplateProvider {
       `ON DELETE ${deleteAction}${updateAction};`
     );
   }
+}
+
+function ensureSemicolon(sql: string): string {
+  return sql.trimEnd().endsWith(";") ? sql.trimEnd() : `${sql.trimEnd()};`;
 }
