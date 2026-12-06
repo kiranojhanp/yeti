@@ -44,6 +44,20 @@ describe("yeti CLI", () => {
     expect(readFileSync(out, "utf8")).toContain("PRAGMA foreign_keys = ON;");
   });
 
+  it("generates MySQL SQL", () => {
+    const result = run(["generate", schema, "--dialect", "mysql"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("CREATE TABLE `app`.`users`");
+  });
+
+  it("generates SQL Server SQL", () => {
+    const result = run(["generate", schema, "--dialect", "mssql"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("CREATE TABLE [app].[users]");
+  });
+
   it("validates a schema", () => {
     const result = run(["validate", schema]);
 
@@ -121,7 +135,7 @@ describe("yeti CLI", () => {
   });
 
   it("rejects unknown dialects with the usage exit code", () => {
-    const result = run(["generate", schema, "--dialect", "mysql"]);
+    const result = run(["generate", schema, "--dialect", "oracle"]);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("Unsupported dialect");

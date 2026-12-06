@@ -24,6 +24,7 @@
 - **Relationship support** — foreign keys with configurable referential actions
 - **Index definitions** — field-level and composite indexes
 - **Composite constraints** — primary keys, unique constraints, and checks
+- **Multi-dialect SQL** — PostgreSQL, SQLite, MySQL, and SQL Server
 - **Type arguments and arrays** — `numeric(10, 2)`, `text[]`
 - **Physical name mapping** — `@map` for tables and columns
 - **Documentation notes** — `@note` emits PostgreSQL comments
@@ -102,8 +103,10 @@ imported files are merged; missing files and cycles are reported as
 ## CLI
 
 ```bash
-# Generate PostgreSQL or SQLite DDL
+# Generate DDL for a target database
 yeti generate schema.yeti --dialect postgres -o schema.sql
+yeti generate schema.yeti --dialect mysql -o schema.sql
+yeti generate schema.yeti --dialect mssql -o schema.sql
 
 # Validate a schema
 yeti validate schema.yeti
@@ -152,7 +155,7 @@ graph TD
 
     subgraph Generation
         Generator -->|Postgres| PG[Postgres SQL]
-        Generator -->|Future dialects| Other[MySQL / SQLite SQL]
+        Generator -->|MySQL / SQL Server / SQLite| Other[Dialect SQL]
     end
 
     Schema --> Parser

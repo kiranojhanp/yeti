@@ -19,7 +19,11 @@ program
 program
   .command("generate <file>")
   .description("Generate SQL from a .yeti schema")
-  .option("-d, --dialect <dialect>", "postgres or sqlite", "postgres")
+  .option(
+    "-d, --dialect <dialect>",
+    "postgres, sqlite, mysql, or mssql",
+    "postgres"
+  )
   .option("-o, --out-file <path>", "write SQL to a file")
   .option("--header", "include a generated-by header")
   .option("--json", "emit JSON")

@@ -21,8 +21,9 @@ shippable, includes tests, and leaves the repo in a working state.
   complete with tests; SQLite diff is deferred. Phase 7 started with
   TypeScript/Zod generation (`@yeti/ts`, `yeti types`), database introspection
   (`@yeti/introspect`, `yeti pull`), multi-file imports (`@yeti/project`), the
-  formatter (`@yeti/format`, `yeti format`), and the language server
-  (`@yeti/lsp`, `yeti lsp`); more dialects and plugins remain.
+  formatter (`@yeti/format`, `yeti format`), the language server
+  (`@yeti/lsp`, `yeti lsp`), and MySQL/SQL Server generators; the plugin API
+  and typed attribute params remain.
 
 ---
 

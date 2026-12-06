@@ -22,7 +22,7 @@ export function runGenerate(
 
   if (!isDialect(dialect)) {
     process.stderr.write(
-      `Unsupported dialect "${dialect}". Use "postgres" or "sqlite".\n`
+      `Unsupported dialect "${dialect}". Use "postgres", "sqlite", "mysql", or "mssql".\n`
     );
     return EXIT.USAGE;
   }

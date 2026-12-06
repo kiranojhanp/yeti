@@ -37,6 +37,8 @@
     "@yeti/format": "*",
     "@yeti/introspect": "*",
     "@yeti/lsp": "*",
+    "@yeti/mssql-generator": "*",
+    "@yeti/mysql-generator": "*",
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",
     "@yeti/project": "*",
