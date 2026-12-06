@@ -1,4 +1,9 @@
-import { EXIT, formatDiagnostic, formatReadError } from "../errors";
+import {
+  collectDiagnostics,
+  hasErrors,
+  reportDiagnostics,
+} from "../diagnostics";
+import { EXIT, formatReadError } from "../errors";
 import { parseSchemaFile } from "../io";
 
 export interface ValidateOptions {
@@ -17,19 +22,16 @@ export function runValidate(
     return EXIT.USAGE;
   }
 
-  const { errors } = parsed;
+  const { ast, errors } = parsed;
+  const diagnostics = collectDiagnostics(ast, errors);
 
   if (options.json) {
-    process.stdout.write(
-      JSON.stringify({ ok: errors.length === 0, errors }, null, 2) + "\n"
-    );
-  } else if (errors.length === 0) {
+    reportDiagnostics(file, diagnostics, true);
+  } else if (diagnostics.length === 0) {
     process.stdout.write(`${file}: OK\n`);
   } else {
-    for (const error of errors) {
-      process.stderr.write(formatDiagnostic(file, error) + "\n");
-    }
+    reportDiagnostics(file, diagnostics);
   }
 
-  return errors.length === 0 ? EXIT.OK : EXIT.FINDINGS;
+  return hasErrors(diagnostics) ? EXIT.FINDINGS : EXIT.OK;
 }

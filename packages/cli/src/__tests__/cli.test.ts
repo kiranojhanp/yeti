@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,19 +7,13 @@ import { join } from "node:path";
 const cli = join(process.cwd(), "src", "index.ts");
 
 function run(args: string[]) {
-  try {
-    const stdout = execFileSync("bun", [cli, ...args], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { status: 0, stdout, stderr: "" };
-  } catch (error: any) {
-    return {
-      status: typeof error.status === "number" ? error.status : 1,
-      stdout: error.stdout?.toString() ?? "",
-      stderr: error.stderr?.toString() ?? "",
-    };
-  }
+  const result = spawnSync("bun", [cli, ...args], { encoding: "utf8" });
+
+  return {
+    status: result.status ?? 1,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+  };
 }
 
 const dir = mkdtempSync(join(tmpdir(), "yeti-cli-"));
@@ -64,6 +58,58 @@ describe("yeti CLI", () => {
 
     expect(result.status).toBe(3);
     expect(result.stderr).toContain("PARSE.LEXER_ERROR");
+  });
+
+  it("returns exit code 3 for semantic errors", () => {
+    const bad = join(dir, "semantic.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity t:
+    id: serial @pk
+  entity t:
+    id: serial @pk
+`
+    );
+
+    const result = run(["validate", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+
+  it("blocks generation on semantic errors", () => {
+    const bad = join(dir, "fk.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+`
+    );
+
+    const result = run(["generate", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("VALIDATE.UNKNOWN_FK_TARGET");
+  });
+
+  it("warns but still exits 0 when only warnings exist", () => {
+    const warn = join(dir, "warn.yeti");
+    writeFileSync(
+      warn,
+      `namespace app:
+  entity t:
+    name: varchar
+`
+    );
+
+    const result = run(["validate", warn]);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain("VALIDATE.MISSING_PRIMARY_KEY");
   });
 
   it("prints the AST as JSON", () => {

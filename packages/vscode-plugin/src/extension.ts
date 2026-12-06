@@ -1,5 +1,12 @@
 import * as vscode from "vscode";
-import { YetiLexer, parserInstance, IToken, CstNode } from "@yeti/parse";
+import {
+  YetiLexer,
+  YetiParser,
+  parserInstance,
+  IToken,
+  CstNode,
+} from "@yeti/parse";
+import { validate } from "@yeti/validate";
 import { generateSql } from "./commands/generate";
 
 const legend = new vscode.SemanticTokensLegend(
@@ -138,6 +145,57 @@ function traverseCst(node: CstNode, symbols: SymbolTable, uri: vscode.Uri) {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  const diagnostics = vscode.languages.createDiagnosticCollection("yeti");
+
+  const updateDiagnostics = (document: vscode.TextDocument) => {
+    if (document.languageId !== "yeti") return;
+
+    const { ast, errors } = new YetiParser(document.getText()).parse();
+    const all = [...errors, ...validate(ast)];
+
+    diagnostics.set(
+      document.uri,
+      all.map((diagnostic) => {
+        const loc = diagnostic.loc;
+        const range = loc
+          ? new vscode.Range(
+              Math.max(0, loc.startLine - 1),
+              Math.max(0, loc.startColumn - 1),
+              Math.max(0, loc.endLine - 1),
+              Math.max(0, loc.endColumn - 1)
+            )
+          : new vscode.Range(0, 0, 0, 0);
+
+        const severity =
+          diagnostic.severity === "error"
+            ? vscode.DiagnosticSeverity.Error
+            : vscode.DiagnosticSeverity.Warning;
+
+        const result = new vscode.Diagnostic(
+          range,
+          diagnostic.message,
+          severity
+        );
+        result.code = diagnostic.code;
+        result.source = "yeti";
+        return result;
+      })
+    );
+  };
+
+  context.subscriptions.push(
+    diagnostics,
+    vscode.workspace.onDidOpenTextDocument(updateDiagnostics),
+    vscode.workspace.onDidChangeTextDocument((event) =>
+      updateDiagnostics(event.document)
+    ),
+    vscode.workspace.onDidCloseTextDocument((document) =>
+      diagnostics.delete(document.uri)
+    )
+  );
+
+  vscode.workspace.textDocuments.forEach(updateDiagnostics);
+
   context.subscriptions.push(
     vscode.commands.registerCommand("yeti.generateSql", generateSql)
   );

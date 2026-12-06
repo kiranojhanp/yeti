@@ -49,6 +49,7 @@
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
         "@yeti/sqlite-generator": "*",
+        "@yeti/validate": "*",
         "commander": "^12.1.0",
       },
       "devDependencies": {
@@ -151,6 +152,7 @@
         "@yeti/generator": "workspace:*",
         "@yeti/parse": "workspace:*",
         "@yeti/pg-generator": "workspace:*",
+        "@yeti/validate": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "^20.0.0",

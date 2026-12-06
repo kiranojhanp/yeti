@@ -1,4 +1,9 @@
-import { EXIT, formatDiagnostic, formatReadError } from "../errors";
+import {
+  collectDiagnostics,
+  hasErrors,
+  reportDiagnostics,
+} from "../diagnostics";
+import { EXIT, formatReadError } from "../errors";
 import { generateSQL, isDialect } from "../generators";
 import { parseSchemaFile, writeOutput } from "../io";
 
@@ -31,17 +36,10 @@ export function runGenerate(
   }
 
   const { ast, errors } = parsed;
+  const diagnostics = collectDiagnostics(ast, errors);
 
-  if (errors.length > 0) {
-    if (options.json) {
-      process.stdout.write(
-        JSON.stringify({ ok: false, errors }, null, 2) + "\n"
-      );
-    } else {
-      for (const error of errors) {
-        process.stderr.write(formatDiagnostic(file, error) + "\n");
-      }
-    }
+  if (hasErrors(diagnostics)) {
+    reportDiagnostics(file, diagnostics, options.json);
     return EXIT.FINDINGS;
   }
 
@@ -53,9 +51,16 @@ export function runGenerate(
 
   if (options.json) {
     process.stdout.write(
-      JSON.stringify({ ok: true, dialect, sql: output }, null, 2) + "\n"
+      JSON.stringify(
+        { ok: true, dialect, sql: output, diagnostics },
+        null,
+        2
+      ) + "\n"
     );
   } else {
+    if (diagnostics.length > 0) {
+      reportDiagnostics(file, diagnostics);
+    }
     writeOutput(output, options.outFile);
   }
 
