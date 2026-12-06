@@ -558,4 +558,39 @@ describe("yeti diff", () => {
     expect(result.stdout).toContain("BEGIN;");
     expect(result.stdout).toContain("COMMIT;");
   });
+
+  it("diffs SQLite schemas", () => {
+    const sqliteOld = join(dir, "diff-sqlite-old.yeti");
+    const sqliteNew = join(dir, "diff-sqlite-new.yeti");
+
+    writeFileSync(
+      sqliteOld,
+      `namespace main:
+  entity users:
+    id: serial @pk
+`
+    );
+    writeFileSync(
+      sqliteNew,
+      `namespace main:
+  entity users:
+    id: serial @pk
+    email: text
+`
+    );
+
+    const result = run([
+      "diff",
+      sqliteOld,
+      sqliteNew,
+      "--dialect",
+      "sqlite",
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      'ALTER TABLE "users" ADD COLUMN "email" TEXT;'
+    );
+    expect(result.stdout).not.toContain('"main".');
+  });
 });

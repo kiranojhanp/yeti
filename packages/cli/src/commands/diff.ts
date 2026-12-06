@@ -1,4 +1,4 @@
-import { diffPostgres } from "@yeti/diff";
+import { diffPostgres, diffSQLite } from "@yeti/diff";
 import type { DiffStatement } from "@yeti/diff";
 import { validate } from "@yeti/validate";
 import { hasErrors } from "../diagnostics";
@@ -20,9 +20,9 @@ export function runDiff(
 ): number {
   const dialect = options.dialect ?? "postgres";
 
-  if (dialect !== "postgres") {
+  if (dialect !== "postgres" && dialect !== "sqlite") {
     process.stderr.write(
-      `Diff is only supported for "postgres" right now.\n`
+      `Diff is only supported for "postgres" and "sqlite" right now.\n`
     );
     return EXIT.USAGE;
   }
@@ -61,7 +61,10 @@ export function runDiff(
     return EXIT.FINDINGS;
   }
 
-  const result = diffPostgres(oldParsed.ast, newParsed.ast);
+  const result =
+    dialect === "sqlite"
+      ? diffSQLite(oldParsed.ast, newParsed.ast)
+      : diffPostgres(oldParsed.ast, newParsed.ast);
   const diffErrors = result.diagnostics.filter(
     (diagnostic) => diagnostic.severity === "error"
   );

@@ -159,7 +159,7 @@ program
 program
   .command("diff <old> <new>")
   .description("Generate SQL to migrate from one schema to another")
-  .option("-d, --dialect <dialect>", "postgres", "postgres")
+  .option("-d, --dialect <dialect>", "postgres or sqlite", "postgres")
   .option("-o, --out-file <path>", "write SQL to a file")
   .option("--allow-destructive", "include destructive changes")
   .option("--transaction", "wrap statements in a transaction")

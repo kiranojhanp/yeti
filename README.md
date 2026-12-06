@@ -168,6 +168,7 @@ yeti pull --dialect mssql --url 'sqlserver://user:pass@localhost:1433/app?encryp
 
 # Produce a migration script between two schemas
 yeti diff old.yeti new.yeti -o 002_change.sql
+yeti diff old.yeti new.yeti --dialect sqlite -o 002_change.sql
 yeti diff old.yeti new.yeti --allow-destructive --transaction
 ```
 
