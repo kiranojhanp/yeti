@@ -41,6 +41,7 @@
     "@yeti/mysql-generator": "*",
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",
+    "@yeti/plugins": "*",
     "@yeti/project": "*",
     "@yeti/sqlite-generator": "*",
     "@yeti/ts": "*",

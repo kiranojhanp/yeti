@@ -193,6 +193,108 @@ describe("yeti types", () => {
   });
 });
 
+describe("plugins", () => {
+  const pluginDir = mkdtempSync(join(tmpdir(), "yeti-cli-plugins-"));
+
+  const transformPlugin = join(pluginDir, "transform.mjs");
+  writeFileSync(
+    transformPlugin,
+    `export default {
+  name: "add-created-at",
+  transformAst(ast) {
+    for (const namespace of ast) {
+      for (const entity of namespace.entities) {
+        if (!entity.fields.some((field) => field.name === "created_at")) {
+          entity.fields.push({
+            name: "created_at",
+            type: "timestamp",
+            nullability: "not_null",
+            attributes: [
+              { name: "default", params: ["now()"], paramKinds: ["expression"] }
+            ]
+          });
+        }
+      }
+    }
+  }
+};`
+  );
+
+  const validatePlugin = join(pluginDir, "validate.mjs");
+  writeFileSync(
+    validatePlugin,
+    `export default {
+  name: "plugin-check",
+  validate() {
+    return [
+      { message: "Plugin says no", severity: "error", code: "PLUGIN.NO" }
+    ];
+  }
+};`
+  );
+
+  const generatePlugin = join(pluginDir, "generate.mjs");
+  writeFileSync(
+    generatePlugin,
+    `export default {
+  name: "extra-sql",
+  generate({ sql }) {
+    return sql + "\\n-- extra";
+  }
+};`
+  );
+
+  it("transforms ASTs during generation", () => {
+    const result = run([
+      "generate",
+      schema,
+      "--plugin",
+      transformPlugin,
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      '"created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL'
+    );
+  });
+
+  it("includes plugin diagnostics in validation", () => {
+    const result = run([
+      "validate",
+      schema,
+      "--plugin",
+      validatePlugin,
+    ]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("PLUGIN.NO");
+  });
+
+  it("applies generation plugins", () => {
+    const result = run([
+      "generate",
+      schema,
+      "--plugin",
+      generatePlugin,
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("-- extra");
+  });
+
+  it("applies plugins to generated TypeScript types", () => {
+    const result = run([
+      "types",
+      schema,
+      "--plugin",
+      transformPlugin,
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("created_at: string;");
+  });
+});
+
 describe("yeti format", () => {
   it("prints formatted output", () => {
     const file = join(dir, "format.yeti");

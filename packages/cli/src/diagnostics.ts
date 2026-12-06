@@ -4,9 +4,10 @@ import { formatDiagnostic } from "./errors";
 
 export function collectDiagnostics(
   ast: Namespace[],
-  parseErrors: YetiError[]
+  parseErrors: YetiError[],
+  extra: YetiError[] = []
 ): YetiError[] {
-  return [...parseErrors, ...validate(ast)];
+  return [...parseErrors, ...extra, ...validate(ast)];
 }
 
 export function hasErrors(diagnostics: YetiError[]): boolean {

@@ -102,6 +102,39 @@ Imports are relative to the importing file and may omit the `.yeti` extension.
 imported files are merged; missing files and cycles are reported as
 `PROJECT.*` diagnostics. All CLI commands accept the entry file.
 
+## Plugins
+
+```js
+// timestamps.mjs
+export default {
+  name: "timestamps",
+  transformAst(ast) {
+    for (const namespace of ast) {
+      for (const entity of namespace.entities) {
+        if (entity.fields.some((field) => field.name === "created_at")) continue;
+        entity.fields.push({
+          name: "created_at",
+          type: "timestamp",
+          nullability: "not_null",
+          attributes: [
+            { name: "default", params: ["now()"], paramKinds: ["expression"] },
+          ],
+        });
+      }
+    }
+  },
+};
+```
+
+```bash
+yeti generate schema.yeti --plugin ./timestamps.mjs
+yeti validate schema.yeti --plugin ./checks.mjs
+yeti types schema.yeti --plugin ./timestamps.mjs
+```
+
+Plugins can transform the AST, add diagnostics, or replace/append generated SQL.
+They compose in order.
+
 ## CLI
 
 ```bash

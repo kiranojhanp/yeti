@@ -22,8 +22,9 @@ shippable, includes tests, and leaves the repo in a working state.
   TypeScript/Zod generation (`@yeti/ts`, `yeti types`), database introspection
   (`@yeti/introspect`, `yeti pull`), multi-file imports (`@yeti/project`), the
   formatter (`@yeti/format`, `yeti format`), the language server
-  (`@yeti/lsp`, `yeti lsp`), MySQL/SQL Server generators, and typed attribute
-  params; the plugin API remains.
+  (`@yeti/lsp`, `yeti lsp`), MySQL/SQL Server generators, typed attribute
+  params, and the plugin API (`@yeti/plugins`, `--plugin`); SQLite diffing,
+  MySQL/MSSQL introspection, and VS Code LSP-client adoption remain.
 
 ---
 

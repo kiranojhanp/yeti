@@ -1,4 +1,5 @@
 import { generateTypes, generateZod } from "@yeti/ts";
+import { applyAstPlugins } from "@yeti/plugins";
 import {
   collectDiagnostics,
   hasErrors,
@@ -6,6 +7,7 @@ import {
 } from "../diagnostics";
 import { EXIT, formatReadError } from "../errors";
 import { parseSchemaFile, writeOutput } from "../io";
+import { loadPlugins } from "../plugins";
 
 export interface TypesOptions {
   zod?: boolean;
@@ -13,12 +15,13 @@ export interface TypesOptions {
   header?: boolean;
   namespacePrefix?: boolean;
   json?: boolean;
+  plugins?: string[];
 }
 
-export function runTypes(
+export async function runTypes(
   file: string,
   options: TypesOptions = {}
-): number {
+): Promise<number> {
   let parsed: ReturnType<typeof parseSchemaFile>;
 
   try {
@@ -28,7 +31,27 @@ export function runTypes(
     return EXIT.USAGE;
   }
 
-  const diagnostics = collectDiagnostics(parsed.ast, parsed.errors);
+  let applied: ReturnType<typeof applyAstPlugins>;
+
+  try {
+    const plugins = await loadPlugins(options.plugins);
+    applied = applyAstPlugins(parsed.ast, plugins, {
+      sourceFile: file,
+    });
+  } catch (error) {
+    process.stderr.write(
+      `Plugin error: ${
+        error instanceof Error ? error.message : String(error)
+      }\n`
+    );
+    return EXIT.INTERNAL;
+  }
+
+  const diagnostics = collectDiagnostics(
+    applied.ast,
+    parsed.errors,
+    applied.diagnostics
+  );
 
   if (hasErrors(diagnostics)) {
     reportDiagnostics(file, diagnostics, options.json);
@@ -36,8 +59,8 @@ export function runTypes(
   }
 
   const code = options.zod
-    ? generateZod(parsed.ast, options)
-    : generateTypes(parsed.ast, options);
+    ? generateZod(applied.ast, options)
+    : generateTypes(applied.ast, options);
 
   if (options.json) {
     process.stdout.write(

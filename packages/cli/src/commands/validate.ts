@@ -1,3 +1,4 @@
+import { applyAstPlugins } from "@yeti/plugins";
 import {
   collectDiagnostics,
   hasErrors,
@@ -5,15 +6,17 @@ import {
 } from "../diagnostics";
 import { EXIT, formatReadError } from "../errors";
 import { parseSchemaFile } from "../io";
+import { loadPlugins } from "../plugins";
 
 export interface ValidateOptions {
   json?: boolean;
+  plugins?: string[];
 }
 
-export function runValidate(
+export async function runValidate(
   file: string,
   options: ValidateOptions = {}
-): number {
+): Promise<number> {
   let parsed: ReturnType<typeof parseSchemaFile>;
   try {
     parsed = parseSchemaFile(file);
@@ -22,8 +25,27 @@ export function runValidate(
     return EXIT.USAGE;
   }
 
-  const { ast, errors } = parsed;
-  const diagnostics = collectDiagnostics(ast, errors);
+  let applied: ReturnType<typeof applyAstPlugins>;
+
+  try {
+    const plugins = await loadPlugins(options.plugins);
+    applied = applyAstPlugins(parsed.ast, plugins, {
+      sourceFile: file,
+    });
+  } catch (error) {
+    process.stderr.write(
+      `Plugin error: ${
+        error instanceof Error ? error.message : String(error)
+      }\n`
+    );
+    return EXIT.INTERNAL;
+  }
+
+  const diagnostics = collectDiagnostics(
+    applied.ast,
+    parsed.errors,
+    applied.diagnostics
+  );
 
   if (options.json) {
     reportDiagnostics(file, diagnostics, true);

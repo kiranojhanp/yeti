@@ -9,6 +9,10 @@ import type { PullOptions } from "./commands/pull";
 import { runTypes } from "./commands/types";
 import { runValidate } from "./commands/validate";
 
+function collect(value: string, previous: string[] = []): string[] {
+  return [...previous, value];
+}
+
 const program = new Command();
 
 program
@@ -26,28 +30,42 @@ program
   )
   .option("-o, --out-file <path>", "write SQL to a file")
   .option("--header", "include a generated-by header")
+  .option("--plugin <module>", "load a plugin (repeatable)", collect)
   .option("--json", "emit JSON")
   .action(
-    (
+    async (
       file: string,
       options: {
         dialect?: string;
         outFile?: string;
         header?: boolean;
         json?: boolean;
+        plugin?: string[];
       }
     ) => {
-      process.exitCode = runGenerate(file, options);
+      process.exitCode = await runGenerate(file, {
+        ...options,
+        plugins: options.plugin,
+      });
     }
   );
 
 program
   .command("validate <file>")
   .description("Validate a .yeti schema")
+  .option("--plugin <module>", "load a plugin (repeatable)", collect)
   .option("--json", "emit JSON")
-  .action((file: string, options: { json?: boolean }) => {
-    process.exitCode = runValidate(file, options);
-  });
+  .action(
+    async (
+      file: string,
+      options: { json?: boolean; plugin?: string[] }
+    ) => {
+      process.exitCode = await runValidate(file, {
+        ...options,
+        plugins: options.plugin,
+      });
+    }
+  );
 
 program
   .command("parse <file>")
@@ -64,9 +82,10 @@ program
   .option("-o, --out-file <path>", "write output to a file")
   .option("--no-header", "omit the generated-by header")
   .option("--namespace-prefix", "prefix type names with the namespace")
+  .option("--plugin <module>", "load a plugin (repeatable)", collect)
   .option("--json", "emit JSON")
   .action(
-    (
+    async (
       file: string,
       options: {
         zod?: boolean;
@@ -74,9 +93,13 @@ program
         header?: boolean;
         namespacePrefix?: boolean;
         json?: boolean;
+        plugin?: string[];
       }
     ) => {
-      process.exitCode = runTypes(file, options);
+      process.exitCode = await runTypes(file, {
+        ...options,
+        plugins: options.plugin,
+      });
     }
   );
 
