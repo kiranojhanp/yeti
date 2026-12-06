@@ -3,6 +3,7 @@ export type Location = {
   endLine: number;
   startColumn: number;
   endColumn: number;
+  file?: string;
 };
 
 export type YetiError = {

@@ -9,7 +9,7 @@ export const EXIT = {
 
 export function formatDiagnostic(file: string, error: YetiError): string {
   const location = error.loc
-    ? `${file}:${error.loc.startLine}:${error.loc.startColumn}`
+    ? `${error.loc.file ?? file}:${error.loc.startLine}:${error.loc.startColumn}`
     : file;
   const code = error.code ? ` [${error.code}]` : "";
   return `${location}: ${error.severity}${code}: ${error.message}`;

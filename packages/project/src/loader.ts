@@ -1,0 +1,189 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, extname, resolve } from "node:path";
+import { YetiParser } from "@yeti/parse";
+import type {
+  Attribute,
+  Entity,
+  Enum,
+  Field,
+  Location,
+  Namespace,
+  YetiError,
+} from "@yeti/parse";
+
+export interface ProjectResult {
+  ast: Namespace[];
+  errors: YetiError[];
+}
+
+const IMPORT_PATTERN =
+  /^\s*(?:use\s+\*\s+from|import)\s+['"]([^'"]+)['"]\s*(?:#.*)?$/;
+
+export function loadProject(entryFile: string): ProjectResult {
+  const errors: YetiError[] = [];
+  const namespaces = new Map<string, Namespace>();
+  const visited = new Set<string>();
+  const stack: string[] = [];
+
+  const load = (file: string): void => {
+    const resolved = resolveFile(file);
+
+    if (!resolved) {
+      errors.push({
+        message: `Import not found: ${file}`,
+        severity: "error",
+        code: "PROJECT.IMPORT_NOT_FOUND",
+      });
+      return;
+    }
+
+    if (stack.includes(resolved)) {
+      errors.push({
+        message: `Import cycle: ${[...stack, resolved].join(" -> ")}`,
+        severity: "error",
+        code: "PROJECT.IMPORT_CYCLE",
+      });
+      return;
+    }
+
+    if (visited.has(resolved)) return;
+    visited.add(resolved);
+    stack.push(resolved);
+
+    let source: string;
+    try {
+      source = readFileSync(resolved, "utf8");
+    } catch (error) {
+      errors.push({
+        message: `Could not read "${resolved}": ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        severity: "error",
+        code: "PROJECT.READ_ERROR",
+      });
+      stack.pop();
+      return;
+    }
+
+    const imports: { path: string; line: number }[] = [];
+    const stripped = source
+      .split(/\r?\n/)
+      .map((line, index) => {
+        const match = line.match(IMPORT_PATTERN);
+        if (!match) return line;
+        imports.push({ path: match[1], line: index + 1 });
+        return "";
+      })
+      .join("\n");
+
+    for (const imported of imports) {
+      const target = resolve(dirname(resolved), imported.path);
+      const before = errors.length;
+      load(target);
+
+      if (errors.length > before) {
+        const error = errors[errors.length - 1];
+        if (error && !error.loc) {
+          error.loc = {
+            startLine: imported.line,
+            endLine: imported.line,
+            startColumn: 1,
+            endColumn: 1,
+            file: resolved,
+          };
+        }
+      }
+    }
+
+    const parsed = new YetiParser(stripped).parse();
+
+    for (const error of parsed.errors) {
+      if (error.loc) {
+        error.loc.file = resolved;
+      }
+      errors.push(error);
+    }
+
+    annotateFile(parsed.ast, resolved);
+
+    for (const namespace of parsed.ast) {
+      const existing = namespaces.get(namespace.name);
+
+      if (!existing) {
+        namespaces.set(namespace.name, namespace);
+        continue;
+      }
+
+      existing.entities.push(...namespace.entities);
+      existing.enums.push(...namespace.enums);
+    }
+
+    stack.pop();
+  };
+
+  load(entryFile);
+
+  return { ast: [...namespaces.values()], errors };
+}
+
+function resolveFile(file: string): string | undefined {
+  const candidates = [file];
+
+  if (!extname(file)) {
+    candidates.push(`${file}.yeti`);
+  }
+
+  for (const candidate of candidates) {
+    const resolved = resolve(candidate);
+    if (existsSync(resolved)) return resolved;
+  }
+
+  return undefined;
+}
+
+function annotateFile(ast: Namespace[], file: string): void {
+  for (const namespace of ast) {
+    annotateLocation(namespace.loc, file);
+    for (const entity of namespace.entities) {
+      annotateEntity(entity, file);
+    }
+    for (const enumDef of namespace.enums) {
+      annotateEnum(enumDef, file);
+    }
+  }
+}
+
+function annotateEntity(entity: Entity, file: string): void {
+  annotateLocation(entity.loc, file);
+  annotateAttributes(entity.attributes, file);
+  for (const field of entity.fields) {
+    annotateField(field, file);
+  }
+}
+
+function annotateField(field: Field, file: string): void {
+  annotateLocation(field.loc, file);
+  annotateAttributes(field.attributes, file);
+}
+
+function annotateEnum(enumDef: Enum, file: string): void {
+  annotateLocation(enumDef.loc, file);
+}
+
+function annotateAttributes(
+  attributes: Attribute[] | undefined,
+  file: string
+): void {
+  for (const attribute of attributes ?? []) {
+    annotateLocation(attribute.loc, file);
+  }
+}
+
+function annotateLocation(
+  location: Location | undefined,
+  file: string
+): void {
+  if (location) {
+    location.file = file;
+  }
+}
