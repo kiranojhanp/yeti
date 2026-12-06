@@ -1,7 +1,7 @@
 {
   "name": "@yeti/introspect",
   "version": "0.0.4",
-  "description": "Introspect PostgreSQL and SQLite databases into Yeti schemas.",
+  "description": "Introspect PostgreSQL, SQLite, MySQL, and SQL Server databases into Yeti schemas.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -27,7 +27,9 @@
     "schema",
     "introspection",
     "postgres",
-    "sqlite"
+    "sqlite",
+    "mysql",
+    "mssql"
   ],
   "engines": {
     "node": ">=18"
