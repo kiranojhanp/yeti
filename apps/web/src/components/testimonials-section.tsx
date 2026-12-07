@@ -41,7 +41,7 @@ export function TestimonialsSection() {
   return (
     <section
       id="why"
-      className="section-shell border-t border-line-soft/70 bg-surface-1 text-foreground"
+      className="section-shell flex min-h-[calc(100dvh-57px)] flex-col justify-center border-t border-line-soft/70 bg-surface-1 text-foreground"
     >
       <div className="section-inner">
         <div className="mb-10 max-w-2xl">

@@ -14,7 +14,7 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: "Yeti - One schema file. Four databases.",
   description:
-    "Yeti is a schema definition language for databases. Describe what you want and it generates production-ready SQL. No ORM lock-in. No boilerplate.",
+    "Yeti is a plain-text schema language for PostgreSQL, MySQL, SQLite, and SQL Server. Generate production SQL, types, and diffs without an ORM or a runtime.",
   icons: {
     icon: [
       {

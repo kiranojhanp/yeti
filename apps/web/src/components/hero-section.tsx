@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { DashboardMockup } from "./dashboard-mockup";
+import { SchemaSnippet } from "./schema-snippet";
 import { heroContent } from "@/content/site-content";
 
 export function HeroSection() {
@@ -41,7 +41,7 @@ export function HeroSection() {
         </div>
 
         <div className="min-w-0">
-          <DashboardMockup />
+          <SchemaSnippet />
         </div>
       </div>
     </section>
