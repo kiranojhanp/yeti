@@ -1480,6 +1480,17 @@ namespace app:
     expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
   });
 
+  it("rejects out-of-range calendar dates", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    start: date @beforeDate('2024-02-30')
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
   it("rejects null in membership checks", () => {
     const result = codes(`
 namespace app:
