@@ -283,6 +283,9 @@ export function ComparisonSection() {
           </h2>
         </div>
 
+        <p className="mb-3 text-[11px] text-ink-soft md:hidden">
+          Swipe the table to compare all four tools.
+        </p>
         <ComparisonBlurbPanel />
       </div>
     </section>
