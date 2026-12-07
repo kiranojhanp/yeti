@@ -1456,3 +1456,53 @@ namespace app:
     expect(result).toContain("VALIDATE.MISSING_CHECK_EXPRESSION");
   });
 });
+
+describe("extended validation edge cases", () => {
+  it("rejects multipleOf zero", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    count: integer @multipleOf(0)
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("rejects invalid date literals", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    start: date @beforeDate('not-a-date')
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("rejects null in membership checks", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+    status: text @in('a', null)
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_VALIDATION_PARAM");
+  });
+
+  it("rejects relation fields as cross-field targets", () => {
+    const result = codes(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    author: users
+    checked_at: date @afterField('author')
+  entity users:
+    id: serial @pk
+    posts: posts[]
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_COMPARISON_FIELD");
+  });
+});

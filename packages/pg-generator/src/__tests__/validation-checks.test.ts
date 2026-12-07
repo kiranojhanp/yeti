@@ -69,6 +69,8 @@ namespace app:
     age: integer @min(0) @max(120)
     score: integer @between(1, 10)
     count: integer @positive @int @multipleOf(2)
+    eq_count: integer @compareField('count', '=')
+    neq_count: integer @compareField('count', '<>')
     status: text @in('a', 'b')
     code: text @notBlank @equals('X')
     tags: text[] @minItems(1) @maxItems(5) @nonEmpty
@@ -104,7 +106,7 @@ namespace app:
       "CONSTRAINT \"users_status_in_check\" CHECK (\"status\" IN ('a', 'b'))"
     );
     expect(output).toContain(
-      'CONSTRAINT "users_code_notblank_check" CHECK (CHAR_LENGTH(TRIM("code")) > 0)'
+      'CONSTRAINT "users_code_notblank_check" CHECK (NOT ("code" ~ \'^[ \\t\\r\\n]*$\'))'
     );
     expect(output).toContain(
       'CONSTRAINT "users_code_equals_check" CHECK ("code" = \'X\')'
@@ -129,6 +131,12 @@ namespace app:
     );
     expect(output).toContain(
       'CONSTRAINT "users_role_requiredif_check" CHECK (NOT ("status" = \'active\') OR "role" IS NOT NULL)'
+    );
+    expect(output).toContain(
+      'CONSTRAINT "users_eq_count_comparefield_check" CHECK ("eq_count" = "count")'
+    );
+    expect(output).toContain(
+      'CONSTRAINT "users_neq_count_comparefield_check" CHECK ("neq_count" <> "count")'
     );
     expect(output).toContain(
       'CONSTRAINT "users_price_check" CHECK (price >= 0)'

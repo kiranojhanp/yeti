@@ -242,8 +242,10 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
       } else if (name === "comparefield") {
         const operator = attr.params[1];
         if (!operator) continue;
+        const jsOperator =
+          operator === "=" ? "===" : operator === "<>" ? "!==" : operator;
         refinements.push({
-          expression: `${left} ${operator} ${right}`,
+          expression: `${left} ${jsOperator} ${right}`,
           message:
             attr.params[2] ?? `${field.name} must be ${operator} ${target}`,
           path: field.name,

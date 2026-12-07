@@ -128,7 +128,7 @@ export function validateValidationAttributes(ast: Namespace[]): Diagnostic[] {
         if (relations.has(field)) continue;
 
         for (const attr of field.attributes) {
-          validateAttribute(entity, field, attr, diagnostics);
+          validateAttribute(entity, field, attr, relations, diagnostics);
         }
       }
     }
@@ -141,6 +141,7 @@ function validateAttribute(
   entity: Entity,
   field: Field,
   attr: Attribute,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   const name = normalizeName(attr.name);
@@ -212,22 +213,22 @@ function validateAttribute(
   }
 
   if (CROSS_FIELD_VALIDATORS.has(name)) {
-    validateCrossField(context, entity, field, attr, diagnostics);
+    validateCrossField(context, entity, field, attr, relations, diagnostics);
     return;
   }
 
   if (name === "comparefield") {
-    validateCompareField(context, entity, field, attr, diagnostics);
+    validateCompareField(context, entity, field, attr, relations, diagnostics);
     return;
   }
 
   if (name === "requiredif") {
-    validateRequiredIf(context, entity, field, attr, diagnostics);
+    validateRequiredIf(context, entity, field, attr, relations, diagnostics);
     return;
   }
 
   if (name === "exactlyoneof" || name === "atleastoneof") {
-    validateFieldSet(context, entity, field, attr, diagnostics);
+    validateFieldSet(context, entity, field, attr, relations, diagnostics);
   }
 }
 
@@ -667,6 +668,15 @@ function validateMultipleOf(
         attr.loc
       )
     );
+  } else if (Number(attr.params[0]) <= 0) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} value on "${context}" must be greater than zero`,
+        "error",
+        attr.loc
+      )
+    );
   }
 
   if (attr.params[1] !== undefined && kindOf(attr, 1) !== "string") {
@@ -707,6 +717,20 @@ function validateIn(
         attr.loc
       )
     );
+    return;
+  }
+
+  for (let index = 0; index < attr.params.length; index += 1) {
+    if (kindOf(attr, index) === "null") {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_VALIDATION_PARAM",
+          `@${attr.name} on "${context}" cannot include null`,
+          "error",
+          attr.loc
+        )
+      );
+    }
   }
 }
 
@@ -799,6 +823,15 @@ function validateArraySize(
       diagnostic(
         "VALIDATE.INVALID_VALIDATION_PARAM",
         `@${attr.name} value on "${context}" must be a number`,
+        "error",
+        attr.loc
+      )
+    );
+  } else if (expected === 1 && Number(attr.params[0]) < 0) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} value on "${context}" cannot be negative`,
         "error",
         attr.loc
       )
@@ -898,6 +931,15 @@ function validateDateArg(
         attr.loc
       )
     );
+  } else if (Number.isNaN(Date.parse(attr.params[0] ?? ""))) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.INVALID_VALIDATION_PARAM",
+        `@${attr.name} date on "${context}" is not a valid date`,
+        "error",
+        attr.loc
+      )
+    );
   }
 
   if (attr.params[1] !== undefined && kindOf(attr, 1) !== "string") {
@@ -917,6 +959,7 @@ function validateCrossField(
   entity: Entity,
   field: Field,
   attr: Attribute,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length === 0 || attr.params.length > 2) {
@@ -932,7 +975,8 @@ function validateCrossField(
   }
 
   const target = entity.fields.find(
-    (candidate) => candidate.name === attr.params[0]
+    (candidate) =>
+      candidate.name === attr.params[0] && !relations.has(candidate)
   );
   if (!target) {
     diagnostics.push(
@@ -979,6 +1023,7 @@ function validateCompareField(
   entity: Entity,
   field: Field,
   attr: Attribute,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length < 2 || attr.params.length > 3) {
@@ -993,7 +1038,12 @@ function validateCompareField(
     return;
   }
 
-  if (!entity.fields.some((candidate) => candidate.name === attr.params[0])) {
+  if (
+    !entity.fields.some(
+      (candidate) =>
+        candidate.name === attr.params[0] && !relations.has(candidate)
+    )
+  ) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNKNOWN_COMPARISON_FIELD",
@@ -1021,6 +1071,7 @@ function validateRequiredIf(
   entity: Entity,
   field: Field,
   attr: Attribute,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length < 2 || attr.params.length > 3) {
@@ -1035,7 +1086,12 @@ function validateRequiredIf(
     return;
   }
 
-  if (!entity.fields.some((candidate) => candidate.name === attr.params[0])) {
+  if (
+    !entity.fields.some(
+      (candidate) =>
+        candidate.name === attr.params[0] && !relations.has(candidate)
+    )
+  ) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNKNOWN_COMPARISON_FIELD",
@@ -1052,6 +1108,7 @@ function validateFieldSet(
   entity: Entity,
   field: Field,
   attr: Attribute,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length < 2) {
@@ -1067,7 +1124,11 @@ function validateFieldSet(
   }
 
   for (const name of attr.params) {
-    if (!entity.fields.some((candidate) => candidate.name === name)) {
+    if (
+      !entity.fields.some(
+        (candidate) => candidate.name === name && !relations.has(candidate)
+      )
+    ) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_COMPARISON_FIELD",

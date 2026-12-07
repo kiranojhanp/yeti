@@ -20,6 +20,7 @@ namespace app:
     age: integer @min(0) @max(120)
     status: text @in('a', 'b')
     lowerCode: text @lowercase
+    count: integer @multipleOf(2)
 `);
 
     expect(output).toContain(

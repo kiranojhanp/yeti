@@ -385,6 +385,8 @@ namespace app:
     jsonText: text @json
     password: text @equalsField('confirm')
     confirm: text
+    eq_value: integer @compareField('count', '=')
+    neq_value: integer @compareField('count', '<>')
     finish: date @afterField('birthday')
     role: text @requiredIf('status', 'active')
     phone: text @exactlyOneOf('phone', 'email')
@@ -430,6 +432,8 @@ namespace app:
 
     expect(output).toContain("}).superRefine((data, ctx) => {");
     expect(output).toContain("if (!(data.password === data.confirm))");
+    expect(output).toContain("if (!(data.eq_value === data.count))");
+    expect(output).toContain("if (!(data.neq_value !== data.count))");
     expect(output).toContain("if (!(data.finish > data.birthday))");
     expect(output).toContain(
       'if (!(!(data.status === "active") || data.role != null))'

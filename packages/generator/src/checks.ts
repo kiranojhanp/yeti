@@ -144,7 +144,9 @@ function checkExpression(
             .join(", ")})`
         : undefined;
     case "notblank":
-      return `${stringLength(`TRIM(${column})`, dialect)} > 0`;
+      return dialect.name === "PostgreSQL" || dialect.name === "MySQL"
+        ? regexCheck(column, `^${WHITESPACE_PATTERN}*$`, dialect, true)
+        : `${stringLength(`TRIM(${column})`, dialect)} > 0`;
     case "nowhitespace":
       return regexCheck(column, WHITESPACE_PATTERN, dialect, true);
     case "equals":
@@ -174,11 +176,11 @@ function checkExpression(
     case "beforedate":
       return attr.params[0] === undefined
         ? undefined
-        : `${column} < ${quoteString(attr.params[0])}`;
+        : `${column} < ${quoteString(attr.params[0], dialect)}`;
     case "afterdate":
       return attr.params[0] === undefined
         ? undefined
-        : `${column} > ${quoteString(attr.params[0])}`;
+        : `${column} > ${quoteString(attr.params[0], dialect)}`;
     case "slug":
       return regexCheck(column, SLUG_PATTERN, dialect);
     case "hostname":
@@ -267,7 +269,7 @@ function positionCheck(
 ): string | undefined {
   if (value === undefined) return undefined;
 
-  const quoted = quoteString(value);
+  const quoted = quoteString(value, dialect);
   const length = stringLength(quoted, dialect);
 
   if (dialect.name === "SQL Server") {
@@ -298,8 +300,13 @@ function stringLength(value: string, dialect: SQLDialect): string {
   }
 }
 
-function quoteString(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
+function quoteString(value: string, dialect?: SQLDialect): string {
+  // MySQL interprets backslashes inside string literals as escapes; other
+  // target dialects (including PostgreSQL with standard_conforming_strings)
+  // treat them literally.
+  const escaped =
+    dialect?.name === "MySQL" ? value.replace(/\\/g, "\\\\") : value;
+  return `'${escaped.replace(/'/g, "''")}'`;
 }
 
 function normalize(name: string): string {
@@ -320,7 +327,7 @@ function literalParam(
   if (kind === "number" || kind === "boolean" || kind === "null") {
     return value;
   }
-  return quoteString(value);
+  return quoteString(value, dialect);
 }
 
 function arrayLengthCheck(
@@ -343,7 +350,7 @@ function regexCheck(
   negate = false
 ): string | undefined {
   if (pattern === undefined) return undefined;
-  const quoted = quoteString(pattern);
+  const quoted = quoteString(pattern, dialect);
 
   if (dialect.name === "PostgreSQL") {
     return negate ? `NOT (${column} ~ ${quoted})` : `${column} ~ ${quoted}`;
