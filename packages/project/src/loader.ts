@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import type {
   Attribute,
   Entity,
@@ -9,7 +9,7 @@ import type {
   Location,
   Namespace,
   YetiError,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 
 export interface ProjectResult {
   ast: Namespace[];

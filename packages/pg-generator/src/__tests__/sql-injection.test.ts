@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { PostgresDialect } from "../dialect";
 import { PostgresGenerator } from "../index";
-import type { Namespace } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
 
 describe("SQL Injection Prevention", () => {
   const dialect = new PostgresDialect();

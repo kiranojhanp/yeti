@@ -6,7 +6,7 @@ export default defineConfig((options) => ({
   dts: true,
   outDir: "dist",
   format: ["esm", "cjs"],
-  name: "@yeti/parse",
+  name: "@yeti-org/parse",
   outExtension({ format }) {
     return {
       js: format === "esm" ? ".mjs" : ".cjs",

@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/pg-generator.png" alt="@yeti/pg-generator" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/pg-generator.png" alt="@yeti-org/pg-generator" width="100%" />
 
 Generate PostgreSQL DDL from a Yeti AST.
 
@@ -8,8 +8,8 @@ published to npm yet; build from a source checkout.
 ## Usage
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { PostgresGenerator } from "@yeti/pg-generator";
+import { YetiParser } from "@yeti-org/parse";
+import { PostgresGenerator } from "@yeti-org/pg-generator";
 
 const { ast, errors } = new YetiParser(source).parse();
 if (errors.length > 0) throw new Error("Fix the schema first");
@@ -70,8 +70,8 @@ for example).
 
 ## Related packages
 
-- [`@yeti/generator`](../generator) — base class and dialect interfaces
-- [`@yeti/introspect`](../introspect) — pull a PostgreSQL schema into Yeti
-- [`@yeti/diff`](../diff) — generate PostgreSQL migration SQL
+- [`@yeti-org/generator`](../generator) — base class and dialect interfaces
+- [`@yeti-org/introspect`](../introspect) — pull a PostgreSQL schema into Yeti
+- [`@yeti-org/diff`](../diff) — generate PostgreSQL migration SQL
 - [Dialects](../../docs/dialects.md#postgresql)
 - [Documentation index](../../docs/README.md)

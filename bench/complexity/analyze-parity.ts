@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import { analyzeRelations as newAnalyze } from "../../packages/parse/src/relations-analysis";
 
 const oldModule = await import(

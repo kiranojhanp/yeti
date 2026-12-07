@@ -1,11 +1,11 @@
-import { YetiParser, analyzeRelations, expandRefs } from "@yeti/parse";
-import { validate } from "@yeti/validate";
-import { PostgresGenerator } from "@yeti/pg-generator";
-import { generateTypes, generateZod } from "@yeti/ts";
-import { diffPostgres } from "@yeti/diff";
-import { formatSource } from "@yeti/format";
-import { loadProject } from "@yeti/project";
-import { collectSymbols, getCompletions } from "@yeti/lsp";
+import { YetiParser, analyzeRelations, expandRefs } from "@yeti-org/parse";
+import { validate } from "@yeti-org/validate";
+import { PostgresGenerator } from "@yeti-org/pg-generator";
+import { generateTypes, generateZod } from "@yeti-org/ts";
+import { diffPostgres } from "@yeti-org/diff";
+import { formatSource } from "@yeti-org/format";
+import { loadProject } from "@yeti-org/project";
+import { collectSymbols, getCompletions } from "@yeti-org/lsp";
 import {
   makeProject,
   makeRefHeavySchema,

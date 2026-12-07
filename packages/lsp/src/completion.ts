@@ -3,8 +3,8 @@ import {
   type CompletionItem,
   type Range,
 } from "vscode-languageserver/node";
-import { YetiParser } from "@yeti/parse";
-import type { Namespace } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
+import type { Namespace } from "@yeti-org/parse";
 import { wordAt } from "./symbols";
 
 const ATTRIBUTES = [

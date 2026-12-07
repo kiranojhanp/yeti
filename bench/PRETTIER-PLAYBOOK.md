@@ -68,7 +68,7 @@ selected dialect:
 
 ```ts
 case "postgres": {
-  const { PostgresGenerator } = await import("@yeti/pg-generator");
+  const { PostgresGenerator } = await import("@yeti-org/pg-generator");
   return new PostgresGenerator().generateSQL(ast);
 }
 ```
@@ -89,7 +89,7 @@ bun bench/complexity/project-diamond.ts
 
 ### 4. Load only the selected diff engine
 
-`@yeti/diff` now publishes `@yeti/diff/postgres` and `@yeti/diff/sqlite`
+`@yeti-org/diff` now publishes `@yeti-org/diff/postgres` and `@yeti-org/diff/sqlite`
 subpaths. `yeti diff` dynamically imports only the engine for `--dialect`
 instead of loading both. `bench/complexity/cli-startup.ts` reports ~59 ms for a
 small diff.

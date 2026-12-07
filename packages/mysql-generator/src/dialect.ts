@@ -1,11 +1,11 @@
-import type { Attribute, AttributeParamKind } from "@yeti/parse";
+import type { Attribute, AttributeParamKind } from "@yeti-org/parse";
 import {
   isApplicationDefault,
   isAutoincrement,
   namedConstraint,
   unwrapDbGenerated,
-} from "@yeti/generator";
-import type { SQLDialect } from "@yeti/generator";
+} from "@yeti-org/generator";
+import type { SQLDialect } from "@yeti-org/generator";
 
 export class MySQLDialect implements SQLDialect {
   readonly name = "MySQL";

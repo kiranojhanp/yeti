@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/project.png" alt="@yeti/project" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/project.png" alt="@yeti-org/project" width="100%" />
 
 Load multi-file Yeti schema projects.
 
@@ -12,14 +12,14 @@ namespace app:
 ```
 
 ```ts
-import { loadProject } from "@yeti/project";
+import { loadProject } from "@yeti-org/project";
 
 const { ast, errors } = loadProject("schema/main.yeti");
 ```
 
 Imports are relative to the importing file and may omit the `.yeti` extension.
 `use * from './file'` and `import './file'` are supported. Imported namespaces
-are merged; duplicate names are reported by `@yeti/validate`. Cycles and missing
+are merged; duplicate names are reported by `@yeti-org/validate`. Cycles and missing
 files produce `PROJECT.IMPORT_CYCLE` / `PROJECT.IMPORT_NOT_FOUND` diagnostics.
 
 ---

@@ -1,4 +1,4 @@
-import { BaseSQLGenerator } from "@yeti/generator";
+import { BaseSQLGenerator } from "@yeti-org/generator";
 import { PostgresDialect } from "./dialect";
 import { PostgresTemplates } from "./templates";
 

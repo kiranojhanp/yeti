@@ -13,7 +13,7 @@ import {
   URL_PATTERN,
   UUID_PATTERN,
   WHITESPACE_PATTERN,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 
 describe("shared patterns in PostgreSQL", () => {
   it("compile and match the expected values", async () => {

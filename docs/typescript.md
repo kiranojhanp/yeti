@@ -405,8 +405,8 @@ full list.
 The API is also available from code:
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { generateTypes, generateZod } from "@yeti/ts";
+import { YetiParser } from "@yeti-org/parse";
+import { generateTypes, generateZod } from "@yeti-org/ts";
 
 const { ast } = new YetiParser(source).parse();
 const types = generateTypes(ast, { namespacePrefix: true });

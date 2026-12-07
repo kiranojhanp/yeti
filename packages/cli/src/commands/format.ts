@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { formatSource } from "@yeti/format";
+import { formatSource } from "@yeti-org/format";
 import { EXIT, formatDiagnostic, formatReadError } from "../errors";
 import { writeOutput } from "../io";
 

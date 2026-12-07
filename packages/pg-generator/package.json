@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/pg-generator",
+  "name": "@yeti-org/pg-generator",
   "version": "0.0.4",
   "description": "PostgreSQL SQL generator for Yeti schemas.",
   "license": "MIT",
@@ -40,14 +40,17 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@yeti/generator": "*"
+    "@yeti-org/generator": "workspace:*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@types/bun": "latest",
-    "@yeti/parse": "*",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/parse": "workspace:*",
+    "@yeti-org/typescript-config": "workspace:*",
     "tsup": "^8.3.5",
     "vitest": "^4.0.18"
   },

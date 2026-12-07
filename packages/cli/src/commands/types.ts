@@ -1,5 +1,5 @@
-import { generateTypes, generateZod } from "@yeti/ts";
-import { applyAstPlugins } from "@yeti/plugins";
+import { generateTypes, generateZod } from "@yeti-org/ts";
+import { applyAstPlugins } from "@yeti-org/plugins";
 import {
   collectDiagnostics,
   hasErrors,

@@ -1,6 +1,6 @@
-import type { Attribute, Entity, Field } from "@yeti/parse";
-import { getEnumPhysicalValues } from "@yeti/parse";
-import { BaseSQLGenerator } from "@yeti/generator";
+import type { Attribute, Entity, Field } from "@yeti-org/parse";
+import { getEnumPhysicalValues } from "@yeti-org/parse";
+import { BaseSQLGenerator } from "@yeti-org/generator";
 import { MySQLDialect } from "./dialect";
 import { MySQLTemplates } from "./templates";
 

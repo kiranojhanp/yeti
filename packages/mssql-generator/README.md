@@ -1,10 +1,10 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/mssql-generator.png" alt="@yeti/mssql-generator" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/mssql-generator.png" alt="@yeti-org/mssql-generator" width="100%" />
 
 SQL Server (MSSQL) SQL generator for Yeti schemas.
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { MSSQLGenerator } from "@yeti/mssql-generator";
+import { YetiParser } from "@yeti-org/parse";
+import { MSSQLGenerator } from "@yeti-org/mssql-generator";
 
 const { ast } = new YetiParser(source).parse();
 const sql = new MSSQLGenerator().generateSQL(ast);

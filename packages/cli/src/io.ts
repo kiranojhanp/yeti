@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
-import { loadProject } from "@yeti/project";
-import type { Namespace, YetiError } from "@yeti/parse";
+import { loadProject } from "@yeti-org/project";
+import type { Namespace, YetiError } from "@yeti-org/parse";
 
 export function parseSchemaFile(file: string): {
   ast: Namespace[];

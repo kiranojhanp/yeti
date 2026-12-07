@@ -1,4 +1,4 @@
-import type { Namespace } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
 
 export const DIALECTS = ["postgres", "sqlite", "mysql", "mssql"] as const;
 export type Dialect = (typeof DIALECTS)[number];
@@ -17,19 +17,19 @@ export async function generateSQL(
 ): Promise<string> {
   switch (dialect) {
     case "postgres": {
-      const { PostgresGenerator } = await import("@yeti/pg-generator");
+      const { PostgresGenerator } = await import("@yeti-org/pg-generator");
       return new PostgresGenerator().generateSQL(ast);
     }
     case "sqlite": {
-      const { SQLiteGenerator } = await import("@yeti/sqlite-generator");
+      const { SQLiteGenerator } = await import("@yeti-org/sqlite-generator");
       return new SQLiteGenerator().generateSQL(ast);
     }
     case "mysql": {
-      const { MySQLGenerator } = await import("@yeti/mysql-generator");
+      const { MySQLGenerator } = await import("@yeti-org/mysql-generator");
       return new MySQLGenerator().generateSQL(ast);
     }
     case "mssql": {
-      const { MSSQLGenerator } = await import("@yeti/mssql-generator");
+      const { MSSQLGenerator } = await import("@yeti-org/mssql-generator");
       return new MSSQLGenerator().generateSQL(ast);
     }
   }

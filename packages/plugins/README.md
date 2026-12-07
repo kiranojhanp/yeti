@@ -1,9 +1,9 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/plugins.png" alt="@yeti/plugins" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/plugins.png" alt="@yeti-org/plugins" width="100%" />
 
 Plugin API for Yeti schema tooling.
 
 ```ts
-import { definePlugin } from "@yeti/plugins";
+import { definePlugin } from "@yeti-org/plugins";
 
 export default definePlugin({
   name: "timestamps",

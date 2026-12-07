@@ -1,4 +1,4 @@
-import type { Attribute, Field, Namespace } from "@yeti/parse";
+import type { Attribute, Field, Namespace } from "@yeti-org/parse";
 import {
   buildEntity,
   buildNamespace,

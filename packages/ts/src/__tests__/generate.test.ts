@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import { generateTypes, generateZod } from "../index";
 
 function ast(source: string) {

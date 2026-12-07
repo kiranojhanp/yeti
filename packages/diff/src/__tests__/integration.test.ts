@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
-import { YetiParser } from "@yeti/parse";
-import { PostgresGenerator } from "@yeti/pg-generator";
+import { YetiParser } from "@yeti-org/parse";
+import { PostgresGenerator } from "@yeti-org/pg-generator";
 import { diffPostgres } from "../index";
 
 function ast(source: string) {

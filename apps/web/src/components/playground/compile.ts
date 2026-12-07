@@ -1,10 +1,10 @@
-import { YetiParser, type Namespace, type YetiError } from "@yeti/parse";
-import { MSSQLGenerator } from "@yeti/mssql-generator";
-import { MySQLGenerator } from "@yeti/mysql-generator";
-import { PostgresGenerator } from "@yeti/pg-generator";
-import { SQLiteGenerator } from "@yeti/sqlite-generator";
-import { generateTypes, generateZod } from "@yeti/ts";
-import { validate } from "@yeti/validate";
+import { YetiParser, type Namespace, type YetiError } from "@yeti-org/parse";
+import { MSSQLGenerator } from "@yeti-org/mssql-generator";
+import { MySQLGenerator } from "@yeti-org/mysql-generator";
+import { PostgresGenerator } from "@yeti-org/pg-generator";
+import { SQLiteGenerator } from "@yeti-org/sqlite-generator";
+import { generateTypes, generateZod } from "@yeti-org/ts";
+import { validate } from "@yeti-org/validate";
 
 export const DIALECTS = [
   { id: "postgres", label: "PostgreSQL", short: "PG", file: "postgres.sql" },

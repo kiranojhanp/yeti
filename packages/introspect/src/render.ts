@@ -4,7 +4,7 @@ import type {
   Field,
   Namespace,
   TypeDeclaration,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 
 const KEYWORDS = new Set([
   "namespace",

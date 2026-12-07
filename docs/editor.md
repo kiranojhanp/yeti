@@ -45,7 +45,7 @@ bun run yeti lsp
 Use it from any editor that speaks the Language Server Protocol. Point the
 client at the command and use `yeti` as the language ID for `.yeti` files.
 
-The server is also available as a binary from the `@yeti/lsp` package:
+The server is also available as a binary from the `@yeti-org/lsp` package:
 
 ```bash
 yeti-lsp
@@ -53,7 +53,7 @@ yeti-lsp
 
 ## Monaco
 
-`@yeti/monaco` exports plain objects that work with `monaco-editor`,
+`@yeti-org/monaco` exports plain objects that work with `monaco-editor`,
 `@monaco-editor/react`, or any wrapper:
 
 ```ts
@@ -62,7 +62,7 @@ import {
   yetiLanguage,
   yetiLanguageConfiguration,
   yetiMonarchLanguage,
-} from "@yeti/monaco";
+} from "@yeti-org/monaco";
 
 monaco.languages.register(yetiLanguage);
 monaco.languages.setMonarchTokensProvider(yetiLanguage.id, yetiMonarchLanguage);
@@ -122,5 +122,5 @@ The source is in [`apps/web`](../apps/web) under
 The VS Code extension and the playground both use the same core packages, so a
 schema that validates cleanly in one validates cleanly in the other.
 
-See the [`@yeti/lsp` README](../packages/lsp/README.md) and
-[`@yeti/monaco` README](../packages/monaco/README.md) for the package APIs.
+See the [`@yeti-org/lsp` README](../packages/lsp/README.md) and
+[`@yeti-org/monaco` README](../packages/monaco/README.md) for the package APIs.

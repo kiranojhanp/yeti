@@ -1,11 +1,11 @@
-import type { Namespace } from "@yeti/parse";
-import { analyzeRelations } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
+import { analyzeRelations } from "@yeti-org/parse";
 import {
   expandManyToMany,
   expandPartials,
   expandRefs,
   resolveTypeAliases,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import { validateAttributes } from "./rules/attributes";
 import { validateDuplicates } from "./rules/duplicates";
 import { validateKeys } from "./rules/keys";

@@ -1,5 +1,5 @@
-import type { DiffStatement } from "@yeti/diff";
-import { validate } from "@yeti/validate";
+import type { DiffStatement } from "@yeti-org/diff";
+import { validate } from "@yeti-org/validate";
 import { hasErrors } from "../diagnostics";
 import { EXIT, formatDiagnostic, formatReadError } from "../errors";
 import { parseSchemaFile, writeOutput } from "../io";
@@ -62,11 +62,11 @@ export async function runDiff(
 
   const result =
     dialect === "sqlite"
-      ? (await import("@yeti/diff/sqlite")).diffSQLite(
+      ? (await import("@yeti-org/diff/sqlite")).diffSQLite(
           oldParsed.ast,
           newParsed.ast
         )
-      : (await import("@yeti/diff/postgres")).diffPostgres(
+      : (await import("@yeti-org/diff/postgres")).diffPostgres(
           oldParsed.ast,
           newParsed.ast
         );

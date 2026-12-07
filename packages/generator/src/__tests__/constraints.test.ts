@@ -6,7 +6,7 @@ import type {
   FKParams,
   IndexColumn,
 } from "../types";
-import type { Attribute, Namespace } from "@yeti/parse";
+import type { Attribute, Namespace } from "@yeti-org/parse";
 
 // Minimal test dialect
 const testDialect: SQLDialect = {

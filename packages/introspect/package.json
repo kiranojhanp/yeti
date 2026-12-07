@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/introspect",
+  "name": "@yeti-org/introspect",
   "version": "0.0.4",
   "description": "Introspect PostgreSQL, SQLite, MySQL, and SQL Server databases into Yeti schemas.",
   "license": "MIT",
@@ -41,14 +41,17 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@yeti/parse": "*"
+    "@yeti-org/parse": "workspace:*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@types/better-sqlite3": "^7.6.12",
     "@types/bun": "latest",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/typescript-config": "workspace:*",
     "better-sqlite3": "^11.8.1",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",

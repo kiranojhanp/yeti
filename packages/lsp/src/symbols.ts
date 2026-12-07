@@ -1,5 +1,5 @@
-import type { Location, Namespace } from "@yeti/parse";
-import { getEnumMembers } from "@yeti/parse";
+import type { Location, Namespace } from "@yeti-org/parse";
+import { getEnumMembers } from "@yeti-org/parse";
 
 export type YetiSymbolKind =
   | "namespace"

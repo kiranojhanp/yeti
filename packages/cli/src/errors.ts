@@ -1,4 +1,4 @@
-import type { YetiError } from "@yeti/parse";
+import type { YetiError } from "@yeti-org/parse";
 
 export const EXIT = {
   OK: 0,

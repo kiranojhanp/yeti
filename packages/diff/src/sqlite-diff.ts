@@ -1,17 +1,17 @@
-import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti-org/parse";
 import {
   analyzeRelations,
   expandManyToMany,
   expandRefs,
   getEnumPhysicalValues,
   parseIndexColumns,
-} from "@yeti/parse";
-import { indexOptions, type IndexColumn } from "@yeti/generator";
+} from "@yeti-org/parse";
+import { indexOptions, type IndexColumn } from "@yeti-org/generator";
 import {
   SQLiteDialect,
   SQLiteGenerator,
   SQLiteTemplates,
-} from "@yeti/sqlite-generator";
+} from "@yeti-org/sqlite-generator";
 import type {
   DiffDiagnostic,
   DiffResult,

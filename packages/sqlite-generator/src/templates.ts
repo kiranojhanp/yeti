@@ -4,7 +4,7 @@ import type {
   CompositeFKParams,
   IndexColumn,
   IndexOptions,
-} from "@yeti/generator";
+} from "@yeti-org/generator";
 
 /**
  * SQLite SQL templates.

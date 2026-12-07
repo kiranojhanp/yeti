@@ -1,10 +1,10 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/mysql-generator.png" alt="@yeti/mysql-generator" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/mysql-generator.png" alt="@yeti-org/mysql-generator" width="100%" />
 
 MySQL SQL generator for Yeti schemas.
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { MySQLGenerator } from "@yeti/mysql-generator";
+import { YetiParser } from "@yeti-org/parse";
+import { MySQLGenerator } from "@yeti-org/mysql-generator";
 
 const { ast } = new YetiParser(source).parse();
 const sql = new MySQLGenerator().generateSQL(ast);

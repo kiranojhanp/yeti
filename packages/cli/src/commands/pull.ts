@@ -1,21 +1,21 @@
 import type Database from "better-sqlite3";
 import type { createConnection } from "mysql2/promise";
 import type { ConnectionPool, config as MSSQLConfig } from "mssql";
-import type { Namespace } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
 import type {
   MSSQLQueryable,
   MySQLQueryable,
   PostgresQueryable,
   SQLiteQueryable,
-} from "@yeti/introspect";
+} from "@yeti-org/introspect";
 import { EXIT } from "../errors";
 import { writeOutput } from "../io";
 
-type IntrospectModule = typeof import("@yeti/introspect");
+type IntrospectModule = typeof import("@yeti-org/introspect");
 let introspectModule: IntrospectModule | undefined;
 
 async function loadIntrospect(): Promise<IntrospectModule> {
-  introspectModule ??= await import("@yeti/introspect");
+  introspectModule ??= await import("@yeti-org/introspect");
   return introspectModule;
 }
 

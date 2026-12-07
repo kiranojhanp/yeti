@@ -1,4 +1,4 @@
-import type { Attribute, Entity, Field } from "@yeti/parse";
+import type { Attribute, Entity, Field } from "@yeti-org/parse";
 import {
   BASE64_PATTERN,
   HEX_PATTERN,
@@ -9,7 +9,7 @@ import {
   SEMVER_PATTERN,
   SLUG_PATTERN,
   WHITESPACE_PATTERN,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 
 function normalizeName(name: string): string {
   return name.toLowerCase().replace(/_/g, "");

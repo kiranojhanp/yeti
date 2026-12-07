@@ -1,3 +1,3 @@
-import { startServer } from "@yeti/lsp";
+import { startServer } from "@yeti-org/lsp";
 
 startServer();

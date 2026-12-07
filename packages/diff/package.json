@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/diff",
+  "name": "@yeti-org/diff",
   "version": "0.0.4",
   "description": "Schema diffing for Yeti, producing migration-ready PostgreSQL and SQLite SQL.",
   "license": "MIT",
@@ -50,17 +50,20 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@yeti/generator": "*",
-    "@yeti/parse": "*",
-    "@yeti/pg-generator": "*",
-    "@yeti/sqlite-generator": "*"
+    "@yeti-org/generator": "workspace:*",
+    "@yeti-org/parse": "workspace:*",
+    "@yeti-org/pg-generator": "workspace:*",
+    "@yeti-org/sqlite-generator": "workspace:*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@types/better-sqlite3": "^7.6.12",
     "@types/bun": "latest",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/typescript-config": "workspace:*",
     "better-sqlite3": "^11.8.1",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",

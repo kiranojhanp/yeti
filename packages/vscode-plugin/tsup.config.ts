@@ -8,7 +8,7 @@ export default defineConfig({
   target: "node20",
   external: ["vscode"],
   noExternal: [
-    /^@yeti\//,
+    /^@yeti-org\//,
     "vscode-languageclient",
     "vscode-languageserver",
     "vscode-languageserver-protocol",

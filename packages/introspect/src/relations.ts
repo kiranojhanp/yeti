@@ -1,4 +1,4 @@
-import type { Entity } from "@yeti/parse";
+import type { Entity } from "@yeti-org/parse";
 
 export interface ForeignKeyRelation {
   /** Table that owns the foreign-key column. */

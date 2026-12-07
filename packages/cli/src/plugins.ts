@@ -1,6 +1,6 @@
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { YetiPlugin } from "@yeti/plugins";
+import type { YetiPlugin } from "@yeti-org/plugins";
 
 export async function loadPlugins(
   specs: string[] | undefined,
