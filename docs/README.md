@@ -7,7 +7,7 @@ Pick the task you want to do. Each guide is self-contained. The root
 
 | If you want to…                                       | Read                                  |
 | ----------------------------------------------------- | ------------------------------------- |
-| Build from source and generate your first schema      | [Getting started](getting-started.md) |
+| Install the CLI and generate your first schema        | [Getting started](getting-started.md) |
 | Learn the syntax, types, attributes, and nullability  | [Language](language.md)               |
 | Look up a command, option, or exit code               | [CLI](cli.md)                         |
 | Choose a database and see what each dialect supports  | [Dialects](dialects.md)               |
@@ -64,4 +64,4 @@ Commands in these guides are written as `yeti ...`. From a source checkout, use
 - A field is `name: type`, with optional `!`, `@pk`, `@unique`, `@index`, `@default(...)`, and `@fk(...)`.
 - An enum is `enum role:` followed by values.
 - `yeti generate` turns the schema into SQL. `yeti validate` checks it. `yeti diff` writes migration SQL.
-- The packages are pre-1.0 and not on npm yet. Build from source.
+- The packages are pre-1.0 and published as `@yeti-org/*` on npm.

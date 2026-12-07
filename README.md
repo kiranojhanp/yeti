@@ -32,7 +32,7 @@ CREATE TABLE "app"."users" (
 <a id="status"></a>
 
 > [!NOTE]
-> **Status: pre-1.0.** The packages are not published to npm yet. Build from source until the first public release. The syntax is usable, but APIs may change before 1.0.
+> **Status: pre-1.0.** The packages are published to npm under the `@yeti-org` scope. The syntax is usable, but APIs may change before 1.0.
 
 ## Why Yeti?
 
@@ -45,7 +45,23 @@ CREATE TABLE "app"."users" (
 
 ## Quick start
 
-### 1. Build from source
+### 1. Install the CLI
+
+```bash
+npm install -g @yeti-org/cli
+# or
+bun add -g @yeti-org/cli
+```
+
+Run it without installing:
+
+```bash
+npx @yeti-org/cli --version
+# or
+bunx @yeti-org/cli --version
+```
+
+Working on Yeti itself? Build from source instead:
 
 ```bash
 git clone https://github.com/kiranojhanp/yeti.git
@@ -54,7 +70,7 @@ bun install
 bun run build
 ```
 
-`bun run yeti` is a shortcut for the built CLI. You can also run `node packages/cli/dist/index.js` directly.
+From a checkout, `bun run yeti` is a shortcut for `node packages/cli/dist/index.js`.
 
 ### 2. Write a schema
 
@@ -84,7 +100,7 @@ namespace app:
 ### 3. Generate SQL
 
 ```bash
-bun run yeti generate schema.yeti --dialect postgres
+yeti generate schema.yeti --dialect postgres
 ```
 
 ```sql
@@ -118,8 +134,8 @@ Use `--dialect mysql`, `--dialect sqlite`, or `--dialect mssql` for the other ta
 ### 4. Validate and format
 
 ```bash
-bun run yeti validate schema.yeti
-bun run yeti format schema.yeti --write
+yeti validate schema.yeti
+yeti format schema.yeti --write
 ```
 
 `validate` exits with code `3` when the schema has errors. `format --write` rewrites the file in place.
@@ -173,11 +189,11 @@ Read the full syntax reference in [Language](docs/language.md).
 | `yeti lsp`              | Start the language server on stdio                        |
 
 ```bash
-bun run yeti generate schema.yeti --dialect sqlite -o schema.sql
-bun run yeti types schema.yeti -o types.ts
-bun run yeti types schema.yeti --zod -o schemas.ts
-bun run yeti pull --dialect postgres --url postgres://user:pass@localhost/app --schema app
-bun run yeti diff old.yeti new.yeti --transaction -o 002_change.sql
+yeti generate schema.yeti --dialect sqlite -o schema.sql
+yeti types schema.yeti -o types.ts
+yeti types schema.yeti --zod -o schemas.ts
+yeti pull --dialect postgres --url postgres://user:pass@localhost/app --schema app
+yeti diff old.yeti new.yeti --transaction -o 002_change.sql
 ```
 
 Command options, exit codes, and JSON output are documented in [CLI](docs/cli.md).
@@ -199,16 +215,16 @@ Arrays are PostgreSQL-only. The other generators reject them with an error inste
 
 ```bash
 # PostgreSQL
-bun run yeti pull --dialect postgres --url postgres://user:pass@localhost/app --schema app -o schema.yeti
+yeti pull --dialect postgres --url postgres://user:pass@localhost/app --schema app -o schema.yeti
 
 # SQLite
-bun run yeti pull --dialect sqlite --path app.sqlite -o schema.yeti
+yeti pull --dialect sqlite --path app.sqlite -o schema.yeti
 
 # MySQL
-bun run yeti pull --dialect mysql --url mysql://user:pass@localhost:3306/app -o schema.yeti
+yeti pull --dialect mysql --url mysql://user:pass@localhost:3306/app -o schema.yeti
 
 # SQL Server
-bun run yeti pull --dialect mssql \
+yeti pull --dialect mssql \
   --url 'sqlserver://user:pass@localhost:1433/app?encrypt=false' \
   -o schema.yeti
 ```
@@ -218,7 +234,7 @@ Introspection recovers tables, columns, defaults, keys, indexes, foreign keys, a
 ### Diff two schemas
 
 ```bash
-bun run yeti diff old.yeti new.yeti -o 002_change.sql
+yeti diff old.yeti new.yeti -o 002_change.sql
 ```
 
 `yeti diff` refuses destructive changes unless you pass `--allow-destructive`. Renames are explicit with `@renamed_from('old_name')` on an entity or field; the differ never guesses. The output is plain SQL, ready for a DbUp-style runner.
@@ -228,8 +244,8 @@ Diff currently supports PostgreSQL and SQLite. MySQL and SQL Server can generate
 ## TypeScript and Zod
 
 ```bash
-bun run yeti types schema.yeti -o types.ts
-bun run yeti types schema.yeti --zod -o schemas.ts
+yeti types schema.yeti -o types.ts
+yeti types schema.yeti --zod -o schemas.ts
 ```
 
 ```ts
@@ -248,7 +264,7 @@ Fields are nullable by default. `!`, `@not_null`, and primary-key membership mak
 ## Editor support
 
 - **VS Code extension.** Diagnostics, completion, hover, go-to-definition, rename, document symbols, and formatting. [Install from the Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin).
-- **Language server.** `bun run yeti lsp` starts the server on stdio for any LSP client.
+- **Language server.** `yeti lsp` starts the server on stdio for any LSP client.
 - **Monaco.** `@yeti-org/monaco` exports Monarch tokens and language configuration for the [playground](https://kiranojhanp.github.io/yeti/playground/) or your own editor.
 
 See [Editor setup](docs/editor.md).
@@ -276,7 +292,6 @@ The [documentation index](docs/README.md) groups guides by task.
 - **Diff is not available for MySQL or SQL Server yet.** Generation and introspection are.
 - **SQLite cannot alter many column properties in place.** The differ reports `DIFF.SQLITE_REBUILD_REQUIRED` so you can write a table rebuild deliberately instead of running SQL that fails.
 - **Arrays are PostgreSQL-only.**
-- **The packages are not on npm yet.** Until they are, build from source.
 - **SQL Server check constraints are not turned back into Yeti enums during introspection.** Review the pulled schema before using it as a source of truth.
 
 ## Contributing

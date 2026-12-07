@@ -2,8 +2,8 @@
 
 Generate PostgreSQL DDL from a Yeti AST.
 
-Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not
-published to npm yet; build from a source checkout.
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and
+published on npm under the `@yeti-org` scope.
 
 ## Usage
 

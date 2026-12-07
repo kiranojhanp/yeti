@@ -58,7 +58,7 @@ parse. The formatter applies two spaces per level because that is easier to
 read:
 
 ```bash
-bun run yeti format schema.yeti --write
+yeti format schema.yeti --write
 ```
 
 ## Comments

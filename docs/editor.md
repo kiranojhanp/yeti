@@ -39,7 +39,7 @@ The extension starts a bundled language server. It does not need the CLI on your
 Start the server on stdio:
 
 ```bash
-bun run yeti lsp
+yeti lsp
 ```
 
 Use it from any editor that speaks the Language Server Protocol. Point the

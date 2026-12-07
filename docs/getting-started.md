@@ -1,12 +1,13 @@
 # Getting started
 
-Go from a source checkout to a generated schema, then add validation, formatting,
-type generation, introspection, and diffing. Each section stands alone.
+Go from an installed CLI (or a source checkout) to a generated schema, then add
+validation, formatting, type generation, introspection, and diffing. Each
+section stands alone.
 
 ## Contents
 
 - [Before you start](#before-you-start)
-- [Build from source](#build-from-source)
+- [Install](#install)
 - [Write a schema](#write-a-schema)
 - [Generate SQL](#generate-sql)
 - [Validate and format](#validate-and-format)
@@ -19,14 +20,35 @@ type generation, introspection, and diffing. Each section stands alone.
 
 ## Before you start
 
-Yeti is pre-1.0. The packages are not published to npm yet, so these guides use
-a source checkout. You need:
+Yeti is pre-1.0 and published on npm under the `@yeti-org` scope. Install the
+CLI, or build from a source checkout if you are working on the repo. You need:
 
-- [Bun](https://bun.sh/) 1.2 or newer for the workspace and build.
-- Node.js 18 or newer to run the built CLI and language server.
+- Node.js 18 or newer to run the CLI and language server.
+- [Bun](https://bun.sh/) 1.2 or newer only if you build from source.
 - A database only if you want to use `yeti pull` or apply generated SQL.
 
-## Build from source
+## Install
+
+```bash
+npm install -g @yeti-org/cli
+# or
+bun add -g @yeti-org/cli
+```
+
+Check the install:
+
+```bash
+yeti --version
+# 0.0.4
+```
+
+You can also run the CLI without installing it globally:
+
+```bash
+npx @yeti-org/cli --version
+```
+
+Working on Yeti itself? Build from source instead:
 
 ```bash
 git clone https://github.com/kiranojhanp/yeti.git
@@ -35,16 +57,9 @@ bun install
 bun run build
 ```
 
-`bun run yeti` is a shortcut for `node packages/cli/dist/index.js`. Check the
-build:
-
-```bash
-bun run yeti --version
-# 0.0.4
-```
-
-If you edit the TypeScript packages, run `bun run build` again before using the
-CLI. The shortcut always runs the built output.
+From a checkout, `bun run yeti` is a shortcut for
+`node packages/cli/dist/index.js`. If you edit the TypeScript packages, run
+`bun run build` again before using the CLI.
 
 ## Write a schema
 
@@ -83,27 +98,27 @@ full syntax.
 PostgreSQL is the default dialect:
 
 ```bash
-bun run yeti generate schema.yeti
+yeti generate schema.yeti
 ```
 
 Use `--dialect` for the others:
 
 ```bash
-bun run yeti generate schema.yeti --dialect mysql
-bun run yeti generate schema.yeti --dialect sqlite
-bun run yeti generate schema.yeti --dialect mssql
+yeti generate schema.yeti --dialect mysql
+yeti generate schema.yeti --dialect sqlite
+yeti generate schema.yeti --dialect mssql
 ```
 
 Write the output to a file instead of stdout:
 
 ```bash
-bun run yeti generate schema.yeti --dialect postgres -o schema.sql
+yeti generate schema.yeti --dialect postgres -o schema.sql
 ```
 
 Add a generated-by header:
 
 ```bash
-bun run yeti generate schema.yeti --header -o schema.sql
+yeti generate schema.yeti --header -o schema.sql
 ```
 
 The output is plain DDL. Apply it with `psql`, your database client, or a
@@ -112,7 +127,7 @@ migration runner.
 ## Validate and format
 
 ```bash
-bun run yeti validate schema.yeti
+yeti validate schema.yeti
 # schema.yeti: OK
 ```
 
@@ -123,13 +138,13 @@ and primary-key problems. It exits with code `3` when there are errors.
 Format the file in place:
 
 ```bash
-bun run yeti format schema.yeti --write
+yeti format schema.yeti --write
 ```
 
 Check formatting in CI without changing the file:
 
 ```bash
-bun run yeti format schema.yeti --check
+yeti format schema.yeti --check
 ```
 
 Omit both flags to print the formatted schema to stdout, or use `-o` to write it
@@ -138,7 +153,7 @@ somewhere else.
 ## Inspect the AST
 
 ```bash
-bun run yeti parse schema.yeti
+yeti parse schema.yeti
 ```
 
 The command prints the typed AST as JSON. It is useful for debugging a plugin or
@@ -168,8 +183,8 @@ building your own tooling on top of the parser:
 ## Generate TypeScript or Zod
 
 ```bash
-bun run yeti types schema.yeti -o types.ts
-bun run yeti types schema.yeti --zod -o schemas.ts
+yeti types schema.yeti -o types.ts
+yeti types schema.yeti --zod -o schemas.ts
 ```
 
 `types` writes interfaces and string-union enums. `--zod` writes Zod schemas and
@@ -180,20 +195,20 @@ primary key. See [TypeScript and Zod](typescript.md).
 
 ```bash
 # PostgreSQL
-bun run yeti pull --dialect postgres \
+yeti pull --dialect postgres \
   --url postgres://user:pass@localhost/app \
   --schema app \
   -o schema.yeti
 
 # SQLite
-bun run yeti pull --dialect sqlite --path app.sqlite -o schema.yeti
+yeti pull --dialect sqlite --path app.sqlite -o schema.yeti
 ```
 
 MySQL and SQL Server use `--url` as well:
 
 ```bash
-bun run yeti pull --dialect mysql --url mysql://user:pass@localhost:3306/app -o schema.yeti
-bun run yeti pull --dialect mssql \
+yeti pull --dialect mysql --url mysql://user:pass@localhost:3306/app -o schema.yeti
+yeti pull --dialect mssql \
   --url 'sqlserver://user:pass@localhost:1433/app?encrypt=false' \
   -o schema.yeti
 ```
@@ -207,7 +222,7 @@ source of truth: some database details do not survive the round trip. See
 Commit or save the old schema, edit the new one, then run:
 
 ```bash
-bun run yeti diff old.yeti new.yeti
+yeti diff old.yeti new.yeti
 ```
 
 ```sql
@@ -217,13 +232,13 @@ ALTER TABLE "app"."posts" ADD COLUMN "summary" TEXT;
 Write the SQL to a file for your migration runner:
 
 ```bash
-bun run yeti diff old.yeti new.yeti -o 002_add_summary.sql
+yeti diff old.yeti new.yeti -o 002_add_summary.sql
 ```
 
 Destructive changes are refused by default:
 
 ```bash
-bun run yeti diff old.yeti new.yeti --allow-destructive
+yeti diff old.yeti new.yeti --allow-destructive
 ```
 
 Renames are explicit. Add `@renamed_from('old_name')` to the new entity or field
@@ -236,7 +251,7 @@ so the differ emits a rename instead of a drop and create. See
   and see SQL for all four dialects in the browser.
 - [VS Code extension](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin)
   — diagnostics, completion, hover, go-to-definition, rename, and formatting.
-- `bun run yeti lsp` — start the language server for another editor.
+- `yeti lsp` — start the language server for another editor.
 
 See [Editor setup](editor.md).
 

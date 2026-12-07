@@ -387,7 +387,7 @@ export const faqSectionContent = {
     {
       question: "Can I use Yeti without VS Code?",
       answer:
-        "Yes. The editor extension is optional. The CLI, parser, generators, and language server work without it. The packages live in the GitHub repo and are not published to npm yet, so build from source.",
+        "Yes. The editor extension is optional. The CLI, parser, generators, and language server work without it. They are published on npm under the `@yeti-org` scope, and the source lives on GitHub.",
     },
     {
       question: "Who maintains this?",

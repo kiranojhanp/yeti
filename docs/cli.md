@@ -22,28 +22,23 @@ your application.
 
 ## Run the CLI
 
-The packages are not on npm yet. Build from a source checkout:
+Install the CLI globally:
 
 ```bash
-git clone https://github.com/kiranojhanp/yeti.git
-cd yeti
-bun install
-bun run build
+npm install -g @yeti-org/cli
+# or
+bun add -g @yeti-org/cli
 ```
 
-Then use the shortcut:
+You can also run it without installing:
 
 ```bash
-bun run yeti --help
-bun run yeti --version
+npx @yeti-org/cli --help
+npx @yeti-org/cli --version
 ```
 
-`bun run yeti` runs `node packages/cli/dist/index.js`. You can run that file
-directly, or install the built package globally with your package manager once
-you have built it.
-
-The examples below use `yeti` for brevity. From the repo, prefix commands with
-`bun run`, for example `bun run yeti generate schema.yeti`.
+The examples below use `yeti` for brevity. From a source checkout, use
+`bun run yeti` instead, for example `bun run yeti generate schema.yeti`.
 
 ## Exit codes
 

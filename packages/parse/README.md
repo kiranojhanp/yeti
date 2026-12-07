@@ -3,8 +3,8 @@
 Turn `.yeti` schema text into a typed AST. The parser keeps going after a
 syntax error and reports every error with a line and column.
 
-Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and not
-published to npm yet; build from a source checkout.
+Part of the [Yeti](../../README.md) ecosystem. The packages are pre-1.0 and
+published on npm under the `@yeti-org` scope.
 
 ## Usage
 
