@@ -6,6 +6,7 @@ import type {
   Enum,
   Field,
   Namespace,
+  RelationInfo,
   View,
 } from "@yeti/parse";
 import {
@@ -17,7 +18,6 @@ import {
   getCompositeForeignKeys,
   getEntityAttributes,
   getEnumPhysicalValues,
-  getRelationForField,
   parseIndexColumns,
   resolveTypeAliases,
   splitAttributeParams,
@@ -36,6 +36,12 @@ export abstract class BaseSQLGenerator {
   protected compositeTypes: Map<string, CompositeType> = new Map();
   protected relations: Set<Field> = new Set();
   protected entityIndex: Map<string, Map<string, Entity>> = new Map();
+  private relationCache = new WeakMap<Namespace, Map<Field, RelationInfo>>();
+  private relationFromCache = new WeakMap<Entity, Map<string, RelationInfo>>();
+  private fieldIndexCache = new WeakMap<Entity, Map<string, Field>>();
+  private physicalTableCache = new WeakMap<Entity, string>();
+  private physicalFieldCache = new WeakMap<Field, string>();
+  private currentRelations: Map<Field, RelationInfo> = new Map();
 
   constructor(
     protected readonly dialect: SQLDialect,
@@ -44,6 +50,12 @@ export abstract class BaseSQLGenerator {
 
   // --- Public API ---
   public generateSQL(ast: Namespace[]): string {
+    this.relationCache = new WeakMap();
+    this.relationFromCache = new WeakMap();
+    this.fieldIndexCache = new WeakMap();
+    this.physicalTableCache = new WeakMap();
+    this.physicalFieldCache = new WeakMap();
+
     const expanded = resolveTypeAliases(
       expandManyToMany(expandRefs(expandPartials(ast).ast).ast).ast
     ).ast;
@@ -228,16 +240,17 @@ export abstract class BaseSQLGenerator {
       .get(targetNamespace)
       ?.get(foreignKey.targetTable);
 
+    const localFields = this.fieldsByName(entity);
+    const targetFields = targetEntity
+      ? this.fieldsByName(targetEntity)
+      : undefined;
+
     const localColumns = foreignKey.localColumns.map((column) => {
-      const field = entity.fields.find(
-        (candidate) => candidate.name === column
-      );
+      const field = localFields.get(column);
       return field ? this.physicalFieldName(field) : column;
     });
     const targetColumns = foreignKey.targetColumns.map((column) => {
-      const field = targetEntity?.fields.find(
-        (candidate) => candidate.name === column
-      );
+      const field = targetFields?.get(column);
       return field ? this.physicalFieldName(field) : column;
     });
     const constraintName =
@@ -335,17 +348,26 @@ export abstract class BaseSQLGenerator {
 
   // --- Name helpers ---
   protected physicalTableName(entity: Entity): string {
-    return (
-      this.getAttributeParam(getEntityAttributes(entity), "map") ?? entity.name
-    );
+    const cached = this.physicalTableCache.get(entity);
+    if (cached !== undefined) return cached;
+
+    const name =
+      this.getAttributeParam(getEntityAttributes(entity), "map") ?? entity.name;
+    this.physicalTableCache.set(entity, name);
+    return name;
   }
 
   protected physicalFieldName(field: Field): string {
-    return this.getAttributeParam(field.attributes, "map") ?? field.name;
+    const cached = this.physicalFieldCache.get(field);
+    if (cached !== undefined) return cached;
+
+    const name = this.getAttributeParam(field.attributes, "map") ?? field.name;
+    this.physicalFieldCache.set(field, name);
+    return name;
   }
 
   protected resolvePhysicalFieldName(entity: Entity, name: string): string {
-    const field = entity.fields.find((candidate) => candidate.name === name);
+    const field = this.fieldsByName(entity).get(name);
     return field ? this.physicalFieldName(field) : name;
   }
 
@@ -362,9 +384,7 @@ export abstract class BaseSQLGenerator {
       return { table: targetTable, column: targetColumn };
     }
 
-    const targetField = targetEntity.fields.find(
-      (candidate) => candidate.name === targetColumn
-    );
+    const targetField = this.fieldsByName(targetEntity).get(targetColumn);
 
     return {
       table: this.physicalTableName(targetEntity),
@@ -459,7 +479,39 @@ export abstract class BaseSQLGenerator {
       this.enums.set(enum_.name.toLowerCase(), enum_);
     });
     this.compositeTypes = collectCompositeTypes(namespace);
-    this.relations = new Set(analyzeRelations(namespace).keys());
+    this.currentRelations = this.relationMap(namespace);
+    this.relations = new Set(this.currentRelations.keys());
+  }
+
+  private relationMap(namespace: Namespace): Map<Field, RelationInfo> {
+    let relations = this.relationCache.get(namespace);
+    if (!relations) {
+      relations = analyzeRelations(namespace);
+      this.relationCache.set(namespace, relations);
+    }
+    return relations;
+  }
+
+  private relationFrom(entity: Entity): Map<string, RelationInfo> {
+    let relations = this.relationFromCache.get(entity);
+    if (relations) return relations;
+
+    relations = new Map();
+    for (const field of entity.fields) {
+      const relation = this.currentRelations.get(field);
+      if (relation?.from) relations.set(relation.from, relation);
+    }
+    this.relationFromCache.set(entity, relations);
+    return relations;
+  }
+
+  private fieldsByName(entity: Entity): Map<string, Field> {
+    let fields = this.fieldIndexCache.get(entity);
+    if (!fields) {
+      fields = new Map(entity.fields.map((field) => [field.name, field]));
+      this.fieldIndexCache.set(entity, fields);
+    }
+    return fields;
   }
 
   private generateCompositeTypeStatements(namespace: Namespace): string[] {
@@ -612,7 +664,7 @@ export abstract class BaseSQLGenerator {
     );
 
     const options = this.parseAttributeOptions(params);
-    const relation = getRelationForField(entity, field.name);
+    const relation = this.relationFrom(entity).get(field.name);
     const constraintName =
       relation?.map ??
       options.get("map") ??

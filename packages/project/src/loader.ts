@@ -24,6 +24,7 @@ export function loadProject(entryFile: string): ProjectResult {
   const namespaces = new Map<string, Namespace>();
   const visited = new Set<string>();
   const stack: string[] = [];
+  const stackSet = new Set<string>();
 
   const load = (file: string): void => {
     const resolved = resolveFile(file);
@@ -37,7 +38,7 @@ export function loadProject(entryFile: string): ProjectResult {
       return;
     }
 
-    if (stack.includes(resolved)) {
+    if (stackSet.has(resolved)) {
       errors.push({
         message: `Import cycle: ${[...stack, resolved].join(" -> ")}`,
         severity: "error",
@@ -49,6 +50,7 @@ export function loadProject(entryFile: string): ProjectResult {
     if (visited.has(resolved)) return;
     visited.add(resolved);
     stack.push(resolved);
+    stackSet.add(resolved);
 
     let source: string;
     try {
@@ -62,6 +64,7 @@ export function loadProject(entryFile: string): ProjectResult {
         code: "PROJECT.READ_ERROR",
       });
       stack.pop();
+      stackSet.delete(resolved);
       return;
     }
 
@@ -119,6 +122,7 @@ export function loadProject(entryFile: string): ProjectResult {
     }
 
     stack.pop();
+    stackSet.delete(resolved);
   };
 
   load(entryFile);
@@ -179,10 +183,7 @@ function annotateAttributes(
   }
 }
 
-function annotateLocation(
-  location: Location | undefined,
-  file: string
-): void {
+function annotateLocation(location: Location | undefined, file: string): void {
   if (location) {
     location.file = file;
   }

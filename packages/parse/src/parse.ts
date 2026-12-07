@@ -1322,6 +1322,8 @@ function attachComments(
     (a, b) => a.startLine - b.startLine || a.startColumn - b.startColumn
   );
 
+  const inlineIndex = buildInlineIndex(targets);
+
   for (const token of tokens) {
     const isDoc = token.image.startsWith("///");
     const comment: CommentNode = {
@@ -1331,21 +1333,22 @@ function attachComments(
       loc: tokenLocation(token),
     };
     const line = token.startLine ?? 0;
+    const inline = isInlineComment(token, lines);
 
-    if (isDoc && !isInlineComment(token, lines)) {
-      const next = targets.find((target) => target.startLine > line);
+    if (isDoc && !inline) {
+      const next = findNextTarget(targets, line);
       if (next?.doc) {
         next.doc(comment);
         continue;
       }
     }
 
-    if (isInlineComment(token, lines)) {
-      findInlineTarget(targets, token)?.inline(comment);
+    if (inline) {
+      findInlineTarget(inlineIndex, token)?.inline(comment);
       continue;
     }
 
-    const next = targets.find((target) => target.startLine > line);
+    const next = findNextTarget(targets, line);
 
     if (next) {
       next.leading(comment);
@@ -1358,6 +1361,69 @@ function attachComments(
       namespace.trailingComments.push(comment);
     }
   }
+}
+
+/**
+ * First target whose line starts after `line`. `targets` is already sorted by
+ * start line, so this is a binary search instead of a scan per comment.
+ */
+function findNextTarget(
+  targets: CommentTarget[],
+  line: number
+): CommentTarget | undefined {
+  let low = 0;
+  let high = targets.length;
+
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (targets[middle]!.startLine <= line) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+
+  return targets[low];
+}
+
+interface InlineIndex {
+  trailingByLine: Map<number, CommentTarget[]>;
+  headersByLine: Map<number, CommentTarget[]>;
+}
+
+function buildInlineIndex(targets: CommentTarget[]): InlineIndex {
+  const trailingByLine = new Map<number, CommentTarget[]>();
+  const headersByLine = new Map<number, CommentTarget[]>();
+
+  for (const target of targets) {
+    if (target.kind === "field" || target.kind === "enumValue") {
+      const list = trailingByLine.get(target.endLine);
+      if (list) list.push(target);
+      else trailingByLine.set(target.endLine, [target]);
+    }
+
+    if (
+      target.kind === "namespace" ||
+      target.kind === "entity" ||
+      target.kind === "enum" ||
+      target.kind === "partial" ||
+      target.kind === "type" ||
+      target.kind === "view"
+    ) {
+      const list = headersByLine.get(target.startLine);
+      if (list) list.push(target);
+      else headersByLine.set(target.startLine, [target]);
+    }
+  }
+
+  for (const list of trailingByLine.values()) {
+    list.sort((a, b) => b.endColumn - a.endColumn);
+  }
+  for (const list of headersByLine.values()) {
+    list.sort((a, b) => b.startColumn - a.startColumn);
+  }
+
+  return { trailingByLine, headersByLine };
 }
 
 function namespaceTarget(namespace: Namespace): CommentTarget {
@@ -1597,38 +1663,27 @@ function enumValueTarget(
 }
 
 function findInlineTarget(
-  targets: CommentTarget[],
+  index: InlineIndex,
   token: IToken
 ): CommentTarget | undefined {
   const line = token.startLine ?? 0;
   const column = token.startColumn ?? 0;
 
-  const trailing = targets
-    .filter(
-      (target) =>
-        target.endLine === line &&
-        target.endColumn <= column &&
-        (target.kind === "field" || target.kind === "enumValue")
-    )
-    .sort((a, b) => b.endColumn - a.endColumn);
+  const trailing = index.trailingByLine.get(line);
+  if (trailing) {
+    for (const target of trailing) {
+      if (target.endColumn <= column) return target;
+    }
+  }
 
-  if (trailing[0]) return trailing[0];
+  const headers = index.headersByLine.get(line);
+  if (headers) {
+    for (const target of headers) {
+      if (target.startColumn < column) return target;
+    }
+  }
 
-  const headers = targets
-    .filter(
-      (target) =>
-        target.startLine === line &&
-        target.startColumn < column &&
-        (target.kind === "namespace" ||
-          target.kind === "entity" ||
-          target.kind === "enum" ||
-          target.kind === "partial" ||
-          target.kind === "type" ||
-          target.kind === "view")
-    )
-    .sort((a, b) => b.startColumn - a.startColumn);
-
-  return headers[0];
+  return undefined;
 }
 
 function isInlineComment(token: IToken, lines: string[]): boolean {

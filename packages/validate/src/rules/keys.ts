@@ -1,8 +1,15 @@
 import type { Namespace } from "@yeti/parse";
 import { analyzeRelations, getEntityAttributes } from "@yeti/parse";
-import { diagnostic, type Diagnostic } from "../utils";
+import {
+  diagnostic,
+  type Diagnostic,
+  type RelationIndexByNamespace,
+} from "../utils";
 
-export function validateKeys(ast: Namespace[]): Diagnostic[] {
+export function validateKeys(
+  ast: Namespace[],
+  relationIndex?: RelationIndexByNamespace
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
@@ -24,7 +31,7 @@ export function validateKeys(ast: Namespace[]): Diagnostic[] {
       );
     }
 
-    const relations = analyzeRelations(ns);
+    const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
 
     for (const entity of ns.entities) {
       const persisted = entity.fields.filter((field) => !relations.has(field));

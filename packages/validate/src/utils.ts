@@ -1,4 +1,10 @@
-import type { Location, Namespace, YetiError } from "@yeti/parse";
+import type {
+  Field,
+  Location,
+  Namespace,
+  RelationInfo,
+  YetiError,
+} from "@yeti/parse";
 
 export interface Diagnostic extends YetiError {
   quickFix?: {
@@ -6,6 +12,12 @@ export interface Diagnostic extends YetiError {
     replacement: string;
   };
 }
+
+/**
+ * Relation analysis for every namespace in one validation run. Building this
+ * once avoids re-scanning the whole AST for each rule and each entity.
+ */
+export type RelationIndexByNamespace = Map<Namespace, Map<Field, RelationInfo>>;
 
 export const KNOWN_ATTRIBUTES = new Set([
   "pk",

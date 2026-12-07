@@ -103,10 +103,14 @@ export function buildEntity(input: BuildEntityInput): Entity {
       .filter((columns) => columns.length === 1)
       .map((columns) => columns[0])
   );
+  const primaryKeySet = new Set(input.primaryKey);
+  const foreignKeyByColumn = new Map(
+    input.foreignKeys.map((foreignKey) => [foreignKey.column, foreignKey])
+  );
 
   for (const column of input.columns) {
     const field = column.field;
-    const isPrimaryKey = input.primaryKey.includes(column.name);
+    const isPrimaryKey = primaryKeySet.has(column.name);
 
     if (isPrimaryKey && !compositePrimaryKey) {
       field.attributes.push({ name: "pk", params: [] });
@@ -120,9 +124,7 @@ export function buildEntity(input: BuildEntityInput): Entity {
       field.attributes.push({ name: "index", params: [] });
     }
 
-    const foreignKey = input.foreignKeys.find(
-      (candidate) => candidate.column === column.name
-    );
+    const foreignKey = foreignKeyByColumn.get(column.name);
     if (foreignKey) {
       field.attributes.push({
         name: "fk",

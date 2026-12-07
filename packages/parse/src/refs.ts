@@ -35,10 +35,24 @@ export function expandRefs(ast: Namespace[]): {
   errors: YetiError[];
 } {
   const errors: YetiError[] = [];
+
+  if (!ast.some((namespace) => (namespace.refs?.length ?? 0) > 0)) {
+    return { ast, errors };
+  }
+
   const namespaces = ast.map((namespace) => cloneNamespace(namespace));
   const byName = new Map(
     namespaces.map((namespace) => [namespace.name, namespace])
   );
+  const entityIndex = new Map<string, Map<string, Entity>>();
+  for (const namespace of namespaces) {
+    const entities = new Map<string, Entity>();
+    for (const entity of namespace.entities) {
+      if (!entities.has(entity.name)) entities.set(entity.name, entity);
+    }
+    entityIndex.set(namespace.name, entities);
+  }
+  const fieldIndex = new WeakMap<Entity, Map<string, Field>>();
   const relations = new Map(
     namespaces.map((namespace) => [namespace.name, analyzeRelations(namespace)])
   );
@@ -64,6 +78,8 @@ export function expandRefs(ast: Namespace[]): {
         ref.left,
         namespace,
         byName,
+        entityIndex,
+        fieldIndex,
         relations,
         errors
       );
@@ -71,6 +87,8 @@ export function expandRefs(ast: Namespace[]): {
         ref.right,
         namespace,
         byName,
+        entityIndex,
+        fieldIndex,
         relations,
         errors
       );
@@ -139,6 +157,8 @@ function resolveEndpoint(
   endpoint: RefEndpoint,
   current: Namespace,
   namespaces: Map<string, Namespace>,
+  entityIndex: Map<string, Map<string, Entity>>,
+  fieldIndex: WeakMap<Entity, Map<string, Field>>,
   relations: Map<string, Map<Field, unknown>>,
   errors: YetiError[]
 ): ResolvedEndpoint | undefined {
@@ -156,9 +176,7 @@ function resolveEndpoint(
     return undefined;
   }
 
-  const entity = namespace.entities.find(
-    (candidate) => candidate.name === endpoint.table
-  );
+  const entity = entityIndex.get(namespace.name)?.get(endpoint.table);
   if (!entity) {
     errors.push({
       message: `Ref endpoint references unknown table "${endpoint.table}" in namespace "${namespace.name}"`,
@@ -170,14 +188,12 @@ function resolveEndpoint(
   }
 
   const relationFields = relations.get(namespace.name);
+  const fields = fieldMapFor(entity, fieldIndex);
   const columns: Field[] = [];
 
   for (const column of endpoint.columns) {
-    const field = entity.fields.find(
-      (candidate) =>
-        candidate.name === column && !relationFields?.has(candidate)
-    );
-    if (!field) {
+    const field = fields.get(column);
+    if (!field || relationFields?.has(field)) {
       errors.push({
         message: `Ref endpoint references unknown column "${endpoint.table}.${column}"`,
         severity: "error",
@@ -190,6 +206,18 @@ function resolveEndpoint(
   }
 
   return { namespace, entity, columns, raw: endpoint };
+}
+
+function fieldMapFor(
+  entity: Entity,
+  cache: WeakMap<Entity, Map<string, Field>>
+): Map<string, Field> {
+  let fields = cache.get(entity);
+  if (!fields) {
+    fields = new Map(entity.fields.map((field) => [field.name, field]));
+    cache.set(entity, fields);
+  }
+  return fields;
 }
 
 function refOptions(ref: Ref): RefOptions {

@@ -512,8 +512,15 @@ function renderDefault(value: string, kind?: AttributeParamKind): string {
   return quoteString(value);
 }
 
+const priorityCache = new WeakMap<string[], Map<string, number>>();
+const primaryKeyCache = new WeakMap<Entity, Set<string>>();
+
 function sortAttributes(attributes: Attribute[], order: string[]): Attribute[] {
-  const priorities = new Map(order.map((name, index) => [name, index]));
+  let priorities = priorityCache.get(order);
+  if (!priorities) {
+    priorities = new Map(order.map((name, index) => [name, index]));
+    priorityCache.set(order, priorities);
+  }
 
   return [...attributes].sort((a, b) => {
     const left = priorities.get(a.name.toLowerCase()) ?? 999;
@@ -529,11 +536,17 @@ function isPrimaryKeyField(entity: Entity, field: Field): boolean {
     return true;
   }
 
-  return (entity.attributes ?? []).some(
-    (attribute) =>
-      attribute.name.toLowerCase() === "primary_key" &&
-      attribute.params.includes(field.name)
-  );
+  let composite = primaryKeyCache.get(entity);
+  if (!composite) {
+    composite = new Set();
+    for (const attribute of entity.attributes ?? []) {
+      if (attribute.name.toLowerCase() !== "primary_key") continue;
+      for (const name of attribute.params) composite.add(name);
+    }
+    primaryKeyCache.set(entity, composite);
+  }
+
+  return composite.has(field.name);
 }
 
 function renderComments(

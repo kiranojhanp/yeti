@@ -90,21 +90,31 @@ export function introspectSQLite(
     );
   }
 
+  const pkColumnsByTable = new Map<string, string[]>();
+  for (const table of tables) {
+    const columns = tableInfo.get(table.name) ?? [];
+    pkColumnsByTable.set(
+      table.name,
+      columns
+        .filter((column) => column.pk > 0)
+        .sort((a, b) => a.pk - b.pk)
+        .map((column) => column.name)
+    );
+  }
+
   const entities: Entity[] = [];
   const backRelations: ForeignKeyRelation[] = [];
 
   for (const table of tables) {
     const columns = tableInfo.get(table.name) ?? [];
-    const pkColumns = columns
-      .filter((column) => column.pk > 0)
-      .sort((a, b) => a.pk - b.pk)
-      .map((column) => column.name);
+    const pkColumns = pkColumnsByTable.get(table.name) ?? [];
     const compositePrimaryKey = pkColumns.length > 1;
     const autoIncrement = /AUTOINCREMENT/i.test(table.sql ?? "");
 
     const fields = columns.map((column) =>
       buildField(column, pkColumns, compositePrimaryKey, autoIncrement)
     );
+    const fieldByName = new Map(fields.map((field) => [field.name, field]));
 
     const entityAttributes: Attribute[] = [];
     if (compositePrimaryKey) {
@@ -133,9 +143,7 @@ export function introspectSQLite(
       if (isUnique) {
         if (indexColumns.length === 1) {
           if (pkColumns.includes(indexColumns[0])) continue;
-          const field = fields.find(
-            (candidate) => candidate.name === indexColumns[0]
-          );
+          const field = fieldByName.get(indexColumns[0]);
           if (
             field &&
             !field.attributes.some((attribute) => attribute.name === "unique")
@@ -149,9 +157,7 @@ export function introspectSQLite(
           });
         }
       } else if (indexColumns.length === 1) {
-        const field = fields.find(
-          (candidate) => candidate.name === indexColumns[0]
-        );
+        const field = fieldByName.get(indexColumns[0]);
         if (
           field &&
           !field.attributes.some((attribute) => attribute.name === "index")
@@ -178,11 +184,7 @@ export function introspectSQLite(
         const localColumns = ordered.map((row) => row.from);
         const targetColumns = ordered.map((row) => {
           if (row.to) return row.to;
-          const columns = tableInfo.get(row.table) ?? [];
-          const primaryKeys = columns
-            .filter((column) => column.pk > 0)
-            .sort((a, b) => a.pk - b.pk)
-            .map((column) => column.name);
+          const primaryKeys = pkColumnsByTable.get(row.table) ?? [];
           return primaryKeys[0] ?? row.from;
         });
 
@@ -212,13 +214,10 @@ export function introspectSQLite(
 
       const foreignKey = rows[0];
       if (!foreignKey) continue;
-      const targetColumns = tableInfo.get(foreignKey.table) ?? [];
-      const targetPrimaryKeys = targetColumns.filter((column) => column.pk > 0);
+      const targetPrimaryKeys = pkColumnsByTable.get(foreignKey.table) ?? [];
       const targetColumn =
         foreignKey.to ??
-        (targetPrimaryKeys.length === 1
-          ? targetPrimaryKeys[0]?.name
-          : undefined);
+        (targetPrimaryKeys.length === 1 ? targetPrimaryKeys[0] : undefined);
 
       if (!targetColumn) continue;
 
@@ -230,9 +229,7 @@ export function introspectSQLite(
         options.push(`onUpdate: ${normalizeRule(foreignKey.on_update)}`);
       }
 
-      const field = fields.find(
-        (candidate) => candidate.name === foreignKey.from
-      );
+      const field = fieldByName.get(foreignKey.from);
       if (field) {
         field.attributes.push({
           name: "fk",

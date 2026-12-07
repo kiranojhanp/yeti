@@ -6,7 +6,12 @@ import {
   parseIndexColumns,
   splitAttributeParams,
 } from "@yeti/parse";
-import { diagnostic, KNOWN_ATTRIBUTES, type Diagnostic } from "../utils";
+import {
+  diagnostic,
+  KNOWN_ATTRIBUTES,
+  type Diagnostic,
+  type RelationIndexByNamespace,
+} from "../utils";
 
 const FIELD_ONLY = new Set([
   "pk",
@@ -129,16 +134,20 @@ const INDEX_OPTIONS = new Set([
 const INDEX_TYPES = new Set(["btree", "hash", "gin", "gist", "spgist", "brin"]);
 const SORT_ORDERS = new Set(["asc", "desc"]);
 
-export function validateAttributes(ast: Namespace[]): Diagnostic[] {
+export function validateAttributes(
+  ast: Namespace[],
+  relationIndex?: RelationIndexByNamespace
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
-    const relations = analyzeRelations(ns);
+    const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
 
     for (const entity of ns.entities) {
-      validateEntityAttributes(entity, relations, diagnostics);
+      const fields = new Map(entity.fields.map((field) => [field.name, field]));
+      validateEntityAttributes(entity, relations, diagnostics, fields);
       for (const field of entity.fields) {
-        validateFieldAttributes(entity, field, diagnostics);
+        validateFieldAttributes(entity, field, diagnostics, fields);
       }
     }
 
@@ -235,7 +244,8 @@ function validateEnumMemberAttribute(
 function validateEntityAttributes(
   entity: Entity,
   relations: Map<Field, unknown>,
-  diagnostics: Diagnostic[]
+  diagnostics: Diagnostic[],
+  fields: Map<string, Field>
 ): void {
   for (const attr of getEntityAttributes(entity)) {
     const name = attr.name.toLowerCase();
@@ -284,7 +294,8 @@ function validateEntityAttributes(
         name,
         positional,
         relations,
-        diagnostics
+        diagnostics,
+        fields
       );
       validateConstraintOptions(
         attr,
@@ -295,13 +306,13 @@ function validateEntityAttributes(
     }
 
     if (name === "index") {
-      validateIndexColumns(entity, attr, relations, diagnostics);
+      validateIndexColumns(entity, attr, relations, diagnostics, fields);
       validateConstraintOptions(
         attr,
         INDEX_OPTIONS,
         `entity "${entity.name}"`,
         diagnostics,
-        indexModifierKeys(entity, attr)
+        indexModifierKeys(entity, attr, fields)
       );
     }
 
@@ -364,7 +375,8 @@ function validateEntityAttributes(
 function validateFieldAttributes(
   entity: Entity,
   field: Field,
-  diagnostics: Diagnostic[]
+  diagnostics: Diagnostic[],
+  fields: Map<string, Field>
 ): void {
   for (const attr of field.attributes) {
     const name = attr.name.toLowerCase();
@@ -507,7 +519,7 @@ function validateFieldAttributes(
         INDEX_OPTIONS,
         `field "${entity.name}.${field.name}"`,
         diagnostics,
-        indexModifierKeys(entity, attr)
+        indexModifierKeys(entity, attr, fields)
       );
     }
 
@@ -669,14 +681,14 @@ function validateConstraintOptions(
   }
 }
 
-function indexModifierKeys(entity: Entity, attr: Attribute): Set<string> {
+function indexModifierKeys(
+  entity: Entity,
+  attr: Attribute,
+  fields: Map<string, Field>
+): Set<string> {
   return new Set(
     parseIndexColumns(attr)
-      .filter(
-        (column) =>
-          !column.expression &&
-          entity.fields.some((field) => field.name === column.name)
-      )
+      .filter((column) => !column.expression && fields.has(column.name))
       .map((column) => column.name.toLowerCase())
   );
 }
@@ -685,7 +697,8 @@ function validateIndexColumns(
   entity: Entity,
   attr: Attribute,
   relations: Map<Field, unknown>,
-  diagnostics: Diagnostic[]
+  diagnostics: Diagnostic[],
+  fields: Map<string, Field>
 ): void {
   const columns = parseIndexColumns(attr);
 
@@ -716,9 +729,7 @@ function validateIndexColumns(
       continue;
     }
 
-    const field = entity.fields.find(
-      (candidate) => candidate.name === column.name
-    );
+    const field = fields.get(column.name);
 
     if (!field) {
       // A `column: sort` modifier on an unknown name is reported as an
@@ -775,7 +786,8 @@ function validateColumnList(
   name: string,
   columns: string[],
   relations: Map<Field, unknown>,
-  diagnostics: Diagnostic[]
+  diagnostics: Diagnostic[],
+  fields: Map<string, Field>
 ): void {
   if (columns.length === 0) {
     diagnostics.push(
@@ -790,7 +802,7 @@ function validateColumnList(
   }
 
   for (const column of columns) {
-    const field = entity.fields.find((candidate) => candidate.name === column);
+    const field = fields.get(column);
 
     if (!field) {
       diagnostics.push(

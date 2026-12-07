@@ -12,6 +12,7 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { formatSource } from "@yeti/format";
 import { YetiParser } from "@yeti/parse";
+import type { Namespace } from "@yeti/parse";
 import { validate } from "@yeti/validate";
 import { getCompletions } from "./completion";
 import { toLspDiagnostics } from "./diagnostics";
@@ -28,6 +29,53 @@ export function startServer(
   connection: Connection = createConnection(ProposedFeatures.all)
 ): Connection {
   const documents = new TextDocuments(TextDocument);
+  const documentCache = new Map<
+    string,
+    {
+      version: number;
+      ast: Namespace[];
+      errors: ReturnType<YetiParser["parse"]>["errors"];
+      symbols: YetiSymbol[];
+    }
+  >();
+  const validationTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const VALIDATION_DEBOUNCE_MS = 150;
+
+  const parsedDocument = (document: TextDocument) => {
+    const cached = documentCache.get(document.uri);
+    if (cached && cached.version === document.version) return cached;
+
+    const parsed = new YetiParser(document.getText()).parse();
+    const state = {
+      version: document.version,
+      ast: parsed.ast,
+      errors: parsed.errors,
+      symbols: collectSymbols(parsed.ast),
+    };
+    documentCache.set(document.uri, state);
+    return state;
+  };
+
+  const validateDocument = (document: TextDocument): void => {
+    const state = parsedDocument(document);
+    const diagnostics = [...state.errors, ...validate(state.ast)];
+    connection.sendDiagnostics({
+      uri: document.uri,
+      diagnostics: toLspDiagnostics(diagnostics),
+    });
+  };
+
+  const scheduleValidation = (document: TextDocument): void => {
+    const existing = validationTimers.get(document.uri);
+    if (existing) clearTimeout(existing);
+    validationTimers.set(
+      document.uri,
+      setTimeout(() => {
+        validationTimers.delete(document.uri);
+        validateDocument(document);
+      }, VALIDATION_DEBOUNCE_MS)
+    );
+  };
 
   connection.onInitialize((): InitializeResult => {
     return {
@@ -45,18 +93,13 @@ export function startServer(
     };
   });
 
-  const validateDocument = (document: TextDocument): void => {
-    const { ast, errors } = new YetiParser(document.getText()).parse();
-    const diagnostics = [...errors, ...validate(ast)];
-    connection.sendDiagnostics({
-      uri: document.uri,
-      diagnostics: toLspDiagnostics(diagnostics),
-    });
-  };
-
   documents.onDidOpen((event) => validateDocument(event.document));
-  documents.onDidChangeContent((event) => validateDocument(event.document));
+  documents.onDidChangeContent((event) => scheduleValidation(event.document));
   documents.onDidClose((event) => {
+    const timer = validationTimers.get(event.document.uri);
+    if (timer) clearTimeout(timer);
+    validationTimers.delete(event.document.uri);
+    documentCache.delete(event.document.uri);
     connection.sendDiagnostics({
       uri: event.document.uri,
       diagnostics: [],
@@ -88,7 +131,8 @@ export function startServer(
     return getCompletions(
       document.getText(),
       params.position.line,
-      params.position.character
+      params.position.character,
+      parsedDocument(document).ast
     );
   });
 
@@ -100,8 +144,7 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    const parsed = new YetiParser(text).parse();
-    const symbols = collectSymbols(parsed.ast);
+    const symbols = parsedDocument(document).symbols;
     const symbol =
       findSymbolByName(symbols, word.word) ??
       findSymbolAt(
@@ -128,8 +171,10 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    const parsed = new YetiParser(text).parse();
-    const symbol = findSymbolByName(collectSymbols(parsed.ast), word.word);
+    const symbol = findSymbolByName(
+      parsedDocument(document).symbols,
+      word.word
+    );
 
     if (!symbol?.loc) return null;
 
@@ -147,8 +192,7 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    const parsed = new YetiParser(text).parse();
-    if (!findSymbolByName(collectSymbols(parsed.ast), word.word)) {
+    if (!findSymbolByName(parsedDocument(document).symbols, word.word)) {
       return null;
     }
 
@@ -169,8 +213,7 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    const parsed = new YetiParser(text).parse();
-    if (!findSymbolByName(collectSymbols(parsed.ast), word.word)) {
+    if (!findSymbolByName(parsedDocument(document).symbols, word.word)) {
       return null;
     }
 
@@ -199,10 +242,8 @@ export function startServer(
     const document = documents.get(params.textDocument.uri);
     if (!document) return null;
 
-    const parsed = new YetiParser(document.getText()).parse();
-
-    return collectSymbols(parsed.ast)
-      .filter((symbol) => symbol.loc)
+    return parsedDocument(document)
+      .symbols.filter((symbol) => symbol.loc)
       .map(
         (symbol): SymbolInformation => ({
           name: symbol.name,

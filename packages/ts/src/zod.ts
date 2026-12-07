@@ -102,6 +102,8 @@ export function generateZod(
   }
 
   for (const namespace of ast) {
+    const relations = analyzeRelations(namespace);
+
     for (const entity of namespace.entities) {
       const name =
         names.entities.get(`${namespace.name}.${entity.name}`) ??
@@ -115,7 +117,6 @@ export function generateZod(
       lines.push(`export const ${name} = z.object({`);
 
       const includeRelations = options.relations ?? false;
-      const relations = analyzeRelations(namespace);
 
       for (const field of entity.fields) {
         if (relations.has(field)) continue;

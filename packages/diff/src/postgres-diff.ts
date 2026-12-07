@@ -1,11 +1,17 @@
-import type { Attribute, Entity, Enum, Field, Namespace } from "@yeti/parse";
+import type {
+  Attribute,
+  Entity,
+  Enum,
+  Field,
+  Namespace,
+  RelationInfo,
+} from "@yeti/parse";
 import {
   analyzeRelations,
   expandManyToMany,
   expandRefs,
   getCompositeForeignKeys,
   getEnumPhysicalValues,
-  getRelationForField,
   parseIndexColumns,
   splitAttributeParams,
 } from "@yeti/parse";
@@ -36,6 +42,9 @@ export interface DiffResult {
 
 const dialect = new PostgresDialect();
 const indexTemplates = new PostgresTemplates();
+const enumIndexCache = new WeakMap<Namespace, Map<string, Enum>>();
+const physicalTableCache = new WeakMap<Entity, string>();
+const physicalFieldCache = new WeakMap<Field, string>();
 
 const PHASE = {
   dropForeignKeys: 10,
@@ -80,7 +89,11 @@ function hasAttr(field: Field, name: string): boolean {
 }
 
 function physicalTable(entity: Entity): string {
-  return attrParam(entity.attributes, "map") ?? entity.name;
+  const cached = physicalTableCache.get(entity);
+  if (cached !== undefined) return cached;
+  const name = attrParam(entity.attributes, "map") ?? entity.name;
+  physicalTableCache.set(entity, name);
+  return name;
 }
 
 /**
@@ -107,13 +120,22 @@ function withoutRelations(ast: Namespace[]): Namespace[] {
 }
 
 function physicalField(field: Field): string {
-  return attrParam(field.attributes, "map") ?? field.name;
+  const cached = physicalFieldCache.get(field);
+  if (cached !== undefined) return cached;
+  const name = attrParam(field.attributes, "map") ?? field.name;
+  physicalFieldCache.set(field, name);
+  return name;
 }
 
 function findEnum(namespace: Namespace, type: string): Enum | undefined {
-  return namespace.enums.find(
-    (enumDef) => enumDef.name.toLowerCase() === type.toLowerCase()
-  );
+  let index = enumIndexCache.get(namespace);
+  if (!index) {
+    index = new Map(
+      namespace.enums.map((enumDef) => [enumDef.name.toLowerCase(), enumDef])
+    );
+    enumIndexCache.set(namespace, index);
+  }
+  return index.get(type.toLowerCase());
 }
 
 function nativeTypeSql(field: Field): string | undefined {
@@ -374,10 +396,33 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
   const namespaces = new Map(
     ast.map((namespace) => [namespace.name, namespace])
   );
+  const entityIndex = new Map<string, Map<string, Entity>>();
+  const fieldIndex = new Map<string, Map<string, Map<string, Field>>>();
+  const relationsByNamespace = new Map<string, Map<Field, RelationInfo>>();
+  for (const namespace of ast) {
+    const entities = new Map<string, Entity>();
+    const fields = new Map<string, Map<string, Field>>();
+    for (const entity of namespace.entities) {
+      if (entities.has(entity.name)) continue;
+      entities.set(entity.name, entity);
+      fields.set(entity.name, new Map(entity.fields.map((f) => [f.name, f])));
+    }
+    entityIndex.set(namespace.name, entities);
+    fieldIndex.set(namespace.name, fields);
+    relationsByNamespace.set(namespace.name, analyzeRelations(namespace));
+  }
   const definitions = new Map<string, FkDefinition>();
 
   for (const namespace of ast) {
+    const relations = relationsByNamespace.get(namespace.name)!;
+
     for (const entity of namespace.entities) {
+      const relationFrom = new Map<string, RelationInfo>();
+      for (const field of entity.fields) {
+        const relation = relations.get(field);
+        if (relation?.from) relationFrom.set(relation.from, relation);
+      }
+
       for (const field of entity.fields) {
         const fk = field.attributes.find(
           (attr) => attr.name.toLowerCase() === "fk"
@@ -396,18 +441,19 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
         const targetNamespace = namespaces.get(targetNamespaceName);
         if (!targetNamespace) continue;
 
-        const targetEntity = targetNamespace.entities.find(
-          (candidate) => candidate.name === parsed.table
-        );
+        const targetEntity = entityIndex
+          .get(targetNamespace.name)
+          ?.get(parsed.table);
         if (!targetEntity) continue;
 
-        const targetField = targetEntity.fields.find(
-          (candidate) => candidate.name === parsed.column
-        );
+        const targetField = fieldIndex
+          .get(targetNamespace.name)
+          ?.get(targetEntity.name)
+          ?.get(parsed.column);
         if (!targetField) continue;
 
         const options = parseOptions(fk.params);
-        const relation = getRelationForField(entity, field.name);
+        const relation = relationFrom.get(field.name);
         const key = `${namespace.name}.${entity.name}.${field.name}`;
 
         definitions.set(key, {
@@ -438,21 +484,22 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
         const targetNamespace = namespaces.get(targetNamespaceName);
         if (!targetNamespace) continue;
 
-        const targetEntity = targetNamespace.entities.find(
-          (candidate) => candidate.name === composite.targetTable
-        );
+        const targetEntity = entityIndex
+          .get(targetNamespace.name)
+          ?.get(composite.targetTable);
         if (!targetEntity) continue;
 
+        const localFields = fieldIndex.get(namespace.name)?.get(entity.name);
+        const targetFields = fieldIndex
+          .get(targetNamespace.name)
+          ?.get(targetEntity.name);
+
         const sourceColumnsPhysical = composite.localColumns.map((column) => {
-          const field = entity.fields.find(
-            (candidate) => candidate.name === column
-          );
+          const field = localFields?.get(column);
           return field ? physicalField(field) : column;
         });
         const targetColumnsPhysical = composite.targetColumns.map((column) => {
-          const field = targetEntity.fields.find(
-            (candidate) => candidate.name === column
-          );
+          const field = targetFields?.get(column);
           return field ? physicalField(field) : column;
         });
         const constraintName =
@@ -602,14 +649,17 @@ export function diffPostgres(
       }
     }
 
+    const fieldTypes = new Set<string>();
+    for (const entity of namespace.entities) {
+      for (const field of entity.fields) {
+        fieldTypes.add(field.type.toLowerCase());
+      }
+    }
+
     for (const oldEnum of oldNamespace?.enums ?? []) {
       if (newEnumNames.has(oldEnum.name)) continue;
 
-      const inUse = namespace.entities.some((entity) =>
-        entity.fields.some(
-          (field) => field.type.toLowerCase() === oldEnum.name.toLowerCase()
-        )
-      );
+      const inUse = fieldTypes.has(oldEnum.name.toLowerCase());
 
       if (inUse) {
         diagnostics.push({

@@ -22,6 +22,19 @@ export function expandManyToMany(ast: Namespace[]): {
   errors: YetiError[];
 } {
   const errors: YetiError[] = [];
+
+  // Scalar arrays (PostgreSQL `text[]`) cannot be many-to-many, but they are
+  // rare enough that a single cheap scan is worth avoiding the analysis.
+  if (
+    !ast.some((namespace) =>
+      namespace.entities.some((entity) =>
+        entity.fields.some((field) => field.isArray)
+      )
+    )
+  ) {
+    return { ast, errors };
+  }
+
   const expanded = ast.map((namespace) => expandNamespace(namespace, errors));
 
   return { ast: expanded, errors };

@@ -19,6 +19,12 @@ export function addBackRelations(
 ): void {
   const byName = new Map(entities.map((entity) => [entity.name, entity]));
   const seen = new Set<string>();
+  const usedFields = new Map(
+    entities.map((entity) => [
+      entity,
+      new Set(entity.fields.map((field) => field.name)),
+    ])
+  );
 
   for (const relation of relations) {
     const source = byName.get(relation.sourceTable);
@@ -29,7 +35,7 @@ export function addBackRelations(
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const name = uniqueFieldName(target, relation.sourceTable);
+    const name = uniqueFieldName(relation.sourceTable, usedFields.get(target)!);
     target.fields.push({
       name,
       type: source.name,
@@ -39,9 +45,11 @@ export function addBackRelations(
   }
 }
 
-function uniqueFieldName(entity: Entity, base: string): string {
-  const used = new Set(entity.fields.map((field) => field.name));
-  if (!used.has(base)) return base;
+function uniqueFieldName(base: string, used: Set<string>): string {
+  if (!used.has(base)) {
+    used.add(base);
+    return base;
+  }
 
   let index = 2;
   let candidate = `${base}_${index}`;
@@ -50,5 +58,6 @@ function uniqueFieldName(entity: Entity, base: string): string {
     candidate = `${base}_${index}`;
   }
 
+  used.add(candidate);
   return candidate;
 }

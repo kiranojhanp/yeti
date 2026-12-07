@@ -4,7 +4,11 @@ import {
   getEntityAttributes,
   type RelationInfo,
 } from "@yeti/parse";
-import { diagnostic, type Diagnostic } from "../utils";
+import {
+  diagnostic,
+  type Diagnostic,
+  type RelationIndexByNamespace,
+} from "../utils";
 
 const COLUMN_ONLY_ATTRIBUTES = new Set([
   "pk",
@@ -41,14 +45,35 @@ const COLUMN_ONLY_ATTRIBUTES = new Set([
   "onupdate",
 ]);
 
-export function validateRelations(ast: Namespace[]): Diagnostic[] {
+export function validateRelations(
+  ast: Namespace[],
+  relationIndex?: RelationIndexByNamespace
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const namespace of ast) {
     const entities = new Map(
       namespace.entities.map((entity) => [entity.name, entity])
     );
-    const relations = analyzeRelations(namespace);
+    const relations =
+      relationIndex?.get(namespace) ?? analyzeRelations(namespace);
+    const fieldsByEntity = new Map<string, Map<string, Field>>();
+    const relationFieldsByEntity = new Map<
+      string,
+      Array<[Field, RelationInfo]>
+    >();
+
+    for (const entity of namespace.entities) {
+      const fields = new Map<string, Field>();
+      const relationFields: Array<[Field, RelationInfo]> = [];
+      for (const field of entity.fields) {
+        fields.set(field.name, field);
+        const relation = relations.get(field);
+        if (relation) relationFields.push([field, relation]);
+      }
+      fieldsByEntity.set(entity.name, fields);
+      relationFieldsByEntity.set(entity.name, relationFields);
+    }
 
     for (const entity of namespace.entities) {
       const relationNames = new Map<string, Field>();
@@ -103,16 +128,18 @@ export function validateRelations(ast: Namespace[]): Diagnostic[] {
             relation,
             target,
             relations,
+            fieldsByEntity,
+            relationFieldsByEntity,
             diagnostics
           );
         } else {
           validateManyToMany(
-            namespace,
+            entities,
             entity,
             field,
             relation,
             target,
-            relations,
+            relationFieldsByEntity,
             diagnostics
           );
         }
@@ -175,14 +202,13 @@ function validateScalarRelation(
   relation: RelationInfo,
   target: Entity,
   relations: Map<Field, RelationInfo>,
+  fieldsByEntity: Map<string, Map<string, Field>>,
+  relationFieldsByEntity: Map<string, Array<[Field, RelationInfo]>>,
   diagnostics: Diagnostic[]
 ): void {
   if (relation.from) {
-    const source = entity.fields.find(
-      (candidate) =>
-        candidate.name === relation.from && !relations.has(candidate)
-    );
-    if (!source) {
+    const source = fieldsByEntity.get(entity.name)?.get(relation.from);
+    if (!source || relations.has(source)) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_RELATION_SOURCE_FIELD",
@@ -195,11 +221,10 @@ function validateScalarRelation(
   }
 
   if (relation.references) {
-    const referenced = target.fields.find(
-      (candidate) =>
-        candidate.name === relation.references && !relations.has(candidate)
-    );
-    if (!referenced) {
+    const referenced = fieldsByEntity
+      .get(target.name)
+      ?.get(relation.references);
+    if (!referenced || relations.has(referenced)) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_RELATION_TARGET_FIELD",
@@ -213,7 +238,7 @@ function validateScalarRelation(
 
   if (
     relation.name &&
-    !hasPairedRelation(target, entity, relation, relations)
+    !hasPairedRelation(target, entity, relation, relationFieldsByEntity)
   ) {
     diagnostics.push(
       diagnostic(
@@ -227,18 +252,16 @@ function validateScalarRelation(
 }
 
 function validateManyToMany(
-  namespace: Namespace,
+  entities: Map<string, Entity>,
   entity: Entity,
   field: Field,
   relation: RelationInfo,
   target: Entity,
-  relations: Map<Field, RelationInfo>,
+  relationFieldsByEntity: Map<string, Array<[Field, RelationInfo]>>,
   diagnostics: Diagnostic[]
 ): void {
   if (relation.through) {
-    const through = namespace.entities.find(
-      (candidate) => candidate.name === relation.through
-    );
+    const through = entities.get(relation.through);
 
     if (!through) {
       diagnostics.push(
@@ -271,7 +294,7 @@ function validateManyToMany(
     }
   }
 
-  if (!hasPairedRelation(target, entity, relation, relations)) {
+  if (!hasPairedRelation(target, entity, relation, relationFieldsByEntity)) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNPAIRED_RELATION",
@@ -287,17 +310,20 @@ function hasPairedRelation(
   target: Entity,
   source: Entity,
   relation: RelationInfo,
-  relations: Map<Field, RelationInfo>
+  relationFieldsByEntity: Map<string, Array<[Field, RelationInfo]>>
 ): boolean {
-  return target.fields.some((candidate) => {
-    const paired = relations.get(candidate);
-    if (!paired) return false;
-    if (paired.target !== source.name) return false;
+  const candidates = relationFieldsByEntity.get(target.name);
+  if (!candidates) return false;
+
+  for (const [, paired] of candidates) {
+    if (paired.target !== source.name) continue;
 
     if (relation.name) {
       return paired.name?.toLowerCase() === relation.name.toLowerCase();
     }
 
     return paired.kind === relation.kind;
-  });
+  }
+
+  return false;
 }
