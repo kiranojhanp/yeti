@@ -32,6 +32,12 @@
         "icon": "$(database)"
       },
       {
+        "command": "yeti.openPanel",
+        "title": "Open Panel",
+        "category": "Yeti",
+        "icon": "$(window)"
+      },
+      {
         "command": "yeti.selectDialect",
         "title": "Select SQL Dialect",
         "category": "Yeti",
@@ -99,8 +105,13 @@
           "when": "resourceLangId == yeti"
         },
         {
-          "command": "yeti.selectDialect",
+          "command": "yeti.openPanel",
           "group": "yeti@2",
+          "when": "resourceLangId == yeti"
+        },
+        {
+          "command": "yeti.selectDialect",
+          "group": "yeti@3",
           "when": "resourceLangId == yeti"
         }
       ],
@@ -108,6 +119,9 @@
         {
           "command": "yeti.generateSql",
           "when": "editorLangId == yeti"
+        },
+        {
+          "command": "yeti.openPanel"
         },
         {
           "command": "yeti.selectDialect",
@@ -123,7 +137,10 @@
     ]
   },
   "activationEvents": [
-    "onLanguage:yeti"
+    "onLanguage:yeti",
+    "onCommand:yeti.generateSql",
+    "onCommand:yeti.openPanel",
+    "onCommand:yeti.selectDialect"
   ],
   "dependencies": {
     "@yeti-org/generator": "workspace:*",

@@ -23,8 +23,8 @@ CLI on your `PATH`.
 - **Formatting** with the canonical formatter
 - **Snippets** for namespaces, entities, enums, partials, views, types, refs,
   and fields
-- **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server, from the editor
-  title bar, the context menu, the command palette, or the status bar
+- **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server in a minimal
+  output panel, or open the result in an editor
 - **Multi-file schemas** — `use * from './base'` and `import './base'` resolve
   when the active file is saved
 - **Dialect status bar** — click it to switch the SQL target; the choice is
@@ -34,14 +34,27 @@ CLI on your `PATH`.
 
 | Command                    | What it does                                                       |
 | -------------------------- | ------------------------------------------------------------------ |
-| `Yeti: Generate SQL`       | Generate DDL for the selected dialect and open it in a new editor  |
+| `Yeti: Generate SQL`       | Generate DDL for the selected dialect and open the Yeti panel      |
+| `Yeti: Open Panel`         | Open the Yeti panel without generating                             |
 | `Yeti: Select SQL Dialect` | Choose PostgreSQL, MySQL, SQLite, or SQL Server for this workspace |
 
 ## Settings
 
-| Setting               | Default    | What it does                                        |
-| --------------------- | ---------- | --------------------------------------------------- |
-| `yeti.defaultDialect` | `postgres` | Dialect used until you pick one from the status bar |
+| Setting               | Default    | What it does                                                   |
+| --------------------- | ---------- | -------------------------------------------------------------- |
+| `yeti.defaultDialect` | `postgres` | Dialect used until you pick one in the panel or the status bar |
+
+## The panel
+
+`Yeti: Generate SQL` opens a minimal panel beside the editor. It keeps the schema
+in view while you work:
+
+- Dialect tabs for PostgreSQL, MySQL, SQLite, and SQL Server
+- Generated SQL with line numbers and a live line/byte count
+- Parse problems inline; click one to jump to its line
+- Copy, save to a `.sql` file, or open the result in a regular editor
+- `Ctrl+Enter` / `Cmd+Enter` regenerates
+- Follows your VS Code light or dark theme
 
 ## Example
 

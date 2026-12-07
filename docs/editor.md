@@ -37,6 +37,11 @@ The status bar shows the dialect that **Generate SQL** will use. Click it, or ru
 **Yeti: Select SQL Dialect**, to switch dialects. The choice is remembered per
 workspace; set `yeti.defaultDialect` to change the initial value.
 
+**Generate SQL** opens a minimal Yeti panel beside the editor. It has dialect
+tabs, the generated SQL with line numbers, inline parse problems, copy and save
+actions, and an **Open in editor** action. `Ctrl+Enter` / `Cmd+Enter`
+regenerates. The panel follows your VS Code light or dark theme.
+
 The extension resolves `use * from` and `import` statements when the active file
 is saved. If a file with imports has unsaved changes, **Generate SQL** asks
 whether to save first or generate from the editor contents alone.

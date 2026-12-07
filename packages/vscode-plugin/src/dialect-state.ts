@@ -23,6 +23,14 @@ export function currentDialect(context: vscode.ExtensionContext): Dialect {
   return isDialect(stored) ? stored : configuredDialect();
 }
 
+/** Remember a dialect choice for this workspace. */
+export async function setDialect(
+  context: vscode.ExtensionContext,
+  dialect: Dialect
+): Promise<void> {
+  await context.workspaceState.update(STORAGE_KEY, dialect);
+}
+
 /**
  * Show a quick pick and remember the result for this workspace. Returns
  * `undefined` when the user dismisses the picker.

@@ -4,6 +4,12 @@ All notable changes to the Yeti VS Code extension are documented here.
 
 ## [Unreleased]
 
+- Added a minimal Yeti output panel: dialect tabs, generated SQL, line and byte
+  count, inline parse problems, copy, save, and "Open in editor". `Ctrl+Enter` /
+  `Cmd+Enter` regenerates, and the panel follows the VS Code theme.
+- `Yeti: Generate SQL` now opens the panel. The previous editor flow is still
+  available from the panel's "Open in editor" action.
+- Added the `Yeti: Open Panel` command.
 - `Yeti: Generate SQL` now supports PostgreSQL, MySQL, SQLite, and SQL Server.
   The selected dialect is shown in the status bar and remembered per workspace.
 - Added the `yeti.defaultDialect` setting.

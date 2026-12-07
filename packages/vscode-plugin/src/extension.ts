@@ -6,9 +6,9 @@ import {
   type ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
-import { generateSql } from "./commands/generate";
 import { currentDialect, selectDialect as pickDialect } from "./dialect-state";
 import { DIALECT_LABELS } from "./dialects";
+import { YetiPanel } from "./panel";
 
 let client: LanguageClient | undefined;
 
@@ -67,24 +67,36 @@ export async function activate(
     status,
 
     vscode.commands.registerCommand("yeti.generateSql", () =>
-      generateSql(currentDialect(context))
+      YetiPanel.show(context, refreshStatus, { generate: true })
+    ),
+
+    vscode.commands.registerCommand("yeti.openPanel", () =>
+      YetiPanel.show(context, refreshStatus, { generate: false })
     ),
 
     vscode.commands.registerCommand("yeti.selectDialect", async () => {
-      await pickDialect(context);
+      const picked = await pickDialect(context);
+      if (!picked) return;
+
       refreshStatus();
+      YetiPanel.updateDialect(picked);
     }),
 
-    vscode.window.onDidChangeActiveTextEditor(() => refreshStatus()),
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      refreshStatus();
+      YetiPanel.syncActiveEditor();
+    }),
 
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("yeti.defaultDialect")) {
         refreshStatus();
+        YetiPanel.updateDialect(currentDialect(context));
       }
     })
   );
 
   refreshStatus();
+  YetiPanel.syncActiveEditor();
 
   await client.start();
 }
