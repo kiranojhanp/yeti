@@ -16,12 +16,13 @@ import {
 import type { YetiError } from "@yeti/parse";
 import {
   CircleAlert,
+  Check,
+  ChevronDown,
   Copy,
   Download,
   Link2,
   MoreHorizontal,
   RotateCcw,
-  Sparkles,
   TriangleAlert,
   Wand2,
   type LucideIcon,
@@ -238,7 +239,7 @@ function EditorPane({
     >
       <div
         className={cn(
-          "flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 transition-opacity",
+          "flex h-11 items-center justify-between gap-2 border-b border-line-soft px-3 transition-opacity",
           active ? "opacity-100" : "opacity-70"
         )}
       >
@@ -344,7 +345,6 @@ function EditorPane({
 
 function OutputPane({
   output,
-  outputFile,
   outputLanguage,
   outputTab,
   setOutputTab,
@@ -356,13 +356,12 @@ function OutputPane({
   onFocus,
 }: {
   output: string;
-  outputFile: string;
   outputLanguage: string;
   outputTab: OutputTab;
   setOutputTab: (tab: OutputTab) => void;
   dialect: Dialect;
   setDialect: (dialect: Dialect) => void;
-  copy: (text: string, message: string) => Promise<void>;
+  copy: (text: string, message?: string) => Promise<boolean>;
   download: () => void;
   active: boolean;
   onFocus: () => void;
@@ -370,6 +369,22 @@ function OutputPane({
   const outputEditorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
   const previousOutputRef = useRef(output);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  const handleCopy = async () => {
+    const ok = await copy(output);
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const instance = outputEditorRef.current;
@@ -435,31 +450,7 @@ function OutputPane({
         active ? "border-foreground/25" : "border-line-soft"
       )}
     >
-      <div
-        className={cn(
-          "flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 transition-opacity",
-          active ? "opacity-100" : "opacity-70"
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
-          <span className="truncate font-mono text-[12px] text-foreground">
-            {outputFile}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <ToolbarButton
-            onClick={() => copy(output, "Output copied")}
-            icon={Copy}
-            label="Copy"
-          />
-          <MoreMenu
-            items={[{ label: "Download", icon: Download, onSelect: download }]}
-          />
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
+      <div className="flex h-11 items-center gap-2 border-b border-line-soft px-3">
         <div className="flex items-center gap-1">
           {OUTPUT_TABS.map((tab) => (
             <button
@@ -467,10 +458,10 @@ function OutputPane({
               type="button"
               onClick={() => setOutputTab(tab.id)}
               className={cn(
-                "rounded px-2 py-1 text-[12px] font-medium transition-colors",
+                "rounded px-1.5 py-1 text-[12px] font-medium transition-colors sm:px-2",
                 outputTab === tab.id
                   ? "bg-foreground text-background"
-                  : "text-ink-soft hover:text-foreground"
+                  : "text-ink-soft/75 hover:text-foreground"
               )}
             >
               {tab.label}
@@ -479,19 +470,46 @@ function OutputPane({
         </div>
 
         {outputTab === "sql" && (
-          <select
-            value={dialect}
-            onChange={(event) => setDialect(event.target.value as Dialect)}
-            aria-label="SQL dialect"
-            className="cursor-pointer rounded-md border border-line-soft bg-background px-2 py-1 text-[12px] font-medium text-foreground outline-none"
-          >
-            {DIALECTS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <div className="animate-dialect-in relative ml-1">
+            <select
+              value={dialect}
+              onChange={(event) => setDialect(event.target.value as Dialect)}
+              aria-label="SQL dialect"
+              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus:outline-none sm:block"
+            >
+              {DIALECTS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={dialect}
+              onChange={(event) => setDialect(event.target.value as Dialect)}
+              aria-label="SQL dialect"
+              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus:outline-none sm:hidden"
+            >
+              {DIALECTS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.short}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-soft" />
+          </div>
         )}
+
+        <div className="ml-auto flex items-center gap-1">
+          <ToolbarButton
+            onClick={handleCopy}
+            icon={copied ? Check : Copy}
+            label={copied ? "Copied" : "Copy"}
+            strong
+          />
+          <MoreMenu
+            items={[{ label: "Download", icon: Download, onSelect: download }]}
+          />
+        </div>
       </div>
 
       <div className="min-h-0 flex-1">
@@ -696,12 +714,14 @@ export function Playground() {
   const { problemCount, output, outputFile, outputLanguage, downloadContent } =
     usePlaygroundOutput(result, outputTab, dialect);
 
-  const copy = useCallback(async (text: string, message: string) => {
+  const copy = useCallback(async (text: string, message?: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(message);
+      if (message) toast.success(message);
+      return true;
     } catch {
-      toast.error("Clipboard access was blocked");
+      if (message) toast.error("Clipboard access was blocked");
+      return false;
     }
   }, []);
 
@@ -806,7 +826,6 @@ export function Playground() {
 
         <OutputPane
           output={output}
-          outputFile={outputFile}
           outputLanguage={outputLanguage}
           outputTab={outputTab}
           setOutputTab={setOutputTab}
@@ -876,10 +895,12 @@ function ToolbarButton({
   onClick,
   icon: Icon,
   label,
+  strong = false,
 }: {
   onClick: () => void;
   icon: LucideIcon;
   label: string;
+  strong?: boolean;
 }) {
   return (
     <button
@@ -887,7 +908,10 @@ function ToolbarButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground"
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] font-medium transition-colors hover:bg-background/70 hover:text-foreground sm:px-2",
+        strong ? "text-foreground" : "text-ink-soft"
+      )}
     >
       <Icon className="h-3.5 w-3.5" />
       <span>{label}</span>

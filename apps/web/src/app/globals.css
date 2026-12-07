@@ -540,3 +540,16 @@
     background: transparent;
   }
 }
+
+.animate-dialect-in {
+  animation: dialect-fade-in 150ms ease-out;
+}
+
+@keyframes dialect-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
