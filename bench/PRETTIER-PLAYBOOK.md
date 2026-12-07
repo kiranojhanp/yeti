@@ -100,11 +100,31 @@ The extension used to import `YetiParser` and `PostgresGenerator` at activation.
 The `yeti.generateSql` command now dynamically imports its implementation, so
 extension startup does not pay for code that may never run.
 
-### 6. Memoize playground-derived output
+### 6. Split analysis from generation in the playground
 
-The playground was re-running `JSON.stringify(ast)` twice and splitting the
-output into lines on every render, including cursor moves. Those values are now
-memoized on the compiled result and selected tab.
+`compile()` used to parse + validate + generate SQL + TypeScript + Zod on every
+source **and dialect** change. It is now two steps:
+
+- `analyze(source)` — parse and validate once per source.
+- `compileFromAnalysis(analysis, dialect)` — generate outputs for that analysis,
+  cached per analysis/dialect in a `WeakMap`.
+
+Dialect changes reuse the parse/validate result; switching back to a dialect
+reuses its generated output. Measured at 800 entities:
+
+| Step                                     |     Time |
+| ---------------------------------------- | -------: |
+| `analyze` (parse + validate)             | 18.99 ms |
+| `compile` (analyze + postgres)           | 30.32 ms |
+| dialect switch (cached analysis → mysql) |  8.35 ms |
+
+That makes a dialect switch **~3.6x** cheaper, and a tab or dialect toggle back
+to a previously generated output effectively free.
+
+The playground also no longer re-renders the whole page when the cursor moves:
+the cursor readout is now a small `CursorStatus` component with its own
+subscription. `JSON.stringify(ast)` and output line counting stay memoized on
+`[result, outputTab]`.
 
 ### 7. Indentation cache in the formatter
 

@@ -29,20 +29,51 @@ const generators: Record<
   mssql: () => new MSSQLGenerator(),
 };
 
-export interface CompileResult {
+export interface AnalysisResult {
   ast: Namespace[];
   diagnostics: YetiError[];
+}
+
+export interface CompileResult extends AnalysisResult {
   sql: string;
   types: string;
   zod: string;
 }
 
-export function compile(source: string, dialect: Dialect): CompileResult {
+/**
+ * Parse + validate once per source. Dialect changes reuse this result.
+ */
+export function analyze(source: string): AnalysisResult {
   const { ast, errors } = new YetiParser(source).parse();
-  const diagnostics = [...errors, ...validate(ast)];
+  return { ast, diagnostics: [...errors, ...validate(ast)] };
+}
+
+const outputCache = new WeakMap<AnalysisResult, Map<Dialect, CompileResult>>();
+
+/**
+ * Generate outputs for an already-analyzed schema. Results are cached per
+ * analysis/dialect so switching dialect back and forth does not re-run the
+ * generators or re-validate.
+ */
+export function compileFromAnalysis(
+  analysis: AnalysisResult,
+  dialect: Dialect
+): CompileResult {
+  let byDialect = outputCache.get(analysis);
+  if (!byDialect) {
+    byDialect = new Map();
+    outputCache.set(analysis, byDialect);
+  }
+
+  const cached = byDialect.get(dialect);
+  if (cached) return cached;
+
+  const diagnostics = [...analysis.diagnostics];
 
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
-    return { ast, diagnostics, sql: "", types: "", zod: "" };
+    const result = { ...analysis, diagnostics, sql: "", types: "", zod: "" };
+    byDialect.set(dialect, result);
+    return result;
   }
 
   const generate = (label: string, run: () => string): string => {
@@ -58,11 +89,17 @@ export function compile(source: string, dialect: Dialect): CompileResult {
     }
   };
 
-  return {
-    ast,
+  const result = {
+    ast: analysis.ast,
     diagnostics,
-    sql: generate("SQL", () => generators[dialect]().generateSQL(ast)),
-    types: generate("TypeScript", () => generateTypes(ast)),
-    zod: generate("Zod", () => generateZod(ast)),
+    sql: generate("SQL", () => generators[dialect]().generateSQL(analysis.ast)),
+    types: generate("TypeScript", () => generateTypes(analysis.ast)),
+    zod: generate("Zod", () => generateZod(analysis.ast)),
   };
+  byDialect.set(dialect, result);
+  return result;
+}
+
+export function compile(source: string, dialect: Dialect): CompileResult {
+  return compileFromAnalysis(analyze(source), dialect);
 }

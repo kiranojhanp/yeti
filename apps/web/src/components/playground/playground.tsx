@@ -40,7 +40,13 @@ import {
 import { toast } from "sonner";
 import { siteLinks } from "@/content/site-content";
 import { cn } from "@/lib/utils";
-import { compile, DIALECTS, isDialect, type Dialect } from "./compile";
+import {
+  analyze,
+  compileFromAnalysis,
+  DIALECTS,
+  isDialect,
+  type Dialect,
+} from "./compile";
 import { DEFAULT_EXAMPLE, EXAMPLES } from "./examples";
 
 const Editor = dynamic(
@@ -205,6 +211,34 @@ function useDebouncedValue<T>(value: T, delay: number): T {
   return debounced;
 }
 
+function CursorStatus({
+  editor: instance,
+}: {
+  editor: editor.IStandaloneCodeEditor | null;
+}) {
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
+
+  useEffect(() => {
+    if (!instance) return;
+
+    const update = (position: Position) =>
+      setCursor({ line: position.lineNumber, column: position.column });
+    const current = instance.getPosition();
+    if (current) update(current);
+
+    const listener = instance.onDidChangeCursorPosition(({ position }) =>
+      update(position)
+    );
+    return () => listener.dispose();
+  }, [instance]);
+
+  return (
+    <>
+      Ln {cursor.line}, Col {cursor.column}
+    </>
+  );
+}
+
 export function Playground() {
   const [activeExampleId, setActiveExampleId] = useState<string | null>(
     DEFAULT_EXAMPLE.id
@@ -213,15 +247,16 @@ export function Playground() {
   const [dialect, setDialect] = useState<Dialect>("postgres");
   const [outputTab, setOutputTab] = useState<OutputTab>("sql");
   const [showProblems, setShowProblems] = useState(false);
-  const [cursor, setCursor] = useState({ line: 1, column: 1 });
+  const [editorInstance, setEditorInstance] =
+    useState<editor.IStandaloneCodeEditor | null>(null);
   const debouncedSource = useDebouncedValue(source, 180);
+  const analysis = useMemo(() => analyze(debouncedSource), [debouncedSource]);
   const result = useMemo(
-    () => compile(debouncedSource, dialect),
-    [debouncedSource, dialect]
+    () => compileFromAnalysis(analysis, dialect),
+    [analysis, dialect]
   );
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
-  const cursorListenerRef = useRef<{ dispose(): void } | null>(null);
   const pending = source !== debouncedSource;
 
   const activeExample =
@@ -255,20 +290,11 @@ export function Playground() {
   const onMount: OnMount = (instance, monaco) => {
     editorRef.current = instance;
     monacoRef.current = monaco;
+    setEditorInstance(instance);
 
     const model = instance.getModel();
     if (model) applyMarkers(monaco, model);
-
-    cursorListenerRef.current?.dispose();
-    cursorListenerRef.current = instance.onDidChangeCursorPosition(
-      ({ position }) =>
-        setCursor({ line: position.lineNumber, column: position.column })
-    );
   };
-
-  useEffect(() => {
-    return () => cursorListenerRef.current?.dispose();
-  }, []);
 
   useEffect(() => {
     const model = editorRef.current?.getModel();
@@ -650,7 +676,7 @@ export function Playground() {
               <span className="font-medium text-foreground/75">Yeti</span>
               <span>UTF-8</span>
               <span className="font-mono">
-                Ln {cursor.line}, Col {cursor.column}
+                <CursorStatus editor={editorInstance} />
               </span>
             </div>
             <button
