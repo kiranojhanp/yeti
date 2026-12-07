@@ -71,9 +71,10 @@ enum role:
 Status: `name`/`map`, `type`, `sort`, `length`, `clustered`, `where`,
 `fulltext`, `language`, per-column sorts, and expression indexes work through
 the parser, validator, formatter, all four generators, and PostgreSQL/SQLite
-diff. Introspection names and operator classes remain. Unsupported dialect
-options are reported by rejecting the index where the target cannot represent
-it; dialect-specific diagnostics are still to do.
+diff. Remaining index work: operator classes, PostgreSQL index reloptions,
+full-text A–D weight groups, content-hash `name` semantics, and automatic
+foreign-key backing indexes (`@relation(index: ...)`). Introspection names and
+dialect-specific diagnostics are still pending.
 
 ```yeti
 entity posts @index(author_id, created_at, name: 'posts_author_created_idx', type: hash):
@@ -145,10 +146,12 @@ entity users:
 ### 1.5 Lifecycle and generated defaults (partial)
 
 Status: `@updated_at`, `@on_create`, and `@on_update` (and camelCase aliases)
-parse, validate, and emit JSDoc in TypeScript/Zod. `autoincrement()` and
-`dbgenerated()` map to DDL; `cuid()`/`nanoid()`/`ulid()` are application
-generated and emit no SQL default. Automatic `@updated_at` triggers and separate
-create/update input types remain.
+parse, validate, and emit JSDoc in TypeScript/Zod. `autoincrement()`,
+`dbgenerated()`, `cuid()`, `nanoid()`, `ulid()`, and `uuid()` are recognized;
+application-generated values emit no SQL default. Remaining: automatic
+`@updated_at` triggers, argumentized generators (`uuid(7, ...)`, `cuid(2)`,
+`nanoid(length)`), `env()` defaults, `@default(value, map: ...)`, temporal
+aliases, and separate create/update input types.
 
 ```yeti
 entity users:
@@ -394,32 +397,60 @@ ref PostTags: posts.id <> tags.id
 
 ## Phase 4 — Application semantics
 
-These features move Yeti closer to ZenStack. They are optional for a DDL tool,
-but useful if `yeti types` is meant to feed an application.
+These features move Yeti closer to ZenStack and Prisma's PostgreSQL DDL surface.
+They are optional for a pure DDL tool, but useful if `yeti types` is meant to
+feed an application.
 
 - [ ] Access policies: `@@allow`, `@@deny`, `@@auth`, `auth()`.
-- [ ] RLS policies and role blocks for PostgreSQL.
-- [ ] `@@validate` and validation functions.
-- [ ] Computed fields: `@computed`.
-- [ ] Typed JSON: `type` + `@json`.
+- [ ] PostgreSQL RLS: `@@rls`, `policy_select`/`policy_insert`/`policy_update`/
+      `policy_delete`/`policy_all`, `role` blocks, and `extension` blocks.
+- [ ] General `@@validate` expressions and validation functions, with message
+      and error-path support.
+- [ ] Computed fields: `@computed`, including parameterized computed fields.
+- [ ] Typed JSON: `type` + `@json` + `@@strict`.
 - [ ] Procedures and functions: `function`, `procedure`, mutation procedures.
 - [ ] Custom attributes: `attribute` declarations with typed params.
-- [ ] `@ignore`, `@omit`, `@sensitive`.
+- [ ] `@ignore`, `@omit`, `@meta`, and generic key/value metadata.
+- [ ] Soft-delete metadata (`@deletedAt`-style plugins).
 
 Each feature needs a clear answer to: does it generate DDL, TypeScript/Zod, or
 only metadata? A feature that generates nothing must say so in docs.
+
+## Phase 4.5 — DDL ownership and database fidelity
+
+These are database semantics rather than application features and should land
+before another diff/migration pass.
+
+- [ ] `@@control(managed|tolerated|external|observed)` per table, respected by
+      diff and introspection.
+- [ ] Automatic foreign-key backing indexes with
+      `@relation(index: true|false|"name")`.
+- [ ] Native enum blocks and enum type mapping (`@@map` on the enum type).
+- [ ] Typed/numeric enum member values and storage codecs.
+- [ ] Nullable list element shapes (`T?[]` in addition to `T[]?`).
+- [ ] Tagged-literal defaults (``sql`...` ``, ``json`...` ``) and JSON/list
+      defaults.
+- [ ] Index `options` / reloptions.
+- [ ] Raw type escape (``Raw(sql`...`)`` or `Unsupported("...")`).
+- [ ] Derived enforcement checks (enum membership, list element-not-null,
+      value-object shape).
+- [ ] Full-text A–D weight groups and per-index language/predicate vocabulary.
+- [ ] Cross-space relation targets and per-declaration schema overrides.
 
 ## Phase 5 — Documentation and visual metadata
 
 DBML is ahead here. Adopt the parts that improve the schema file:
 
-- [ ] Project block with note and database type.
-- [ ] Table groups with notes and colors.
-- [ ] Rich metadata blocks and `@@meta`/`@meta`.
-- [ ] Dependency declarations (`dep`) for data pipelines.
-- [ ] Example records for fixtures and docs.
+- [ ] Project block with note, database type, and arbitrary metadata.
+- [ ] Table groups with notes, colors, and custom properties.
+- [ ] Rich metadata blocks and `@@meta`/`@meta` key/value pairs.
+- [ ] Custom property blocks (`Metadata`) with typed values and precedence.
+- [ ] Dependency declarations (`dep`) for data pipelines, including inline forms.
+- [ ] Example records / fixtures (`Records`) that can emit seed `INSERT`s.
 - [ ] Sticky notes, colors, and diagram views.
-- [ ] Table aliases.
+- [ ] Table and enum aliases.
+- [ ] Index notes and ref notes.
+- [ ] Enum-qualified defaults (`default: status.active`).
 
 These should not change generated DDL. They feed docs, diagrams, and the
 playground.
@@ -434,6 +465,74 @@ playground.
 - [ ] Add a “what this dialect can represent” diagnostic for every feature.
 - [ ] Publish a migration guide for schema authors.
 - [ ] Keep the comparison table current.
+
+## Source-audit backlog (2026-12)
+
+Captured from the DBML, Prisma ORM, and ZenStack checkouts. See
+[Comparison](comparison.md) for evidence and per-feature status. This is the
+input to the next implementation plan; each item still needs the full
+parser → AST → validator → formatter → generators → TypeScript/Zod →
+introspection/diff → LSP → docs → tests treatment.
+
+### High value
+
+- [ ] **Foreign-key backing indexes.** Create an index for every FK by default,
+      with `@relation(index: true|false|"name")` control. Prisma derives one
+      automatically; Yeti currently emits only the constraint.
+- [ ] **Storage control.** `@@control(managed|tolerated|external|observed)` and
+      diff/introspection behavior for externally owned tables.
+- [ ] **PostgreSQL RLS and policy DDL.** `@@rls`, `policy_*` blocks, `role`
+      blocks in `namespace unbound`, and `extension` blocks.
+- [ ] **Typed JSON.** `type` + `@json` + `@@strict`, with nested Zod output.
+- [ ] **Named constrained scalar types.** A type-level form such as
+      `type Email with String { this String @email }`, carrying validators,
+      defaults, and lifecycle metadata.
+- [ ] **Full partial/mixin composition.** Let reusable bundles carry indexes,
+      checks, and model attributes, with DBML/Prisma-style override semantics.
+- [ ] **Advanced module system.** Selective imports, import aliases, `reuse`
+      re-export, import-by-kind, and a documented cycle policy.
+
+### Medium value
+
+- [ ] Polymorphism and delegation: `@@base`, `@@discriminator`, `extends`,
+      `@@delegate`, `@@delegateMap`.
+- [ ] Full-text A–D weight groups and richer per-index language options.
+- [ ] Enum type-level mapping, typed/numeric enum values, and storage codecs.
+- [ ] Nullable list element shapes: `T?[]`, `T[]?`, `T?[]?`.
+- [ ] General `@@validate` expressions and validation functions with message
+      and error-path support.
+- [ ] `@omit`, `@ignore`, `@meta`, and generic key/value metadata.
+- [ ] Tagged-literal defaults (``sql`...` ``, ``json`...` ``) and JSON/list
+      defaults.
+- [ ] Derived enforcement checks: enum membership, list element-not-null, and
+      value-object shape.
+- [ ] Index reloptions (`options: { ... }`) and operator classes.
+- [ ] Raw type escape (``Raw(sql`...`)`` or `Unsupported("...")`).
+- [ ] Cross-space relation targets, per-declaration `@@schema`, and the
+      `namespace unbound` sentinel.
+- [ ] DBML data/documentation constructs: `Records`, `Metadata`/custom
+      properties, optional ref cardinality `?`, table/enum aliases,
+      enum-qualified defaults, and index/ref notes.
+
+### Low value or intentional scope
+
+- [ ] Visual/diagram metadata: colors, sticky notes, table groups, diagram views,
+      project notes, front matter, and architecture markup.
+- [ ] Application-framework features: access policies/auth, computed fields,
+      procedures/functions, soft delete, and `@default(auth())`.
+- [ ] Declarative `datasource` / `generator` / `plugin` blocks.
+- [ ] Oracle export and Snowflake/BigQuery import.
+- [ ] Prisma content-hash naming semantics for `name:`.
+- [ ] Block comments (`/* ... */`), array dimensions (`int[3][3]`), and an
+      implicit `public` schema.
+
+### Suggested next slice (audit-driven)
+
+1. Foreign-key backing indexes and `@relation(index: ...)`.
+2. `@@control` plus PostgreSQL RLS/policy/role/extension DDL.
+3. Named constrained scalar types and typed JSON.
+4. Full partial composition and selective imports.
+5. Polymorphism and full-text weights in a later release.
 
 ## Suggested first release slice
 
