@@ -76,9 +76,9 @@ export function FeaturesSection() {
               {featuresSectionContent.label}
             </span>
           </div>
-          <h2 className="font-serif text-3xl leading-[1.02] tracking-tight text-foreground sm:text-4xl md:text-5xl">
+          <h2 className="font-sans text-3xl leading-[1.02] tracking-tight text-foreground sm:text-4xl md:text-5xl">
             {featuresSectionContent.titlePrefix}{" "}
-            <em className="italic text-[#f4a261]">
+            <em className="italic text-[#c2410c]">
               {featuresSectionContent.titleEmphasis}
             </em>
           </h2>
@@ -94,7 +94,7 @@ export function FeaturesSection() {
               <div className="feature-icon-badge">
                 {featureIcons[feature.iconKey]}
               </div>
-              <h3 className="mb-2 font-serif text-xl text-foreground sm:text-2xl">
+              <h3 className="mb-2 font-sans text-xl text-foreground sm:text-2xl">
                 {feature.title}
               </h3>
               <p className="text-sm leading-relaxed text-ink-soft transition-colors duration-300 group-hover:text-muted-foreground">

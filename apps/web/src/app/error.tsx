@@ -18,7 +18,7 @@ export default function Error({ error, reset }: ErrorProps) {
       <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-ink-soft">
         Something went wrong
       </p>
-      <h2 className="max-w-lg font-serif text-4xl leading-[0.98] tracking-tight sm:text-5xl">
+      <h2 className="max-w-lg font-sans text-4xl leading-[0.98] tracking-tight sm:text-5xl">
         The page hit an unexpected error.
       </h2>
       <p className="max-w-sm text-sm leading-relaxed text-ink-soft">

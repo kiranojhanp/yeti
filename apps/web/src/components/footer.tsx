@@ -6,10 +6,10 @@ export function Footer() {
     <footer className="section-shell border-t border-line-soft bg-surface-1 pb-10 text-foreground">
       <div className="section-inner grid items-center gap-10 md:grid-cols-2 md:gap-12">
         <div>
-          <h2 className="mb-6 font-serif text-5xl leading-[0.95] tracking-tight sm:text-6xl md:text-8xl">
+          <h2 className="mb-6 font-sans text-5xl leading-[0.95] tracking-tight sm:text-6xl md:text-8xl">
             {footerContent.titlePrefix}
             <br />
-            <em className="italic text-[#f4a261]">
+            <em className="italic text-[#c2410c]">
               {footerContent.titleEmphasis}
             </em>
           </h2>
@@ -39,7 +39,7 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {footerContent.stats.map((stat) => (
             <div key={stat.label} className="stats-card">
-              <div className="font-serif text-5xl tracking-tight mb-2">
+              <div className="font-sans text-5xl tracking-tight mb-2">
                 {stat.value}
               </div>
               <div className="text-xs font-medium uppercase tracking-widest text-ink-soft">

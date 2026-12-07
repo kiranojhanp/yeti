@@ -50,9 +50,9 @@ export function TestimonialsSection() {
               {testimonialsSectionContent.label}
             </span>
           </div>
-          <h2 className="font-serif text-3xl leading-[1.02] tracking-tight sm:text-4xl md:text-5xl">
+          <h2 className="font-sans text-3xl leading-[1.02] tracking-tight sm:text-4xl md:text-5xl">
             {testimonialsSectionContent.titlePrefix}{" "}
-            <em className="italic text-[#f4a261]">
+            <em className="italic text-[#c2410c]">
               {testimonialsSectionContent.titleEmphasis}
             </em>
             {testimonialsSectionContent.titleSuffix}
@@ -62,7 +62,7 @@ export function TestimonialsSection() {
         <div className="grid gap-4 md:grid-cols-3">
           {items.map((item) => (
             <article key={item.name} className="testimonial-card">
-              <p className="font-serif text-xl leading-snug tracking-tight text-foreground sm:text-2xl">
+              <p className="font-sans text-xl leading-snug tracking-tight text-foreground sm:text-2xl">
                 {item.highlightedQuote}
               </p>
               <div className="mt-8 border-t border-line-soft pt-4">

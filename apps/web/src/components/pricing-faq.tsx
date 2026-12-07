@@ -15,7 +15,7 @@ export function PricingFAQ() {
         <div className="section-label">
           <span className="section-label-text">{faqSectionContent.label}</span>
         </div>
-        <h3 className="mb-4 font-serif text-3xl leading-[1.02] tracking-tight text-foreground sm:text-4xl md:text-5xl">
+        <h3 className="mb-4 font-sans text-3xl leading-[1.02] tracking-tight text-foreground sm:text-4xl md:text-5xl">
           {faqSectionContent.title}
         </h3>
         <p className="text-sm leading-relaxed text-ink-soft sm:text-base">

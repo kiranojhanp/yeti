@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -43,7 +49,7 @@ export function Navbar() {
         <Link
           href="/"
           onClick={handleLogoClick}
-          className="inline-flex items-center gap-2 font-serif text-xl sm:text-2xl"
+          className="inline-flex items-center gap-2 font-sans text-xl sm:text-2xl"
         >
           <Image
             src="/yeti/icon.png"

@@ -13,5 +13,5 @@ export function CheckIcon({ className }: { className?: string }) {
       <path d="M9 12L11 14L15 10" />
       <circle cx="12" cy="12" r="10" />
     </svg>
-  )
+  );
 }

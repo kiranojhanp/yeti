@@ -7,13 +7,13 @@ export function HeroSection() {
   return (
     <section className="relative border-b border-line-soft/70">
       <div className="section-inner grid min-h-[calc(100dvh-57px)] items-center gap-10 px-5 py-16 sm:px-6 md:px-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-16 lg:px-12 lg:py-20">
-        <div className="max-w-xl animate-fade-up">
+        <div className="max-w-xl">
           <p className="mb-5 text-[11px] font-medium uppercase tracking-[0.2em] text-ink-soft">
             {heroContent.status}
           </p>
-          <h1 className="text-balance font-serif text-5xl leading-[0.95] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
+          <h1 className="text-balance font-sans text-5xl leading-[0.95] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
             {heroContent.title.prefix}{" "}
-            <em className="italic text-[#f4a261]">
+            <em className="italic text-[#c2410c]">
               {heroContent.title.emphasis}
             </em>
           </h1>
@@ -40,10 +40,7 @@ export function HeroSection() {
           <p className="mt-6 text-xs text-ink-soft">{heroContent.fact}</p>
         </div>
 
-        <div
-          className="min-w-0 animate-fade-up"
-          style={{ animationDelay: "120ms" }}
-        >
+        <div className="min-w-0">
           <DashboardMockup />
         </div>
       </div>
