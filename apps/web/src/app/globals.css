@@ -527,3 +527,16 @@
 .animate-fade-up {
   animation: var(--animate-fade-up);
 }
+
+.output-line-flash {
+  animation: output-line-flash 800ms ease-out;
+}
+
+@keyframes output-line-flash {
+  from {
+    background: rgba(244, 162, 97, 0.18);
+  }
+  to {
+    background: transparent;
+  }
+}

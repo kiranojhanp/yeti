@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Navbar } from "@/components/navbar";
 import { Playground } from "@/components/playground/playground";
+import { PlaygroundNav } from "@/components/playground/playground-nav";
 
 export const metadata: Metadata = {
   title: "Yeti Playground",
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function PlaygroundPage() {
   return (
-    <main className="h-dvh overflow-hidden bg-surface-1 pt-[57px] font-sans text-foreground">
-      <Navbar />
+    <main className="flex h-dvh flex-col overflow-hidden bg-surface-1 font-sans text-foreground">
+      <PlaygroundNav />
       <Playground />
     </main>
   );
