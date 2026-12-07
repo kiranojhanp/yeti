@@ -6,16 +6,13 @@ import {
   type ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
-import { generateSql } from "./commands/generate";
 
 let client: LanguageClient | undefined;
 
 export async function activate(
   context: vscode.ExtensionContext
 ): Promise<void> {
-  const serverModule = context.asAbsolutePath(
-    path.join("dist", "server.js")
-  );
+  const serverModule = context.asAbsolutePath(path.join("dist", "server.js"));
 
   const serverOptions: ServerOptions = {
     run: { module: serverModule, transport: TransportKind.ipc },
@@ -44,7 +41,10 @@ export async function activate(
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("yeti.generateSql", generateSql)
+    vscode.commands.registerCommand("yeti.generateSql", async () => {
+      const { generateSql } = await import("./commands/generate");
+      await generateSql();
+    })
   );
 
   await client.start();

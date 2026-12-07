@@ -318,43 +318,62 @@ export function Playground() {
   const dialectInfo =
     DIALECTS.find((candidate) => candidate.id === dialect) ?? DIALECTS[0];
 
-  const output =
-    outputTab === "sql"
-      ? result.sql ||
-        (hasErrors
-          ? "-- Fix the errors to generate SQL."
-          : "-- Your schema is empty.")
-      : outputTab === "ast"
-        ? JSON.stringify(result.ast, null, 2)
-        : outputTab === "types"
-          ? result.types ||
-            (hasErrors
-              ? "// Fix the errors to generate TypeScript types."
-              : "// Your schema is empty.")
-          : result.zod ||
-            (hasErrors
-              ? "// Fix the errors to generate Zod schemas."
-              : "// Your schema is empty.");
+  const astJson = useMemo(
+    () => JSON.stringify(result.ast, null, 2),
+    [result.ast]
+  );
+  const output = useMemo(
+    () =>
+      outputTab === "sql"
+        ? result.sql ||
+          (hasErrors
+            ? "-- Fix the errors to generate SQL."
+            : "-- Your schema is empty.")
+        : outputTab === "ast"
+          ? astJson
+          : outputTab === "types"
+            ? result.types ||
+              (hasErrors
+                ? "// Fix the errors to generate TypeScript types."
+                : "// Your schema is empty.")
+            : result.zod ||
+              (hasErrors
+                ? "// Fix the errors to generate Zod schemas."
+                : "// Your schema is empty."),
+    [outputTab, result, hasErrors, astJson]
+  );
 
-  const outputFile =
-    outputTab === "sql"
-      ? dialectInfo.file
-      : outputTab === "ast"
-        ? "ast.json"
-        : outputTab === "types"
-          ? "types.ts"
-          : "schemas.ts";
-  const outputLanguage =
-    outputTab === "sql" ? "sql" : outputTab === "ast" ? "json" : "typescript";
-  const downloadContent =
-    outputTab === "sql"
-      ? result.sql
-      : outputTab === "ast"
-        ? JSON.stringify(result.ast, null, 2)
-        : outputTab === "types"
-          ? result.types
-          : result.zod;
-  const outputLines = output ? output.split("\n").length : 0;
+  const outputFile = useMemo(
+    () =>
+      outputTab === "sql"
+        ? dialectInfo.file
+        : outputTab === "ast"
+          ? "ast.json"
+          : outputTab === "types"
+            ? "types.ts"
+            : "schemas.ts",
+    [outputTab, dialectInfo.file]
+  );
+  const outputLanguage = useMemo(
+    () =>
+      outputTab === "sql" ? "sql" : outputTab === "ast" ? "json" : "typescript",
+    [outputTab]
+  );
+  const downloadContent = useMemo(
+    () =>
+      outputTab === "sql"
+        ? result.sql
+        : outputTab === "ast"
+          ? astJson
+          : outputTab === "types"
+            ? result.types
+            : result.zod,
+    [outputTab, result, astJson]
+  );
+  const outputLines = useMemo(
+    () => (output ? output.split("\n").length : 0),
+    [output]
+  );
 
   const copy = useCallback(async (text: string, message: string) => {
     try {

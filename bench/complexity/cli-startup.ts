@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 const cli = resolve("packages/cli/dist/index.js");
 const dir = mkdtempSync(join(tmpdir(), "yeti-cli-bench-"));
 const schema = join(dir, "schema.yeti");
+const oldSchema = join(dir, "old.yeti");
+const newSchema = join(dir, "new.yeti");
 
 const lines: string[] = ["namespace app:"];
 for (let entity = 0; entity < 300; entity++) {
@@ -15,6 +17,14 @@ for (let entity = 0; entity < 300; entity++) {
   lines.push("    owner: integer");
 }
 writeFileSync(schema, lines.join("\n") + "\n");
+writeFileSync(
+  oldSchema,
+  "namespace app:\n  entity users:\n    id: serial @pk\n    name: varchar(80)\n"
+);
+writeFileSync(
+  newSchema,
+  "namespace app:\n  entity users:\n    id: serial @pk\n    name: varchar(120)\n"
+);
 
 function bench(label: string, args: string[], iterations = 7): void {
   for (let i = 0; i < 2; i++) {
@@ -37,6 +47,7 @@ try {
   bench("validate 300 entities", ["validate", schema]);
   bench("generate 300 entities", ["generate", schema]);
   bench("format 300 entities", ["format", schema]);
+  bench("diff small", ["diff", oldSchema, newSchema, "--allow-destructive"]);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

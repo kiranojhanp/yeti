@@ -87,7 +87,26 @@ path. A synthetic graph with 50 shared files imported by each of 100 modules
 bun bench/complexity/project-diamond.ts
 ```
 
-### 4. Indentation cache in the formatter
+### 4. Load only the selected diff engine
+
+`@yeti/diff` now publishes `@yeti/diff/postgres` and `@yeti/diff/sqlite`
+subpaths. `yeti diff` dynamically imports only the engine for `--dialect`
+instead of loading both. `bench/complexity/cli-startup.ts` reports ~59 ms for a
+small diff.
+
+### 5. Lazy-load the VS Code generate command
+
+The extension used to import `YetiParser` and `PostgresGenerator` at activation.
+The `yeti.generateSql` command now dynamically imports its implementation, so
+extension startup does not pay for code that may never run.
+
+### 6. Memoize playground-derived output
+
+The playground was re-running `JSON.stringify(ast)` twice and splitting the
+output into lines on every render, including cursor moves. Those values are now
+memoized on the compiled result and selected tab.
+
+### 7. Indentation cache in the formatter
 
 The formatter emitted `" ".repeat(indent)` for every indented line. It now uses
 a small cache:

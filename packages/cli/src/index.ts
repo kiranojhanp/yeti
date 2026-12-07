@@ -173,7 +173,7 @@ program
       }
     ) => {
       const { runDiff } = await import("./commands/diff");
-      process.exitCode = runDiff(oldFile, newFile, options);
+      process.exitCode = await runDiff(oldFile, newFile, options);
     }
   );
 

@@ -2,7 +2,7 @@ import { defineConfig } from "tsup";
 import tsconfig from "./tsconfig.json";
 
 export default defineConfig((options) => ({
-  entry: ["src/index.ts"],
+  entry: ["src/index.ts", "src/postgres-diff.ts", "src/sqlite-diff.ts"],
   dts: true,
   outDir: "dist",
   format: ["cjs", "esm"],
