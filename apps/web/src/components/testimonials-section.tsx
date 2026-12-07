@@ -5,8 +5,9 @@ import { testimonialsSectionContent } from "@/content/site-content";
 
 function highlightBoldParts(quote: string, boldParts: readonly string[]) {
   let result: (string | React.ReactElement)[] = [quote];
+  let strongKey = 0;
 
-  boldParts.forEach((part, partIndex) => {
+  boldParts.forEach((part) => {
     const newResult: (string | React.ReactElement)[] = [];
     result.forEach((segment) => {
       if (typeof segment !== "string") {
@@ -18,7 +19,7 @@ function highlightBoldParts(quote: string, boldParts: readonly string[]) {
         newResult.push(p);
         if (i < parts.length - 1) {
           newResult.push(
-            <strong key={`${partIndex}-${i}`} className="font-bold">
+            <strong key={`strong-${strongKey++}`} className="font-bold">
               {part}
             </strong>
           );
@@ -35,7 +36,16 @@ const processedTestimonials = testimonialsSectionContent.items.map((t) => ({
   ...t,
   highlightedQuote: highlightBoldParts(t.quote, t.boldParts),
 }));
-const allCards = [...processedTestimonials, ...processedTestimonials];
+const allCards = [
+  ...processedTestimonials.map((testimonial) => ({
+    ...testimonial,
+    cardKey: `a-${testimonial.name}`,
+  })),
+  ...processedTestimonials.map((testimonial) => ({
+    ...testimonial,
+    cardKey: `b-${testimonial.name}`,
+  })),
+];
 
 function TestimonialCard({
   highlightedQuote,
@@ -196,10 +206,11 @@ export function TestimonialsSection() {
         >
           <div
             ref={trackRef}
-            className="testimonial-scroll-track flex w-max gap-4 will-change-transform [transform:translate3d(0,0,0)] sm:gap-6"
+            className="testimonial-scroll-track flex w-max gap-4 [transform:translate3d(0,0,0)] sm:gap-6"
+            style={{ willChange: isVisible ? "transform" : "auto" }}
           >
-            {allCards.map((testimonial, index) => (
-              <TestimonialCard key={String(index)} {...testimonial} />
+            {allCards.map((testimonial) => (
+              <TestimonialCard key={testimonial.cardKey} {...testimonial} />
             ))}
           </div>
         </div>

@@ -19,7 +19,7 @@ type CodeLine = {
   tokens: CodeToken[];
 };
 
-const yetiLines: CodeLine[] = [
+const rawYetiLines: CodeLine[] = [
   {
     tokens: [
       { text: "namespace", kind: "keyword" },
@@ -198,6 +198,11 @@ const yetiLines: CodeLine[] = [
   },
 ];
 
+const yetiLines = rawYetiLines.map((line, index) => ({
+  ...line,
+  id: `line-${index}-${line.tokens.map((token) => `${token.kind}:${token.text}`).join("|")}`,
+}));
+
 export function DashboardMockup() {
   return (
     <div className="group relative">
@@ -253,7 +258,7 @@ export function DashboardMockup() {
                 <div className="absolute left-0 top-0 h-full w-12 border-r border-white/10 bg-white/[0.02] sm:w-14" />
                 <div className="relative z-10 space-y-1 font-mono text-[11px] leading-6 sm:text-xs">
                   {yetiLines.map((line, idx) => (
-                    <div key={idx} className="group/line flex items-start">
+                    <div key={line.id} className="group/line flex items-start">
                       <span className="w-10 pr-3 text-right text-slate-500 transition group-hover/line:text-slate-300 sm:w-12">
                         {idx + 1}
                       </span>

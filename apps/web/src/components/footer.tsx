@@ -52,6 +52,7 @@ export function Footer() {
             href={footerContent.arrowCardHref}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label="Visit Yeti on GitHub"
             className="group flex items-center justify-center rounded-3xl border border-foreground/25 bg-foreground p-6 text-background transition-colors duration-200 hover:bg-foreground/85 sm:p-8"
           >
             <svg
