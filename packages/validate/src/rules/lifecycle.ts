@@ -1,6 +1,10 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
 import { analyzeRelations } from "@yeti/parse";
-import { diagnostic, type Diagnostic } from "../utils";
+import {
+  diagnostic,
+  type Diagnostic,
+  type RelationIndexByNamespace,
+} from "../utils";
 
 const TEMPORAL_TYPES = new Set([
   "timestamp",
@@ -29,11 +33,15 @@ function normalizeAttribute(name: string): string {
   return name.toLowerCase().replace(/_/g, "");
 }
 
-export function validateLifecycle(ast: Namespace[]): Diagnostic[] {
+export function validateLifecycle(
+  ast: Namespace[],
+  relationIndex?: RelationIndexByNamespace
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const namespace of ast) {
-    const relations = analyzeRelations(namespace);
+    const relations =
+      relationIndex?.get(namespace) ?? analyzeRelations(namespace);
     for (const entity of namespace.entities) {
       validateEntityLifecycle(entity, relations, diagnostics);
     }

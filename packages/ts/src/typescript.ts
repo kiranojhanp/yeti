@@ -96,6 +96,8 @@ export function generateTypes(
   }
 
   for (const namespace of ast) {
+    const relations = analyzeRelations(namespace);
+
     for (const entity of namespace.entities) {
       const name =
         names.entities.get(`${namespace.name}.${entity.name}`) ??
@@ -109,7 +111,6 @@ export function generateTypes(
       lines.push(`export interface ${name} {`);
 
       const includeRelations = options.relations ?? true;
-      const relations = analyzeRelations(namespace);
 
       for (const field of entity.fields) {
         if (relations.has(field)) continue;

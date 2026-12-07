@@ -9,6 +9,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./postgres": {
+      "types": "./dist/postgres-diff.d.ts",
+      "import": "./dist/postgres-diff.js",
+      "require": "./dist/postgres-diff.cjs"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite-diff.d.ts",
+      "import": "./dist/sqlite-diff.js",
+      "require": "./dist/sqlite-diff.cjs"
     }
   },
   "main": "./dist/index.cjs",

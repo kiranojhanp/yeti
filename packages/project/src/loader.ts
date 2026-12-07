@@ -23,10 +23,12 @@ export function loadProject(entryFile: string): ProjectResult {
   const errors: YetiError[] = [];
   const namespaces = new Map<string, Namespace>();
   const visited = new Set<string>();
+  const resolvedFiles = new Map<string, string | undefined>();
   const stack: string[] = [];
+  const stackSet = new Set<string>();
 
   const load = (file: string): void => {
-    const resolved = resolveFile(file);
+    const resolved = resolveFile(file, resolvedFiles);
 
     if (!resolved) {
       errors.push({
@@ -37,7 +39,7 @@ export function loadProject(entryFile: string): ProjectResult {
       return;
     }
 
-    if (stack.includes(resolved)) {
+    if (stackSet.has(resolved)) {
       errors.push({
         message: `Import cycle: ${[...stack, resolved].join(" -> ")}`,
         severity: "error",
@@ -49,6 +51,7 @@ export function loadProject(entryFile: string): ProjectResult {
     if (visited.has(resolved)) return;
     visited.add(resolved);
     stack.push(resolved);
+    stackSet.add(resolved);
 
     let source: string;
     try {
@@ -62,6 +65,7 @@ export function loadProject(entryFile: string): ProjectResult {
         code: "PROJECT.READ_ERROR",
       });
       stack.pop();
+      stackSet.delete(resolved);
       return;
     }
 
@@ -119,6 +123,7 @@ export function loadProject(entryFile: string): ProjectResult {
     }
 
     stack.pop();
+    stackSet.delete(resolved);
   };
 
   load(entryFile);
@@ -126,7 +131,14 @@ export function loadProject(entryFile: string): ProjectResult {
   return { ast: [...namespaces.values()], errors };
 }
 
-function resolveFile(file: string): string | undefined {
+function resolveFile(
+  file: string,
+  cache?: Map<string, string | undefined>
+): string | undefined {
+  const cached = cache?.get(file);
+  if (cached !== undefined) return cached;
+  if (cache?.has(file)) return undefined;
+
   const candidates = [file];
 
   if (!extname(file)) {
@@ -135,9 +147,13 @@ function resolveFile(file: string): string | undefined {
 
   for (const candidate of candidates) {
     const resolved = resolve(candidate);
-    if (existsSync(resolved)) return resolved;
+    if (existsSync(resolved)) {
+      cache?.set(file, resolved);
+      return resolved;
+    }
   }
 
+  cache?.set(file, undefined);
   return undefined;
 }
 
@@ -179,10 +195,7 @@ function annotateAttributes(
   }
 }
 
-function annotateLocation(
-  location: Location | undefined,
-  file: string
-): void {
+function annotateLocation(location: Location | undefined, file: string): void {
   if (location) {
     location.file = file;
   }

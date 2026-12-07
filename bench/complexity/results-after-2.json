@@ -1,0 +1,192 @@
+{
+  "runtime": "bun 1.2.19",
+  "platform": "darwin-arm64",
+  "cachedMode": true,
+  "results": {
+    "parse.plain.400": {
+      "median": 37.249333999999976,
+      "min": 31.24016699999993,
+      "samples": 5
+    },
+    "parse.plain.800": {
+      "median": 64.72149999999999,
+      "min": 62.42787499999997,
+      "samples": 5
+    },
+    "parse.comments.400": {
+      "median": 37.66991699999994,
+      "min": 34.4119169999999,
+      "samples": 5
+    },
+    "parse.comments.800": {
+      "median": 69.4052079999999,
+      "min": 68.63058299999989,
+      "samples": 5
+    },
+    "relations.once.400": {
+      "median": 0.7839999999998781,
+      "min": 0.5756670000000668,
+      "samples": 5
+    },
+    "relations.once.800": {
+      "median": 1.7137920000000122,
+      "min": 1.0386249999999109,
+      "samples": 5
+    },
+    "refs.expand.500": {
+      "median": 0.49412499999994,
+      "min": 0.3814169999998285,
+      "samples": 3
+    },
+    "refs.expand.1000": {
+      "median": 0.9807090000001608,
+      "min": 0.7637499999998454,
+      "samples": 3
+    },
+    "validate.ordinary.200": {
+      "median": 4.3432920000000195,
+      "min": 2.9744590000000244,
+      "samples": 3
+    },
+    "validate.ordinary.400": {
+      "median": 7.364041999999927,
+      "min": 5.886166999999887,
+      "samples": 3
+    },
+    "validate.ordinary.800": {
+      "median": 15.295292000000245,
+      "min": 14.349084000000403,
+      "samples": 3
+    },
+    "validate.relational.100": {
+      "median": 2.306083999999828,
+      "min": 2.306083999999828,
+      "samples": 1
+    },
+    "validate.relational.200": {
+      "median": 2.7564579999998386,
+      "min": 2.7564579999998386,
+      "samples": 1
+    },
+    "validate.wide-index.500": {
+      "median": 0.6021249999998872,
+      "min": 0.5442090000001372,
+      "samples": 3
+    },
+    "validate.wide-index.1000": {
+      "median": 1.1172919999999067,
+      "min": 1.1077080000000024,
+      "samples": 3
+    },
+    "validate.wide-index.2000": {
+      "median": 4.287709000000177,
+      "min": 2.4307910000002266,
+      "samples": 3
+    },
+    "generator.sql.ordinary.400": {
+      "median": 18.26108400000021,
+      "min": 8.523791000000074,
+      "samples": 3
+    },
+    "generator.sql.ordinary.800": {
+      "median": 17.10033300000032,
+      "min": 16.66733299999987,
+      "samples": 3
+    },
+    "generator.sql.relations.200": {
+      "median": 4.41820800000005,
+      "min": 4.153500000000349,
+      "samples": 3
+    },
+    "generator.sql.relations.400": {
+      "median": 6.515166000000136,
+      "min": 6.031666000000314,
+      "samples": 3
+    },
+    "ts.types.200": {
+      "median": 1.234625000000051,
+      "min": 1.166208000000097,
+      "samples": 3
+    },
+    "ts.zod.200": {
+      "median": 1.8261669999997139,
+      "min": 1.6411249999996471,
+      "samples": 3
+    },
+    "ts.types.400": {
+      "median": 2.3944159999996373,
+      "min": 2.2357919999999467,
+      "samples": 3
+    },
+    "ts.zod.400": {
+      "median": 3.267334000000119,
+      "min": 2.6938749999999345,
+      "samples": 3
+    },
+    "ts.types.800": {
+      "median": 3.9668750000000728,
+      "min": 3.6076250000000982,
+      "samples": 3
+    },
+    "ts.zod.800": {
+      "median": 5.385792000000038,
+      "min": 5.063583999999992,
+      "samples": 3
+    },
+    "diff.ordinary.200": {
+      "median": 8.086499999999887,
+      "min": 7.5993750000002365,
+      "samples": 3
+    },
+    "diff.ordinary.400": {
+      "median": 18.520332999999937,
+      "min": 16.30966699999999,
+      "samples": 3
+    },
+    "diff.relations.100": {
+      "median": 3.537166999999954,
+      "min": 3.537166999999954,
+      "samples": 1
+    },
+    "diff.relations.200": {
+      "median": 6.836041999999907,
+      "min": 6.836041999999907,
+      "samples": 1
+    },
+    "format.400": {
+      "median": 38.13658299999997,
+      "min": 36.27399999999989,
+      "samples": 3
+    },
+    "format.800": {
+      "median": 72.52504199999976,
+      "min": 71.21574999999984,
+      "samples": 3
+    },
+    "project.load.100": {
+      "median": 5.034041000000343,
+      "min": 4.967916999999943,
+      "samples": 3
+    },
+    "project.load.300": {
+      "median": 14.253583000000162,
+      "min": 14.170416999999816,
+      "samples": 3
+    },
+    "lsp.completion.400": {
+      "median": 0.3845000000001164,
+      "min": 0.3667089999999007,
+      "samples": 5
+    },
+    "lsp.hover.400": {
+      "median": 0.00008299999990413198,
+      "min": 0.00004099999978279811,
+      "samples": 5
+    },
+    "lsp.keystroke_burst20.400": {
+      "median": 45.73525000000018,
+      "min": 45.73525000000018,
+      "samples": 1
+    }
+  }
+}

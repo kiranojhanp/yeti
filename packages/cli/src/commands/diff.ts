@@ -1,4 +1,3 @@
-import { diffPostgres, diffSQLite } from "@yeti/diff";
 import type { DiffStatement } from "@yeti/diff";
 import { validate } from "@yeti/validate";
 import { hasErrors } from "../diagnostics";
@@ -13,11 +12,11 @@ export interface DiffOptions {
   json?: boolean;
 }
 
-export function runDiff(
+export async function runDiff(
   oldFile: string,
   newFile: string,
   options: DiffOptions = {}
-): number {
+): Promise<number> {
   const dialect = options.dialect ?? "postgres";
 
   if (dialect !== "postgres" && dialect !== "sqlite") {
@@ -63,8 +62,14 @@ export function runDiff(
 
   const result =
     dialect === "sqlite"
-      ? diffSQLite(oldParsed.ast, newParsed.ast)
-      : diffPostgres(oldParsed.ast, newParsed.ast);
+      ? (await import("@yeti/diff/sqlite")).diffSQLite(
+          oldParsed.ast,
+          newParsed.ast
+        )
+      : (await import("@yeti/diff/postgres")).diffPostgres(
+          oldParsed.ast,
+          newParsed.ast
+        );
   const diffErrors = result.diagnostics.filter(
     (diagnostic) => diagnostic.severity === "error"
   );
@@ -80,9 +85,7 @@ export function runDiff(
       );
     } else {
       for (const diagnostic of result.diagnostics) {
-        process.stderr.write(
-          `[${diagnostic.code}] ${diagnostic.message}\n`
-        );
+        process.stderr.write(`[${diagnostic.code}] ${diagnostic.message}\n`);
       }
     }
     return EXIT.FINDINGS;
@@ -134,9 +137,7 @@ export function runDiff(
   }
 
   for (const diagnostic of result.diagnostics) {
-    process.stderr.write(
-      `[${diagnostic.code}] ${diagnostic.message}\n`
-    );
+    process.stderr.write(`[${diagnostic.code}] ${diagnostic.message}\n`);
   }
 
   if (result.statements.length === 0) {
@@ -148,10 +149,7 @@ export function runDiff(
     .map((statement: DiffStatement) => statement.sql)
     .join("\n\n");
 
-  if (
-    options.transaction &&
-    body.includes("ADD VALUE IF NOT EXISTS")
-  ) {
+  if (options.transaction && body.includes("ADD VALUE IF NOT EXISTS")) {
     process.stderr.write(
       "Warning: enum value additions cannot be used in the same transaction on older PostgreSQL versions.\n"
     );

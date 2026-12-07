@@ -385,15 +385,39 @@ export async function introspectMySQL(
   }
 
   const namespaces: Namespace[] = [];
+  const columnsBySchema = new Map<string, string[]>();
+  for (const key of columnsByTable.keys()) {
+    const [schema] = splitTableKey(key);
+    const keys = columnsBySchema.get(schema);
+    if (keys) keys.push(key);
+    else columnsBySchema.set(schema, [key]);
+  }
+  for (const keys of columnsBySchema.values()) keys.sort();
+
+  const compositeFksBySchema = new Map<string, Array<[string, Attribute[]]>>();
+  for (const [key, attributes] of compositeForeignKeysByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = compositeFksBySchema.get(schema);
+    if (entries) entries.push([key, attributes]);
+    else compositeFksBySchema.set(schema, [[key, attributes]]);
+  }
+
+  const foreignKeysBySchema = new Map<
+    string,
+    Array<[string, { column: string; reference: string; options: string[] }[]]>
+  >();
+  for (const [key, foreignKeys] of foreignKeysByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = foreignKeysBySchema.get(schema);
+    if (entries) entries.push([key, foreignKeys]);
+    else foreignKeysBySchema.set(schema, [[key, foreignKeys]]);
+  }
 
   for (const schemaName of schemaNames.sort()) {
     const entities = [];
     const enumMap = enumsBySchema.get(schemaName) ?? new Map();
-    const prefix = `${schemaName}\u0000`;
 
-    for (const key of [...columnsByTable.keys()]
-      .filter((candidate) => candidate.startsWith(prefix))
-      .sort()) {
+    for (const key of columnsBySchema.get(schemaName) ?? []) {
       const [, tableName] = splitTableKey(key);
       const rows = columnsByTable.get(key) ?? [];
       const primaryKey = primaryKeys.get(key) ?? [];
@@ -428,22 +452,22 @@ export async function introspectMySQL(
       );
     }
 
-    for (const [key, attributes] of compositeForeignKeysByTable) {
-      const [sourceSchema, sourceTable] = splitTableKey(key);
-      if (sourceSchema !== schemaName) continue;
-
-      const entity = entities.find(
-        (candidate) => candidate.name === sourceTable
-      );
+    const entityByName = new Map(
+      entities.map((entity) => [entity.name, entity])
+    );
+    for (const [key, attributes] of compositeFksBySchema.get(schemaName) ??
+      []) {
+      const [, sourceTable] = splitTableKey(key);
+      const entity = entityByName.get(sourceTable);
       if (!entity) continue;
 
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
     const backRelations: ForeignKeyRelation[] = [];
-    for (const [key, foreignKeys] of foreignKeysByTable) {
-      const [sourceSchema, sourceTable] = splitTableKey(key);
-      if (sourceSchema !== schemaName) continue;
+    for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
+      []) {
+      const [, sourceTable] = splitTableKey(key);
 
       for (const foreignKey of foreignKeys) {
         const target = parseReferenceTarget(foreignKey.reference, schemaName);

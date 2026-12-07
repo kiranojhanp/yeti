@@ -1,13 +1,5 @@
 import { Command } from "commander";
-import { runDiff } from "./commands/diff";
-import { runFormat } from "./commands/format";
-import { runGenerate } from "./commands/generate";
-import { runLsp } from "./commands/lsp";
-import { runParse } from "./commands/parse";
-import { runPull } from "./commands/pull";
 import type { PullOptions } from "./commands/pull";
-import { runTypes } from "./commands/types";
-import { runValidate } from "./commands/validate";
 
 function collect(value: string, previous: string[] = []): string[] {
   return [...previous, value];
@@ -43,6 +35,7 @@ program
         plugin?: string[];
       }
     ) => {
+      const { runGenerate } = await import("./commands/generate");
       process.exitCode = await runGenerate(file, {
         ...options,
         plugins: options.plugin,
@@ -56,10 +49,8 @@ program
   .option("--plugin <module>", "load a plugin (repeatable)", collect)
   .option("--json", "emit JSON")
   .action(
-    async (
-      file: string,
-      options: { json?: boolean; plugin?: string[] }
-    ) => {
+    async (file: string, options: { json?: boolean; plugin?: string[] }) => {
+      const { runValidate } = await import("./commands/validate");
       process.exitCode = await runValidate(file, {
         ...options,
         plugins: options.plugin,
@@ -71,7 +62,8 @@ program
   .command("parse <file>")
   .description("Print the parsed AST as JSON")
   .option("--json", "emit JSON")
-  .action((file: string, options: { json?: boolean }) => {
+  .action(async (file: string, options: { json?: boolean }) => {
+    const { runParse } = await import("./commands/parse");
     process.exitCode = runParse(file, options);
   });
 
@@ -96,6 +88,7 @@ program
         plugin?: string[];
       }
     ) => {
+      const { runTypes } = await import("./commands/types");
       process.exitCode = await runTypes(file, {
         ...options,
         plugins: options.plugin,
@@ -106,7 +99,8 @@ program
 program
   .command("lsp")
   .description("Start the Yeti language server on stdio")
-  .action(() => {
+  .action(async () => {
+    const { runLsp } = await import("./commands/lsp");
     runLsp();
   });
 
@@ -118,7 +112,7 @@ program
   .option("-o, --out-file <path>", "write the formatted output to a file")
   .option("--json", "emit JSON")
   .action(
-    (
+    async (
       file: string,
       options: {
         write?: boolean;
@@ -127,6 +121,7 @@ program
         json?: boolean;
       }
     ) => {
+      const { runFormat } = await import("./commands/format");
       process.exitCode = runFormat(file, options);
     }
   );
@@ -153,6 +148,7 @@ program
   .option("--no-header", "omit the generated-by header")
   .option("--json", "emit the AST as JSON")
   .action(async (options: PullOptions) => {
+    const { runPull } = await import("./commands/pull");
     process.exitCode = await runPull(options);
   });
 
@@ -165,7 +161,7 @@ program
   .option("--transaction", "wrap statements in a transaction")
   .option("--json", "emit JSON")
   .action(
-    (
+    async (
       oldFile: string,
       newFile: string,
       options: {
@@ -176,7 +172,8 @@ program
         json?: boolean;
       }
     ) => {
-      process.exitCode = runDiff(oldFile, newFile, options);
+      const { runDiff } = await import("./commands/diff");
+      process.exitCode = await runDiff(oldFile, newFile, options);
     }
   );
 

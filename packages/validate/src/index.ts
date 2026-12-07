@@ -1,4 +1,5 @@
 import type { Namespace } from "@yeti/parse";
+import { analyzeRelations } from "@yeti/parse";
 import {
   expandManyToMany,
   expandPartials,
@@ -16,6 +17,7 @@ import { validateTypes } from "./rules/types";
 import { validateValidationAttributes } from "./rules/validation-attributes";
 import { validateViews } from "./rules/views";
 import type { Diagnostic } from "./utils";
+import type { RelationIndexByNamespace } from "./utils";
 
 export interface ValidateOptions {
   knownTypes?: Iterable<string>;
@@ -29,6 +31,9 @@ export function validate(
   const withRefs = expandRefs(withPartials.ast);
   const withManyToMany = expandManyToMany(withRefs.ast);
   const expanded = resolveTypeAliases(withManyToMany.ast);
+  const relationIndex: RelationIndexByNamespace = new Map(
+    expanded.ast.map((namespace) => [namespace, analyzeRelations(namespace)])
+  );
 
   return [
     ...withPartials.errors,
@@ -36,17 +41,18 @@ export function validate(
     ...withManyToMany.errors,
     ...expanded.errors,
     ...validateDuplicates(expanded.ast),
-    ...validateAttributes(expanded.ast),
-    ...validateTypes(expanded.ast, options.knownTypes),
+    ...validateAttributes(expanded.ast, relationIndex),
+    ...validateTypes(expanded.ast, options.knownTypes, relationIndex),
     ...validateTypeDeclarations(expanded.ast),
     ...validateViews(expanded.ast),
-    ...validateReferences(expanded.ast),
-    ...validateRelations(expanded.ast),
-    ...validateKeys(expanded.ast),
-    ...validateLifecycle(expanded.ast),
-    ...validateValidationAttributes(expanded.ast),
+    ...validateReferences(expanded.ast, relationIndex),
+    ...validateRelations(expanded.ast, relationIndex),
+    ...validateKeys(expanded.ast, relationIndex),
+    ...validateLifecycle(expanded.ast, relationIndex),
+    ...validateValidationAttributes(expanded.ast, relationIndex),
   ];
 }
 
 export type { Diagnostic } from "./utils";
+export type { RelationIndexByNamespace } from "./utils";
 export { KNOWN_ATTRIBUTES, KNOWN_TYPES } from "./utils";

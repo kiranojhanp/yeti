@@ -62,6 +62,17 @@ const VIEW_ATTRIBUTE_ORDER = ["map", "note"];
 
 const ENUM_MEMBER_ATTRIBUTE_ORDER = ["map", "note"];
 
+const indentationCache: string[] = [];
+
+function indentation(width: number): string {
+  let cached = indentationCache[width];
+  if (cached === undefined) {
+    cached = " ".repeat(width);
+    indentationCache[width] = cached;
+  }
+  return cached;
+}
+
 export function formatSource(source: string): FormatResult {
   const imports: string[] = [];
   const stripped = source
@@ -250,7 +261,7 @@ function renderView(view: View): string {
 }
 
 function renderSqlBody(sql: string, indent: number): string[] {
-  const pad = " ".repeat(indent);
+  const pad = indentation(indent);
 
   if (!sql.includes("\n")) {
     return [`${pad}sql('${sql.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')`];
@@ -396,7 +407,7 @@ function renderDocComment(text: string | undefined, indent: number): string[] {
 
   return text
     .split("\n")
-    .map((line) => `${" ".repeat(indent)}///${line ? ` ${line}` : ""}`);
+    .map((line) => `${indentation(indent)}///${line ? ` ${line}` : ""}`);
 }
 
 function renderAttributeParam(
@@ -406,12 +417,12 @@ function renderAttributeParam(
   indent = 0
 ): string {
   if (kind === "string" && param.includes("\n")) {
-    const innerIndent = " ".repeat(indent + 2);
+    const innerIndent = indentation(indent + 2);
     const inner = param
       .split("\n")
       .map((line) => `${innerIndent}${line}`)
       .join("\n");
-    return `'''\n${inner}\n${" ".repeat(indent)}'''`;
+    return `'''\n${inner}\n${indentation(indent)}'''`;
   }
 
   if (kind === "operator") return param;
@@ -512,8 +523,15 @@ function renderDefault(value: string, kind?: AttributeParamKind): string {
   return quoteString(value);
 }
 
+const priorityCache = new WeakMap<string[], Map<string, number>>();
+const primaryKeyCache = new WeakMap<Entity, Set<string>>();
+
 function sortAttributes(attributes: Attribute[], order: string[]): Attribute[] {
-  const priorities = new Map(order.map((name, index) => [name, index]));
+  let priorities = priorityCache.get(order);
+  if (!priorities) {
+    priorities = new Map(order.map((name, index) => [name, index]));
+    priorityCache.set(order, priorities);
+  }
 
   return [...attributes].sort((a, b) => {
     const left = priorities.get(a.name.toLowerCase()) ?? 999;
@@ -529,11 +547,17 @@ function isPrimaryKeyField(entity: Entity, field: Field): boolean {
     return true;
   }
 
-  return (entity.attributes ?? []).some(
-    (attribute) =>
-      attribute.name.toLowerCase() === "primary_key" &&
-      attribute.params.includes(field.name)
-  );
+  let composite = primaryKeyCache.get(entity);
+  if (!composite) {
+    composite = new Set();
+    for (const attribute of entity.attributes ?? []) {
+      if (attribute.name.toLowerCase() !== "primary_key") continue;
+      for (const name of attribute.params) composite.add(name);
+    }
+    primaryKeyCache.set(entity, composite);
+  }
+
+  return composite.has(field.name);
 }
 
 function renderComments(
@@ -542,7 +566,7 @@ function renderComments(
 ): string[] {
   return (comments ?? []).map(
     (comment) =>
-      `${" ".repeat(indent)}#${comment.text ? ` ${comment.text}` : ""}`
+      `${indentation(indent)}#${comment.text ? ` ${comment.text}` : ""}`
   );
 }
 

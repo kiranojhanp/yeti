@@ -1,15 +1,7 @@
-import Database from "better-sqlite3";
-import { createConnection } from "mysql2/promise";
+import type Database from "better-sqlite3";
+import type { createConnection } from "mysql2/promise";
 import type { ConnectionPool, config as MSSQLConfig } from "mssql";
-import pg from "pg";
 import type { Namespace } from "@yeti/parse";
-import {
-  introspectMSSQL,
-  introspectMySQL,
-  introspectPostgres,
-  introspectSQLite,
-  renderSchema,
-} from "@yeti/introspect";
 import type {
   MSSQLQueryable,
   MySQLQueryable,
@@ -19,7 +11,13 @@ import type {
 import { EXIT } from "../errors";
 import { writeOutput } from "../io";
 
-const { Client } = pg;
+type IntrospectModule = typeof import("@yeti/introspect");
+let introspectModule: IntrospectModule | undefined;
+
+async function loadIntrospect(): Promise<IntrospectModule> {
+  introspectModule ??= await import("@yeti/introspect");
+  return introspectModule;
+}
 
 export interface PullOptions {
   dialect?: string;
@@ -38,12 +36,16 @@ export async function runPull(options: PullOptions = {}): Promise<number> {
   if (dialect === "postgres") {
     if (!options.url) {
       process.stderr.write(
-        'PostgreSQL introspection requires --url <connection-string>.\n'
+        "PostgreSQL introspection requires --url <connection-string>.\n"
       );
       return EXIT.USAGE;
     }
 
-    const client = new Client({ connectionString: options.url });
+    const [{ default: pg }, { introspectPostgres }] = await Promise.all([
+      import("pg"),
+      loadIntrospect(),
+    ]);
+    const client = new pg.Client({ connectionString: options.url });
 
     try {
       await client.connect();
@@ -77,7 +79,9 @@ export async function runPull(options: PullOptions = {}): Promise<number> {
     let db: Database.Database | undefined;
 
     try {
-      db = new Database(options.path, { readonly: true });
+      const [{ default: DatabaseCtor }, { introspectSQLite }] =
+        await Promise.all([import("better-sqlite3"), loadIntrospect()]);
+      db = new DatabaseCtor(options.path, { readonly: true });
       const ast = introspectSQLite(db as unknown as SQLiteQueryable, {
         namespace: options.namespace,
       });
@@ -105,6 +109,10 @@ export async function runPull(options: PullOptions = {}): Promise<number> {
     let connection: Awaited<ReturnType<typeof createConnection>> | undefined;
 
     try {
+      const [{ createConnection }, { introspectMySQL }] = await Promise.all([
+        import("mysql2/promise"),
+        loadIntrospect(),
+      ]);
       connection = await createConnection(options.url);
       const ast = await introspectMySQL(
         connection as unknown as MySQLQueryable,
@@ -136,7 +144,10 @@ export async function runPull(options: PullOptions = {}): Promise<number> {
     let pool: ConnectionPool | undefined;
 
     try {
-      const mssql = await loadMSSQL();
+      const [{ introspectMSSQL }, mssql] = await Promise.all([
+        loadIntrospect(),
+        loadMSSQL(),
+      ]);
       pool = new mssql.ConnectionPool(parseMSSQLUrl(options.url));
       await pool.connect();
       const ast = await introspectMSSQL(
@@ -185,12 +196,8 @@ function parseMSSQLUrl(url: string): MSSQLConfig | string {
     server: parsed.hostname,
     port: parsed.port ? Number(parsed.port) : 1433,
     database: database || undefined,
-    user: parsed.username
-      ? decodeURIComponent(parsed.username)
-      : undefined,
-    password: parsed.password
-      ? decodeURIComponent(parsed.password)
-      : undefined,
+    user: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+    password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
     options: {
       encrypt: encrypt ? encrypt === "true" : true,
       trustServerCertificate: trustServerCertificate === "true",
@@ -206,12 +213,13 @@ async function loadMSSQL(): Promise<typeof import("mssql")> {
   return loaded.default ?? loaded;
 }
 
-function emit(ast: Namespace[], options: PullOptions): number {
+async function emit(ast: Namespace[], options: PullOptions): Promise<number> {
   if (options.json) {
     process.stdout.write(JSON.stringify(ast, null, 2) + "\n");
     return EXIT.OK;
   }
 
+  const { renderSchema } = await loadIntrospect();
   const source = renderSchema(ast, { header: options.header });
   writeOutput(source, options.outFile);
   return EXIT.OK;

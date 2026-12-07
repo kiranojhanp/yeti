@@ -4,6 +4,7 @@ import {
   type Range,
 } from "vscode-languageserver/node";
 import { YetiParser } from "@yeti/parse";
+import type { Namespace } from "@yeti/parse";
 import { wordAt } from "./symbols";
 
 const ATTRIBUTES = [
@@ -147,8 +148,10 @@ const KEYWORDS = [
 export function getCompletions(
   source: string,
   line: number,
-  character: number
+  character: number,
+  parsedAst?: Namespace[]
 ): CompletionItem[] {
+  const astOf = () => parsedAst ?? new YetiParser(source).parse().ast;
   const offset = offsetAt(source, line, character);
   const word = wordAt(source, offset);
   const range = word
@@ -175,9 +178,7 @@ export function getCompletions(
   }
 
   if (/~\s*$/.test(before)) {
-    const { ast } = new YetiParser(source).parse();
-
-    for (const namespace of ast) {
+    for (const namespace of astOf()) {
       for (const partial of namespace.partials ?? []) {
         add(partial.name, CompletionItemKind.Module, "Partial");
       }
@@ -187,9 +188,7 @@ export function getCompletions(
   }
 
   if (/@fk\([^)]*>\s*$/.test(before)) {
-    const { ast } = new YetiParser(source).parse();
-
-    for (const namespace of ast) {
+    for (const namespace of astOf()) {
       for (const entity of namespace.entities) {
         for (const field of entity.fields) {
           add(
@@ -219,9 +218,7 @@ export function getCompletions(
     add(`@${attribute}`, CompletionItemKind.Keyword);
   }
 
-  const { ast } = new YetiParser(source).parse();
-
-  for (const namespace of ast) {
+  for (const namespace of astOf()) {
     for (const enumDef of namespace.enums) {
       add(enumDef.name, CompletionItemKind.Enum);
       for (const value of enumDef.values) {

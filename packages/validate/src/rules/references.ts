@@ -5,13 +5,33 @@ import {
   normalizeReferentialAction,
   parseReference,
   type Diagnostic,
+  type RelationIndexByNamespace,
 } from "../utils";
 
-export function validateReferences(ast: Namespace[]): Diagnostic[] {
+export function validateReferences(
+  ast: Namespace[],
+  relationIndex?: RelationIndexByNamespace
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const namespaces = new Map(ast.map((ns) => [ns.name, ns]));
+  const entityIndex = new Map<string, Map<string, Entity>>();
+  const fieldIndex = new Map<string, Map<string, Map<string, Field>>>();
 
   for (const ns of ast) {
+    const entities = new Map<string, Entity>();
+    const fields = new Map<string, Map<string, Field>>();
+    for (const entity of ns.entities) {
+      if (entities.has(entity.name)) continue;
+      entities.set(entity.name, entity);
+      fields.set(entity.name, new Map(entity.fields.map((f) => [f.name, f])));
+    }
+    entityIndex.set(ns.name, entities);
+    fieldIndex.set(ns.name, fields);
+  }
+
+  for (const ns of ast) {
+    const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
+
     for (const entity of ns.entities) {
       for (const field of entity.fields) {
         for (const attr of field.attributes) {
@@ -48,9 +68,9 @@ export function validateReferences(ast: Namespace[]): Diagnostic[] {
             continue;
           }
 
-          const targetEntity = targetNamespace.entities.find(
-            (candidate) => candidate.name === parsed.table
-          );
+          const targetEntity = entityIndex
+            .get(targetNamespace.name)
+            ?.get(parsed.table);
           if (!targetEntity) {
             diagnostics.push(
               diagnostic(
@@ -64,9 +84,10 @@ export function validateReferences(ast: Namespace[]): Diagnostic[] {
           }
 
           if (
-            !targetEntity.fields.some(
-              (candidate) => candidate.name === parsed.column
-            )
+            !fieldIndex
+              .get(targetNamespace.name)
+              ?.get(targetEntity.name)
+              ?.has(parsed.column)
           ) {
             diagnostics.push(
               diagnostic(
@@ -82,7 +103,15 @@ export function validateReferences(ast: Namespace[]): Diagnostic[] {
         }
       }
 
-      validateCompositeReferences(ns, entity, namespaces, diagnostics);
+      validateCompositeReferences(
+        ns,
+        entity,
+        namespaces,
+        entityIndex,
+        fieldIndex,
+        relations,
+        diagnostics
+      );
     }
   }
 
@@ -117,9 +146,12 @@ function validateCompositeReferences(
   ns: Namespace,
   entity: Entity,
   namespaces: Map<string, Namespace>,
+  entityIndex: Map<string, Map<string, Entity>>,
+  fieldIndex: Map<string, Map<string, Map<string, Field>>>,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
-  const relations = analyzeRelations(ns);
+  const localFields = fieldIndex.get(ns.name)?.get(entity.name);
 
   for (const fk of getCompositeForeignKeys(entity)) {
     const targetNamespaceName = fk.targetNamespace ?? ns.name;
@@ -137,9 +169,9 @@ function validateCompositeReferences(
       continue;
     }
 
-    const targetEntity = targetNamespace.entities.find(
-      (candidate) => candidate.name === fk.targetTable
-    );
+    const targetEntity = entityIndex
+      .get(targetNamespace.name)
+      ?.get(fk.targetTable);
     if (!targetEntity) {
       diagnostics.push(
         diagnostic(
@@ -151,6 +183,10 @@ function validateCompositeReferences(
       );
       continue;
     }
+
+    const targetFields = fieldIndex
+      .get(targetNamespace.name)
+      ?.get(targetEntity.name);
 
     if (fk.localColumns.length !== fk.targetColumns.length) {
       diagnostics.push(
@@ -164,11 +200,8 @@ function validateCompositeReferences(
     }
 
     for (const column of fk.localColumns) {
-      if (
-        !entity.fields.some(
-          (candidate) => candidate.name === column && !relations.has(candidate)
-        )
-      ) {
+      const field = localFields?.get(column);
+      if (!field || relations.has(field)) {
         diagnostics.push(
           diagnostic(
             "VALIDATE.UNKNOWN_FK_SOURCE_COLUMN",
@@ -181,7 +214,7 @@ function validateCompositeReferences(
     }
 
     for (const column of fk.targetColumns) {
-      if (!targetEntity.fields.some((candidate) => candidate.name === column)) {
+      if (!targetFields?.has(column)) {
         diagnostics.push(
           diagnostic(
             "VALIDATE.UNKNOWN_FK_COLUMN",
@@ -194,12 +227,8 @@ function validateCompositeReferences(
     }
 
     for (let index = 0; index < fk.localColumns.length; index += 1) {
-      const local = entity.fields.find(
-        (candidate) => candidate.name === fk.localColumns[index]
-      );
-      const target = targetEntity.fields.find(
-        (candidate) => candidate.name === fk.targetColumns[index]
-      );
+      const local = localFields?.get(fk.localColumns[index]!);
+      const target = targetFields?.get(fk.targetColumns[index]!);
 
       if (local && target && normalizedType(local) !== normalizedType(target)) {
         diagnostics.push(

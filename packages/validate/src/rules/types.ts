@@ -1,10 +1,17 @@
 import type { Field, Namespace } from "@yeti/parse";
 import { analyzeRelations } from "@yeti/parse";
-import { diagnostic, findEnum, KNOWN_TYPES, type Diagnostic } from "../utils";
+import {
+  diagnostic,
+  findEnum,
+  KNOWN_TYPES,
+  type Diagnostic,
+  type RelationIndexByNamespace,
+} from "../utils";
 
 export function validateTypes(
   ast: Namespace[],
-  knownTypes?: Iterable<string>
+  knownTypes?: Iterable<string>,
+  relationIndex?: RelationIndexByNamespace
 ): Diagnostic[] {
   const known = new Set(
     [...KNOWN_TYPES, ...(knownTypes ?? [])].map((type) => type.toLowerCase())
@@ -12,10 +19,13 @@ export function validateTypes(
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
-    const relations = analyzeRelations(ns);
+    const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
     const namespaceKnown = new Set(known);
     for (const type of ns.types ?? []) {
       namespaceKnown.add(type.name.toLowerCase());
+    }
+    for (const enumDef of ns.enums) {
+      namespaceKnown.add(enumDef.name.toLowerCase());
     }
 
     for (const entity of ns.entities) {

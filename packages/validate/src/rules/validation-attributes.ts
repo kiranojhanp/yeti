@@ -1,6 +1,10 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
 import { analyzeRelations } from "@yeti/parse";
-import { diagnostic, type Diagnostic } from "../utils";
+import {
+  diagnostic,
+  type Diagnostic,
+  type RelationIndexByNamespace,
+} from "../utils";
 
 const STRING_TYPES = new Set([
   "varchar",
@@ -118,17 +122,29 @@ function inferKind(value: string): string {
   return "string";
 }
 
-export function validateValidationAttributes(ast: Namespace[]): Diagnostic[] {
+export function validateValidationAttributes(
+  ast: Namespace[],
+  relationIndex?: RelationIndexByNamespace
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const namespace of ast) {
-    const relations = analyzeRelations(namespace);
+    const relations =
+      relationIndex?.get(namespace) ?? analyzeRelations(namespace);
     for (const entity of namespace.entities) {
+      const fields = new Map(entity.fields.map((field) => [field.name, field]));
       for (const field of entity.fields) {
         if (relations.has(field)) continue;
 
         for (const attr of field.attributes) {
-          validateAttribute(entity, field, attr, relations, diagnostics);
+          validateAttribute(
+            entity,
+            field,
+            attr,
+            relations,
+            fields,
+            diagnostics
+          );
         }
       }
     }
@@ -142,6 +158,7 @@ function validateAttribute(
   field: Field,
   attr: Attribute,
   relations: Map<Field, unknown>,
+  fields: Map<string, Field>,
   diagnostics: Diagnostic[]
 ): void {
   const name = normalizeName(attr.name);
@@ -213,22 +230,22 @@ function validateAttribute(
   }
 
   if (CROSS_FIELD_VALIDATORS.has(name)) {
-    validateCrossField(context, entity, field, attr, relations, diagnostics);
+    validateCrossField(context, field, attr, relations, fields, diagnostics);
     return;
   }
 
   if (name === "comparefield") {
-    validateCompareField(context, entity, field, attr, relations, diagnostics);
+    validateCompareField(context, field, attr, relations, fields, diagnostics);
     return;
   }
 
   if (name === "requiredif") {
-    validateRequiredIf(context, entity, field, attr, relations, diagnostics);
+    validateRequiredIf(context, field, attr, relations, fields, diagnostics);
     return;
   }
 
   if (name === "exactlyoneof" || name === "atleastoneof") {
-    validateFieldSet(context, entity, field, attr, relations, diagnostics);
+    validateFieldSet(context, field, attr, relations, fields, diagnostics);
   }
 }
 
@@ -956,10 +973,10 @@ function validateDateArg(
 
 function validateCrossField(
   context: string,
-  entity: Entity,
   field: Field,
   attr: Attribute,
   relations: Map<Field, unknown>,
+  fields: Map<string, Field>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length === 0 || attr.params.length > 2) {
@@ -974,11 +991,8 @@ function validateCrossField(
     return;
   }
 
-  const target = entity.fields.find(
-    (candidate) =>
-      candidate.name === attr.params[0] && !relations.has(candidate)
-  );
-  if (!target) {
+  const target = fields.get(attr.params[0]!);
+  if (!target || relations.has(target)) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNKNOWN_COMPARISON_FIELD",
@@ -1020,10 +1034,10 @@ function validateCrossField(
 
 function validateCompareField(
   context: string,
-  entity: Entity,
   field: Field,
   attr: Attribute,
   relations: Map<Field, unknown>,
+  fields: Map<string, Field>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length < 2 || attr.params.length > 3) {
@@ -1038,12 +1052,8 @@ function validateCompareField(
     return;
   }
 
-  if (
-    !entity.fields.some(
-      (candidate) =>
-        candidate.name === attr.params[0] && !relations.has(candidate)
-    )
-  ) {
+  const target = fields.get(attr.params[0]!);
+  if (!target || relations.has(target)) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNKNOWN_COMPARISON_FIELD",
@@ -1086,10 +1096,10 @@ function isValidDateLiteral(value: string): boolean {
 
 function validateRequiredIf(
   context: string,
-  entity: Entity,
   field: Field,
   attr: Attribute,
   relations: Map<Field, unknown>,
+  fields: Map<string, Field>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length < 2 || attr.params.length > 3) {
@@ -1104,12 +1114,8 @@ function validateRequiredIf(
     return;
   }
 
-  if (
-    !entity.fields.some(
-      (candidate) =>
-        candidate.name === attr.params[0] && !relations.has(candidate)
-    )
-  ) {
+  const target = fields.get(attr.params[0]!);
+  if (!target || relations.has(target)) {
     diagnostics.push(
       diagnostic(
         "VALIDATE.UNKNOWN_COMPARISON_FIELD",
@@ -1123,10 +1129,10 @@ function validateRequiredIf(
 
 function validateFieldSet(
   context: string,
-  entity: Entity,
   field: Field,
   attr: Attribute,
   relations: Map<Field, unknown>,
+  fields: Map<string, Field>,
   diagnostics: Diagnostic[]
 ): void {
   if (attr.params.length < 2) {
@@ -1142,11 +1148,8 @@ function validateFieldSet(
   }
 
   for (const name of attr.params) {
-    if (
-      !entity.fields.some(
-        (candidate) => candidate.name === name && !relations.has(candidate)
-      )
-    ) {
+    const target = fields.get(name);
+    if (!target || relations.has(target)) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_COMPARISON_FIELD",

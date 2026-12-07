@@ -19,6 +19,9 @@ import type {
 } from "./postgres-diff";
 
 const dialect = new SQLiteDialect();
+const enumIndexCache = new WeakMap<Namespace, Map<string, Enum>>();
+const physicalTableCache = new WeakMap<Entity, string>();
+const physicalFieldCache = new WeakMap<Field, string>();
 const indexTemplates = new SQLiteTemplates();
 
 const PHASE = {
@@ -69,17 +72,30 @@ function hasAttr(field: Field, name: string): boolean {
 }
 
 function physicalTable(entity: Entity): string {
-  return attrParam(entity.attributes, "map") ?? entity.name;
+  const cached = physicalTableCache.get(entity);
+  if (cached !== undefined) return cached;
+  const name = attrParam(entity.attributes, "map") ?? entity.name;
+  physicalTableCache.set(entity, name);
+  return name;
 }
 
 function physicalField(field: Field): string {
-  return attrParam(field.attributes, "map") ?? field.name;
+  const cached = physicalFieldCache.get(field);
+  if (cached !== undefined) return cached;
+  const name = attrParam(field.attributes, "map") ?? field.name;
+  physicalFieldCache.set(field, name);
+  return name;
 }
 
 function findEnum(namespace: Namespace, type: string): Enum | undefined {
-  return namespace.enums.find(
-    (enumDef) => enumDef.name.toLowerCase() === type.toLowerCase()
-  );
+  let index = enumIndexCache.get(namespace);
+  if (!index) {
+    index = new Map(
+      namespace.enums.map((enumDef) => [enumDef.name.toLowerCase(), enumDef])
+    );
+    enumIndexCache.set(namespace, index);
+  }
+  return index.get(type.toLowerCase());
 }
 
 function typeSql(namespace: Namespace, field: Field): string {

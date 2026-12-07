@@ -536,16 +536,51 @@ export async function introspectPostgres(
   }
 
   const namespaces: Namespace[] = [];
+  const columnsBySchema = new Map<string, string[]>();
+  for (const key of columnsByTable.keys()) {
+    const [schema] = splitTableKey(key);
+    const keys = columnsBySchema.get(schema);
+    if (keys) keys.push(key);
+    else columnsBySchema.set(schema, [key]);
+  }
+  for (const keys of columnsBySchema.values()) keys.sort();
+
+  const viewKeysBySchema = new Map<string, string[]>();
+  for (const key of viewColumnsByView.keys()) {
+    const [schema] = splitTableKey(key);
+    const keys = viewKeysBySchema.get(schema);
+    if (keys) keys.push(key);
+    else viewKeysBySchema.set(schema, [key]);
+  }
+  for (const keys of viewKeysBySchema.values()) keys.sort();
+
+  const compositeFksBySchema = new Map<string, Array<[string, Attribute[]]>>();
+  for (const [key, attributes] of compositeForeignKeysByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = compositeFksBySchema.get(schema);
+    if (entries) entries.push([key, attributes]);
+    else compositeFksBySchema.set(schema, [[key, attributes]]);
+  }
+
+  const foreignKeysBySchema = new Map<
+    string,
+    Array<
+      [string, Array<{ column: string; reference: string; options: string[] }>]
+    >
+  >();
+  for (const [key, foreignKeys] of foreignKeysByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = foreignKeysBySchema.get(schema);
+    if (entries) entries.push([key, foreignKeys]);
+    else foreignKeysBySchema.set(schema, [[key, foreignKeys]]);
+  }
 
   for (const schemaName of schemaNames.sort()) {
     const enumMap = enumsBySchema.get(schemaName) ?? new Map();
     const compositeMap = compositesBySchema.get(schemaName) ?? new Map();
     const entities: Entity[] = [];
-    const prefix = `${schemaName}\u0000`;
 
-    const keys = [...columnsByTable.keys()]
-      .filter((key) => key.startsWith(prefix))
-      .sort();
+    const keys = columnsBySchema.get(schemaName) ?? [];
 
     for (const key of keys) {
       const [, tableName] = splitTableKey(key);
@@ -556,6 +591,19 @@ export async function introspectPostgres(
       const foreignKeys = foreignKeysByTable.get(key) ?? [];
       const compositePrimaryKey = pkColumns.length > 1;
       const entityAttributes: Attribute[] = [];
+      const singleUnique = new Set(
+        uniques
+          .filter((columns) => columns.length === 1)
+          .map((columns) => columns[0]!)
+      );
+      const singleIndex = new Set(
+        indexes
+          .filter((index) => !index.unique && index.columns.length === 1)
+          .map((index) => index.columns[0]!)
+      );
+      const foreignKeyByColumn = new Map(
+        foreignKeys.map((foreignKey) => [foreignKey.column, foreignKey])
+      );
 
       if (compositePrimaryKey) {
         entityAttributes.push({ name: "primary_key", params: pkColumns });
@@ -572,27 +620,16 @@ export async function introspectPostgres(
 
         if (
           !pkColumns.includes(row.column_name) &&
-          uniques.some(
-            (columns) => columns.length === 1 && columns[0] === row.column_name
-          )
+          singleUnique.has(row.column_name)
         ) {
           field.attributes.push({ name: "unique", params: [] });
         }
 
-        if (
-          indexes.some(
-            (index) =>
-              !index.unique &&
-              index.columns.length === 1 &&
-              index.columns[0] === row.column_name
-          )
-        ) {
+        if (singleIndex.has(row.column_name)) {
           field.attributes.push({ name: "index", params: [] });
         }
 
-        const foreignKey = foreignKeys.find(
-          (candidate) => candidate.column === row.column_name
-        );
+        const foreignKey = foreignKeyByColumn.get(row.column_name);
         if (foreignKey) {
           field.attributes.push({
             name: "fk",
@@ -637,22 +674,22 @@ export async function introspectPostgres(
       });
     }
 
-    for (const [key, attributes] of compositeForeignKeysByTable) {
-      const [sourceSchema, sourceTable] = splitTableKey(key);
-      if (sourceSchema !== schemaName) continue;
-
-      const entity = entities.find(
-        (candidate) => candidate.name === sourceTable
-      );
+    const entityByName = new Map(
+      entities.map((entity) => [entity.name, entity])
+    );
+    for (const [key, attributes] of compositeFksBySchema.get(schemaName) ??
+      []) {
+      const [, sourceTable] = splitTableKey(key);
+      const entity = entityByName.get(sourceTable);
       if (!entity) continue;
 
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
     const backRelations: ForeignKeyRelation[] = [];
-    for (const [key, foreignKeys] of foreignKeysByTable) {
-      const [sourceSchema, sourceTable] = splitTableKey(key);
-      if (sourceSchema !== schemaName) continue;
+    for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
+      []) {
+      const [, sourceTable] = splitTableKey(key);
 
       for (const foreignKey of foreignKeys) {
         const target = parseReferenceTarget(foreignKey.reference, schemaName);
@@ -667,9 +704,7 @@ export async function introspectPostgres(
     }
     addBackRelations(entities, backRelations);
 
-    const viewKeys = [...viewColumnsByView.keys()]
-      .filter((key) => key.startsWith(prefix))
-      .sort();
+    const viewKeys = viewKeysBySchema.get(schemaName) ?? [];
     const views: View[] = viewKeys.map((key) => {
       const [, viewName] = splitTableKey(key);
       const rows = viewColumnsByView.get(key) ?? [];
