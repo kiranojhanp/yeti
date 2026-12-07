@@ -1,7 +1,4 @@
-import {
-  applyAstPlugins,
-  applyGeneratePlugins,
-} from "@yeti/plugins";
+import { applyAstPlugins, applyGeneratePlugins } from "@yeti/plugins";
 import {
   collectDiagnostics,
   hasErrors,
@@ -70,7 +67,7 @@ export async function runGenerate(
     return EXIT.FINDINGS;
   }
 
-  let sql = generateSQL(applied.ast, dialect);
+  let sql = await generateSQL(applied.ast, dialect);
 
   try {
     sql = applyGeneratePlugins(sql, applied.ast, plugins, {
@@ -93,11 +90,8 @@ export async function runGenerate(
 
   if (options.json) {
     process.stdout.write(
-      JSON.stringify(
-        { ok: true, dialect, sql: output, diagnostics },
-        null,
-        2
-      ) + "\n"
+      JSON.stringify({ ok: true, dialect, sql: output, diagnostics }, null, 2) +
+        "\n"
     );
   } else {
     if (diagnostics.length > 0) {

@@ -26,6 +26,8 @@ result has `median`, `min`, and `samples`.
 | `introspect-bench.ts`          | SQLite introspection against a pure-JS fake catalog                        |
 | `introspect-postgres-bench.ts` | PostgreSQL introspection against a fake catalog (40 schemas x 40 tables)   |
 | `project-bench.ts`             | multi-file project loading (needs `.before` for the old loader)            |
+| `project-diamond.ts`           | repeated/diamond imports, to exercise resolution caching                   |
+| `cli-startup.ts`               | CLI startup and one-file command latency                                   |
 
 To compare against `main`, extract the old sources once:
 

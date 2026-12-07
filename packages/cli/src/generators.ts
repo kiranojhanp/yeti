@@ -1,8 +1,4 @@
 import type { Namespace } from "@yeti/parse";
-import { MSSQLGenerator } from "@yeti/mssql-generator";
-import { MySQLGenerator } from "@yeti/mysql-generator";
-import { PostgresGenerator } from "@yeti/pg-generator";
-import { SQLiteGenerator } from "@yeti/sqlite-generator";
 
 export const DIALECTS = ["postgres", "sqlite", "mysql", "mssql"] as const;
 export type Dialect = (typeof DIALECTS)[number];
@@ -11,15 +7,30 @@ export function isDialect(value: string): value is Dialect {
   return (DIALECTS as readonly string[]).includes(value);
 }
 
-export function generateSQL(ast: Namespace[], dialect: Dialect): string {
+/**
+ * Load only the generator for the selected dialect. This keeps the other
+ * dialect packages (and their dependencies) out of the CLI's startup path.
+ */
+export async function generateSQL(
+  ast: Namespace[],
+  dialect: Dialect
+): Promise<string> {
   switch (dialect) {
-    case "postgres":
+    case "postgres": {
+      const { PostgresGenerator } = await import("@yeti/pg-generator");
       return new PostgresGenerator().generateSQL(ast);
-    case "sqlite":
+    }
+    case "sqlite": {
+      const { SQLiteGenerator } = await import("@yeti/sqlite-generator");
       return new SQLiteGenerator().generateSQL(ast);
-    case "mysql":
+    }
+    case "mysql": {
+      const { MySQLGenerator } = await import("@yeti/mysql-generator");
       return new MySQLGenerator().generateSQL(ast);
-    case "mssql":
+    }
+    case "mssql": {
+      const { MSSQLGenerator } = await import("@yeti/mssql-generator");
       return new MSSQLGenerator().generateSQL(ast);
+    }
   }
 }
