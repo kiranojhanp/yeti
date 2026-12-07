@@ -1,5 +1,6 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
 import {
+  analyzeRelations,
   getEntityAttributes,
   INDEX_OPTION_NAMES,
   parseIndexColumns,
@@ -132,8 +133,10 @@ export function validateAttributes(ast: Namespace[]): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
+    const relations = analyzeRelations(ns);
+
     for (const entity of ns.entities) {
-      validateEntityAttributes(entity, diagnostics);
+      validateEntityAttributes(entity, relations, diagnostics);
       for (const field of entity.fields) {
         validateFieldAttributes(entity, field, diagnostics);
       }
@@ -231,6 +234,7 @@ function validateEnumMemberAttribute(
 
 function validateEntityAttributes(
   entity: Entity,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   for (const attr of getEntityAttributes(entity)) {
@@ -274,7 +278,14 @@ function validateEntityAttributes(
 
     if (name === "primary_key" || name === "unique") {
       const { positional } = splitAttributeParams(attr);
-      validateColumnList(entity, attr, name, positional, diagnostics);
+      validateColumnList(
+        entity,
+        attr,
+        name,
+        positional,
+        relations,
+        diagnostics
+      );
       validateConstraintOptions(
         attr,
         CONSTRAINT_OPTIONS,
@@ -284,7 +295,7 @@ function validateEntityAttributes(
     }
 
     if (name === "index") {
-      validateIndexColumns(entity, attr, diagnostics);
+      validateIndexColumns(entity, attr, relations, diagnostics);
       validateConstraintOptions(
         attr,
         INDEX_OPTIONS,
@@ -673,6 +684,7 @@ function indexModifierKeys(entity: Entity, attr: Attribute): Set<string> {
 function validateIndexColumns(
   entity: Entity,
   attr: Attribute,
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   const columns = parseIndexColumns(attr);
@@ -704,7 +716,11 @@ function validateIndexColumns(
       continue;
     }
 
-    if (!entity.fields.some((field) => field.name === column.name)) {
+    const field = entity.fields.find(
+      (candidate) => candidate.name === column.name
+    );
+
+    if (!field) {
       // A `column: sort` modifier on an unknown name is reported as an
       // unknown option by validateConstraintOptions instead.
       if (column.viaOption) continue;
@@ -713,6 +729,18 @@ function validateIndexColumns(
         diagnostic(
           "VALIDATE.UNKNOWN_COLUMN",
           `@${attr.name} on "${entity.name}" references unknown column "${column.name}"`,
+          "error",
+          attr.loc
+        )
+      );
+      continue;
+    }
+
+    if (relations.has(field)) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.RELATION_COLUMN",
+          `@${attr.name} on "${entity.name}" references relation field "${column.name}"; use the foreign-key column instead`,
           "error",
           attr.loc
         )
@@ -746,6 +774,7 @@ function validateColumnList(
   attr: Attribute,
   name: string,
   columns: string[],
+  relations: Map<Field, unknown>,
   diagnostics: Diagnostic[]
 ): void {
   if (columns.length === 0) {
@@ -761,11 +790,25 @@ function validateColumnList(
   }
 
   for (const column of columns) {
-    if (!entity.fields.some((field) => field.name === column)) {
+    const field = entity.fields.find((candidate) => candidate.name === column);
+
+    if (!field) {
       diagnostics.push(
         diagnostic(
           "VALIDATE.UNKNOWN_COLUMN",
           `@${name} on "${entity.name}" references unknown column "${column}"`,
+          "error",
+          attr.loc
+        )
+      );
+      continue;
+    }
+
+    if (relations.has(field)) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.RELATION_COLUMN",
+          `@${name} on "${entity.name}" references relation field "${column}"; use the foreign-key column instead`,
           "error",
           attr.loc
         )

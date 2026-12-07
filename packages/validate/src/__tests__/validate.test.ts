@@ -1588,3 +1588,62 @@ namespace app:
     expect(result).toContain("VALIDATE.UNKNOWN_COLUMN");
   });
 });
+
+describe("relation fields in column lists", () => {
+  it("rejects a relation field in an index", () => {
+    const result = codes(`
+namespace app:
+  entity posts @index(author):
+    id: serial @pk
+    title: text
+    author: users
+  entity users:
+    id: serial @pk
+    posts: posts[]
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_COLUMN");
+  });
+
+  it("rejects a relation field in a unique constraint", () => {
+    const result = codes(`
+namespace app:
+  entity posts @unique(author):
+    id: serial @pk
+    author: users
+  entity users:
+    id: serial @pk
+    posts: posts[]
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_COLUMN");
+  });
+
+  it("rejects a relation field in a composite primary key", () => {
+    const result = codes(`
+namespace app:
+  entity posts @primary_key(author, id):
+    id: serial
+    author: users
+  entity users:
+    id: serial @pk
+    posts: posts[]
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_COLUMN");
+  });
+
+  it("rejects a relation field with a per-column sort", () => {
+    const result = codes(`
+namespace app:
+  entity posts @index(author: desc):
+    id: serial @pk
+    author: users
+  entity users:
+    id: serial @pk
+    posts: posts[]
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_COLUMN");
+  });
+});

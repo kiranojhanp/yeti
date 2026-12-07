@@ -759,7 +759,7 @@ namespace app:
     const output = sql(diffPostgres(oldAst, newAst));
 
     expect(output).toContain(
-      'CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector(\'english\', "body"));'
+      'CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector(\'english\', "body"::text));'
     );
   });
 

@@ -48,6 +48,17 @@ describe("advanced indexes", () => {
     );
   });
 
+  it("rejects full-text indexes over expressions", () => {
+    expect(() =>
+      sql(`
+namespace app:
+  entity users @index(lower(body), fulltext: true):
+    id: int @pk
+    body: text
+`)
+    ).toThrow(/full-text.*expression/i);
+  });
+
   it("derives names for advanced indexes", () => {
     const output = sql(`
 namespace app:

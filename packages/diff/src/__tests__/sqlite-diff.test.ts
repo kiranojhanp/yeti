@@ -315,3 +315,31 @@ namespace app:
     expect(sql(result)).not.toContain("users_body");
   });
 });
+
+describe("unsupported SQLite indexes on new tables", () => {
+  it("reports full-text indexes instead of throwing", () => {
+    const oldAst = ast(`
+namespace app:
+  entity other:
+    id: integer @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(body, fulltext: true):
+    id: integer @pk
+    body: text
+  entity other:
+    id: integer @pk
+`);
+
+    expect(() => diffSQLite(oldAst, newAst)).not.toThrow();
+
+    const result = diffSQLite(oldAst, newAst);
+
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      "DIFF.UNSUPPORTED_INDEX"
+    );
+    expect(sql(result)).toContain('CREATE TABLE "users"');
+    expect(sql(result)).not.toContain("users_body");
+  });
+});

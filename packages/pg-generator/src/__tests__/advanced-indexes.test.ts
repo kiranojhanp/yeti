@@ -43,7 +43,7 @@ describe("advanced indexes", () => {
   it("emits full-text indexes with a language config", () => {
     const output = sql(schema);
     expect(output).toContain(
-      `CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "body"));`
+      `CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "body"::text));`
     );
   });
 
@@ -56,7 +56,34 @@ namespace app:
 `);
 
     expect(output).toContain(
-      `CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "body"));`
+      `CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "body"::text));`
+    );
+  });
+
+  it("casts full-text columns to text", () => {
+    const output = sql(`
+namespace app:
+  entity users @index(metadata, fulltext: true):
+    id: serial @pk
+    metadata: jsonb
+`);
+
+    expect(output).toContain(
+      `CREATE INDEX "users_metadata_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "metadata"::text));`
+    );
+  });
+
+  it("combines multiple full-text columns", () => {
+    const output = sql(`
+namespace app:
+  entity users @index(title, body, fulltext: true):
+    id: serial @pk
+    title: varchar(200)
+    body: text
+`);
+
+    expect(output).toContain(
+      `to_tsvector('english', COALESCE("title"::text, '') || ' ' || COALESCE("body"::text, ''))`
     );
   });
 
@@ -73,7 +100,7 @@ namespace app:
       `CREATE INDEX "users_lower_email_idx" ON "app"."users" (lower(email));`
     );
     expect(output).toContain(
-      `CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "body"));`
+      `CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector('english', "body"::text));`
     );
   });
 });

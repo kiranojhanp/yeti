@@ -538,7 +538,7 @@ entity articles @index(lower(title), name: 'articles_title_lower_idx') @index(st
   status: varchar(20)
 ```
 
-PostgreSQL emits `USING GIN (to_tsvector('english', "body"))` for a full-text
+PostgreSQL emits `USING GIN (to_tsvector('english', "body"::text))` for a full-text
 index. MySQL emits `CREATE FULLTEXT INDEX` and ignores `where:` because it has no
 partial indexes. SQLite supports expression and partial indexes but rejects
 full-text indexes. SQL Server supports filtered indexes but rejects expression
@@ -551,6 +551,9 @@ entity articles @index(status, where: 'status = \'published\'', name: 'articles_
   id: serial @pk
   status: varchar(20)
 ```
+
+Expressions and `where:` predicates are emitted verbatim. Use physical column
+names inside them when a field has `@map`.
 
 Field-level `@pk`, `@unique`, and `@index` accept the same options, but no
 columns. `@check` is an entity attribute today.
@@ -935,6 +938,7 @@ String literals use single quotes. These escapes are supported:
 | `VALIDATE.EMPTY_ENUM`                 | Enum has no values                           |
 | `VALIDATE.MULTIPLE_PRIMARY_KEYS`      | More than one primary key on an entity       |
 | `VALIDATE.UNKNOWN_COLUMN`             | A composite constraint names a missing field |
+| `VALIDATE.RELATION_COLUMN`            | A constraint/index names a relation field    |
 
 Unknown types are warnings so native database types can pass. Everything else
 in the table is an error and makes the CLI exit with code `3`.

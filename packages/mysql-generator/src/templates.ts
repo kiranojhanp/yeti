@@ -32,6 +32,12 @@ export class MySQLTemplates implements TemplateProvider {
     columns: IndexColumn[],
     options: IndexOptions = {}
   ): string {
+    if (options.fulltext && columns.some((column) => column.expression)) {
+      throw new Error(
+        "Full-text indexes over expressions are not supported by MySQL"
+      );
+    }
+
     const suffix = options.fulltext ? "fts_idx" : "idx";
     const name = options.name
       ? `\`${options.name.replace(/`/g, "``")}\``

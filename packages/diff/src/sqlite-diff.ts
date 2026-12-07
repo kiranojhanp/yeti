@@ -303,6 +303,34 @@ function indexDefinitions(flat: FlatEntity): IndexDefinition[] {
   return definitions;
 }
 
+function stripUnsupportedIndexes(
+  flat: FlatEntity,
+  diagnostics: DiffDiagnostic[]
+): Entity {
+  const entity = flat.entity;
+
+  const keep = (attr: Attribute): boolean => {
+    if (attr.name.toLowerCase() !== "index") return true;
+    if (!indexOptions(attr).fulltext) return true;
+
+    diagnostics.push({
+      code: "DIFF.UNSUPPORTED_INDEX",
+      message: `Full-text index on "${entity.name}" is not supported by SQLite`,
+      severity: "error",
+    });
+    return false;
+  };
+
+  return {
+    ...entity,
+    attributes: (entity.attributes ?? []).filter(keep),
+    fields: entity.fields.map((field) => ({
+      ...field,
+      attributes: field.attributes.filter(keep),
+    })),
+  };
+}
+
 export function diffSQLite(
   oldAst: Namespace[],
   newAst: Namespace[]
@@ -387,11 +415,15 @@ export function diffSQLite(
     const namespace = flats[0]?.namespace;
     if (!namespace) continue;
 
+    const entities = flats.map((flat) =>
+      stripUnsupportedIndexes(flat, diagnostics)
+    );
+
     const generated = new SQLiteGenerator()
       .generateSQL([
         {
           name: namespaceName,
-          entities: flats.map((flat) => flat.entity),
+          entities,
           enums: namespace.enums,
         },
       ])

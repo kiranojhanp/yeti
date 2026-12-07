@@ -127,7 +127,7 @@ function fullTextExpression(columns: IndexColumn[], language?: string): string {
   const config = `'${(language ?? "english").replace(/'/g, "''")}'`;
 
   if (columns.length === 1) {
-    return `to_tsvector(${config}, ${columns[0].sql})`;
+    return `to_tsvector(${config}, ${columns[0].sql}::text)`;
   }
 
   const document = columns
