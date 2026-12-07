@@ -3,7 +3,7 @@ export const siteLinks = {
   packages: "https://github.com/kiranojhanp/yeti/tree/main/packages",
   vscode:
     "https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin",
-  buyMeCoffee: "https://buymeacoffee.com",
+  buyMeCoffee: "https://buymeacoffee.com/kiranojhanp",
   email: "mailto:hello@yetiql.dev",
 } as const;
 
@@ -110,14 +110,14 @@ export const comparisonContent = {
   tools: ["Yeti", "DBML", "Prisma", "Drizzle"],
   rows: [
     {
-      label: "Pure schema DSL",
+      label: "Plain-text schema DSL",
       values: {
         Yeti: "yes",
         DBML: "yes",
-        Prisma: "partial",
+        Prisma: "yes",
         Drizzle: "no",
       },
-      notes: { Prisma: "PSL is ORM-coupled" },
+      notes: { Drizzle: "Schema is TypeScript code" },
     },
     {
       label: "ORM-free",
@@ -129,42 +129,105 @@ export const comparisonContent = {
       },
     },
     {
-      label: "VS Code autocomplete",
+      label: "Views",
+      values: {
+        Yeti: "yes",
+        DBML: "no",
+        Prisma: "partial",
+        Drizzle: "yes",
+      },
+      notes: { Prisma: "Preview support" },
+    },
+    {
+      label: "Composite types",
+      values: {
+        Yeti: "yes",
+        DBML: "no",
+        Prisma: "partial",
+        Drizzle: "no",
+      },
+      notes: { Prisma: "MongoDB composite types" },
+    },
+    {
+      label: "Multi-file schemas",
       values: {
         Yeti: "yes",
         DBML: "no",
         Prisma: "yes",
-        Drizzle: "note",
+        Drizzle: "yes",
       },
-      notes: { Drizzle: "TS only, not schema-aware" },
+      notes: { Drizzle: "Composed in TypeScript" },
     },
     {
-      label: "Go to definition",
+      label: "Schema formatter",
+      values: {
+        Yeti: "yes",
+        DBML: "note",
+        Prisma: "yes",
+        Drizzle: "note",
+      },
+      notes: {
+        DBML: "Editor-only formatting",
+        Drizzle: "Prettier formats the code",
+      },
+    },
+    {
+      label: "Schema-aware editor",
       values: {
         Yeti: "yes",
         DBML: "no",
-        Prisma: "no",
+        Prisma: "partial",
         Drizzle: "note",
       },
-      notes: { Drizzle: "TS only, not schema-aware" },
+      notes: {
+        Prisma: "Completion and formatting; limited rename",
+        Drizzle: "TypeScript IntelliSense, not schema-aware",
+      },
     },
     {
-      label: "Rename symbol",
+      label: "TypeScript + Zod output",
       values: {
         Yeti: "yes",
         DBML: "no",
-        Prisma: "no",
-        Drizzle: "note",
+        Prisma: "partial",
+        Drizzle: "partial",
       },
-      notes: { Drizzle: "TS only, not schema-aware" },
+      notes: {
+        Prisma: "Client types; Zod via third party",
+        Drizzle: "Inferred types; drizzle-zod separate",
+      },
     },
     {
-      label: "No JVM or runtime required",
+      label: "Introspection (pull)",
+      values: {
+        Yeti: "yes",
+        DBML: "note",
+        Prisma: "yes",
+        Drizzle: "yes",
+      },
+      notes: { DBML: "SQL import in dbdiagram" },
+    },
+    {
+      label: "Schema diff",
+      values: {
+        Yeti: "partial",
+        DBML: "no",
+        Prisma: "yes",
+        Drizzle: "yes",
+      },
+      notes: { Yeti: "PostgreSQL and SQLite" },
+    },
+    {
+      label: "No runtime in your app",
       values: {
         Yeti: "yes",
         DBML: "yes",
-        Prisma: "yes",
-        Drizzle: "yes",
+        Prisma: "no",
+        Drizzle: "no",
+      },
+      notes: {
+        Prisma: "Requires Prisma Client",
+        Drizzle: "Requires drizzle-orm",
       },
     },
     {
@@ -172,8 +235,8 @@ export const comparisonContent = {
       values: {
         Yeti: "yes",
         DBML: "yes",
-        Prisma: "note",
-        Drizzle: "note",
+        Prisma: "yes",
+        Drizzle: "yes",
       },
       notes: {
         Yeti: "MIT",
@@ -186,15 +249,15 @@ export const comparisonContent = {
   blurbs: {
     DBML: {
       headline: "Great DSL. Documentation-first.",
-      body: "DBML is the closest thing to what Yeti is building: clean, ORM-free schema syntax. Its editor support is thinner, though: there is no schema-aware language server for completion, go-to-definition, and rename. Yeti ships one in the repo.",
+      body: "DBML is the closest thing to what Yeti is building: clean, ORM-free schema syntax. It stops short of views, composite types, multi-file imports, a CLI diff, and schema-aware editor tooling. Yeti ships those in the repo.",
     },
     Prisma: {
       headline: "Best ORM DX. Tied to Prisma.",
-      body: "The schema format exists to serve Prisma Client, not you. Step outside what Prisma supports and you're writing raw SQL anyway, with two sources of truth. The schema is ORM config that happens to describe a database.",
+      body: "The schema format exists to serve Prisma Client, not you. Step outside what Prisma supports and you're writing raw SQL anyway, with two sources of truth. The schema is ORM config that happens to describe a database, and it ships a runtime.",
     },
     Drizzle: {
       headline: "TypeScript, not a DSL.",
-      body: "The schema is TypeScript code: pgTable, mysqlTable. Switching databases means rewriting the schema. The editor experience is IntelliSense, not schema-aware tooling. No go-to-definition for entities you defined in your own file.",
+      body: "The schema is TypeScript code: pgTable, mysqlTable. Switching databases means rewriting the schema. The editor experience is TypeScript IntelliSense, not schema-aware tooling, and the ORM ships in your application.",
     },
   },
   help: {
@@ -207,7 +270,7 @@ export const comparisonContent = {
     partialSupport: "Partial support",
     notAvailable: "Not available",
     footnote:
-      "Snapshot from public docs. Verify current support with each project.",
+      "Snapshot from public docs. Partial means the capability is tied to an ORM, a preview, or a separate tool. Verify current support with each project.",
   },
 } as const satisfies {
   label: string;
