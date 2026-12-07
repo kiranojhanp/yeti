@@ -13,6 +13,7 @@ export type CompileOutcome =
   | {
       kind: "compiled";
       dialect: Dialect;
+      documentUri: vscode.Uri;
       fileName: string;
       filePath: string | null;
       dirty: boolean;
@@ -21,17 +22,24 @@ export type CompileOutcome =
       generationError: string | null;
     };
 
-/**
- * Compile the active Yeti document for a dialect. Resolves imports from disk
- * when the document is saved; otherwise parses the editor contents in memory.
- */
+/** Compile the active editor's Yeti document for a dialect. */
 export async function compileActiveDocument(
   dialect: Dialect
 ): Promise<CompileOutcome> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) return { kind: "no-editor" };
 
-  const document = editor.document;
+  return compileDocument(editor.document, dialect);
+}
+
+/**
+ * Compile a Yeti document for a dialect. Resolves imports from disk when the
+ * document is saved; otherwise parses the editor contents in memory.
+ */
+export async function compileDocument(
+  document: vscode.TextDocument,
+  dialect: Dialect
+): Promise<CompileOutcome> {
   if (document.languageId !== "yeti") return { kind: "not-yeti" };
 
   const text = document.getText();
@@ -80,6 +88,7 @@ export async function compileActiveDocument(
   return {
     kind: "compiled",
     dialect,
+    documentUri: document.uri,
     fileName: path.basename(document.fileName) || "schema.yeti",
     filePath: document.uri.scheme === "file" ? document.uri.fsPath : null,
     dirty: document.isDirty,

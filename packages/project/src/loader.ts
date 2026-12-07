@@ -16,10 +16,21 @@ export interface ProjectResult {
   errors: YetiError[];
 }
 
+export interface LoadProjectOptions {
+  /**
+   * Return the text for a file, or undefined to read it from disk. The language
+   * server uses this to feed unsaved editor content into the project loader.
+   */
+  readFile?: (file: string) => string | undefined;
+}
+
 const IMPORT_PATTERN =
   /^\s*(?:use\s+\*\s+from|import)\s+['"]([^'"]+)['"]\s*(?:#.*)?$/;
 
-export function loadProject(entryFile: string): ProjectResult {
+export function loadProject(
+  entryFile: string,
+  options: LoadProjectOptions = {}
+): ProjectResult {
   const errors: YetiError[] = [];
   const namespaces = new Map<string, Namespace>();
   const visited = new Set<string>();
@@ -55,7 +66,7 @@ export function loadProject(entryFile: string): ProjectResult {
 
     let source: string;
     try {
-      source = readFileSync(resolved, "utf8");
+      source = options.readFile?.(resolved) ?? readFileSync(resolved, "utf8");
     } catch (error) {
       errors.push({
         message: `Could not read "${resolved}": ${
@@ -166,6 +177,29 @@ function annotateFile(ast: Namespace[], file: string): void {
     for (const enumDef of namespace.enums) {
       annotateEnum(enumDef, file);
     }
+    for (const view of namespace.views ?? []) {
+      annotateLocation(view.loc, file);
+      for (const field of view.fields) {
+        annotateField(field, file);
+      }
+    }
+    for (const partial of namespace.partials ?? []) {
+      annotateLocation(partial.loc, file);
+      for (const field of partial.fields) {
+        annotateField(field, file);
+      }
+    }
+    for (const type of namespace.types ?? []) {
+      annotateLocation(type.loc, file);
+      if (type.kind === "composite") {
+        for (const field of type.fields) {
+          annotateField(field, file);
+        }
+      }
+    }
+    for (const ref of namespace.refs ?? []) {
+      annotateLocation(ref.loc, file);
+    }
   }
 }
 
@@ -184,6 +218,9 @@ function annotateField(field: Field, file: string): void {
 
 function annotateEnum(enumDef: Enum, file: string): void {
   annotateLocation(enumDef.loc, file);
+  for (const loc of enumDef.valueLocs ?? []) {
+    annotateLocation(loc, file);
+  }
 }
 
 function annotateAttributes(

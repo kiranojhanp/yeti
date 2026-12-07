@@ -81,6 +81,27 @@ describe("diagnostics", () => {
     expect(diagnostics[0]?.source).toBe("yeti");
     expect(diagnostics[0]?.range.start.line).toBe(2);
   });
+
+  it("clamps missing parser locations", () => {
+    const diagnostics = toLspDiagnostics([
+      {
+        message: "syntax error",
+        severity: "error",
+        code: "PARSE.SYNTAX_ERROR",
+        loc: {
+          startLine: null as unknown as number,
+          startColumn: null as unknown as number,
+          endLine: null as unknown as number,
+          endColumn: null as unknown as number,
+        },
+      },
+    ]);
+
+    expect(diagnostics[0]?.range).toEqual({
+      start: { line: 0, character: 0 },
+      end: { line: 0, character: 0 },
+    });
+  });
 });
 
 describe("completion", () => {

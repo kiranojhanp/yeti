@@ -32,10 +32,16 @@
         "icon": "$(database)"
       },
       {
-        "command": "yeti.openPanel",
-        "title": "Open Panel",
+        "command": "yeti.regenerateSql",
+        "title": "Regenerate SQL",
         "category": "Yeti",
-        "icon": "$(window)"
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "yeti.saveGeneratedSql",
+        "title": "Save SQL As…",
+        "category": "Yeti",
+        "icon": "$(save-as)"
       },
       {
         "command": "yeti.selectDialect",
@@ -73,6 +79,20 @@
         "path": "./syntaxes/yeti.tmLanguage.json"
       }
     ],
+    "keybindings": [
+      {
+        "command": "yeti.generateSql",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorTextFocus && resourceLangId == yeti"
+      },
+      {
+        "command": "yeti.regenerateSql",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorTextFocus && resourceScheme == yeti-sql"
+      }
+    ],
     "languages": [
       {
         "id": "yeti",
@@ -96,6 +116,16 @@
           "command": "yeti.generateSql",
           "group": "navigation@1",
           "when": "resourceLangId == yeti"
+        },
+        {
+          "command": "yeti.regenerateSql",
+          "group": "navigation@1",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.saveGeneratedSql",
+          "group": "navigation@2",
+          "when": "resourceScheme == yeti-sql"
         }
       ],
       "editor/context": [
@@ -105,14 +135,19 @@
           "when": "resourceLangId == yeti"
         },
         {
-          "command": "yeti.openPanel",
+          "command": "yeti.regenerateSql",
+          "group": "yeti@1",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.saveGeneratedSql",
           "group": "yeti@2",
-          "when": "resourceLangId == yeti"
+          "when": "resourceScheme == yeti-sql"
         },
         {
           "command": "yeti.selectDialect",
           "group": "yeti@3",
-          "when": "resourceLangId == yeti"
+          "when": "resourceLangId == yeti || resourceScheme == yeti-sql"
         }
       ],
       "commandPalette": [
@@ -121,11 +156,16 @@
           "when": "editorLangId == yeti"
         },
         {
-          "command": "yeti.openPanel"
+          "command": "yeti.regenerateSql",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.saveGeneratedSql",
+          "when": "resourceScheme == yeti-sql"
         },
         {
           "command": "yeti.selectDialect",
-          "when": "editorLangId == yeti"
+          "when": "editorLangId == yeti || resourceScheme == yeti-sql"
         }
       ]
     },
@@ -139,7 +179,8 @@
   "activationEvents": [
     "onLanguage:yeti",
     "onCommand:yeti.generateSql",
-    "onCommand:yeti.openPanel",
+    "onCommand:yeti.regenerateSql",
+    "onCommand:yeti.saveGeneratedSql",
     "onCommand:yeti.selectDialect"
   ],
   "dependencies": {

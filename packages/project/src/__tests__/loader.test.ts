@@ -118,9 +118,9 @@ namespace app:
 
     const { errors } = loadProject(join(dir, "a.yeti"));
 
-    expect(
-      errors.some((error) => error.code === "PROJECT.IMPORT_CYCLE")
-    ).toBe(true);
+    expect(errors.some((error) => error.code === "PROJECT.IMPORT_CYCLE")).toBe(
+      true
+    );
   });
 
   it("keeps the source file on imported parse errors", () => {
@@ -142,5 +142,62 @@ namespace app:
 
     expect(lexerError).toBeDefined();
     expect(lexerError?.loc?.file).toBe(bad);
+  });
+
+  it("uses provided contents for the entry file", () => {
+    const dir = tempDir();
+    const main = join(dir, "main.yeti");
+    writeFileSync(
+      main,
+      `namespace app:
+  entity saved:
+    id: serial @pk
+`
+    );
+
+    const { ast, errors } = loadProject(main, {
+      readFile: (file) =>
+        file === main
+          ? `namespace app:
+  entity unsaved:
+    id: serial @pk
+`
+          : undefined,
+    });
+
+    expect(errors).toEqual([]);
+    expect(ast[0]?.entities[0]?.name).toBe("unsaved");
+    expect(ast[0]?.entities[0]?.loc?.file).toBe(main);
+  });
+
+  it("annotates views, partials, types, refs, and enum values with their file", () => {
+    const dir = tempDir();
+    const main = join(dir, "main.yeti");
+    writeFileSync(
+      main,
+      `namespace app:
+  enum role:
+    admin
+  partial audit:
+    created_at: timestamp
+  type address:
+    street: text!
+  view active:
+    sql('SELECT 1')
+  ref SelfRef: users.id > users.id
+  entity users:
+    id: serial @pk
+`
+    );
+
+    const { ast, errors } = loadProject(main);
+    const namespace = ast[0];
+
+    expect(errors).toEqual([]);
+    expect(namespace?.views?.[0]?.loc?.file).toBe(main);
+    expect(namespace?.partials?.[0]?.loc?.file).toBe(main);
+    expect(namespace?.types?.[0]?.loc?.file).toBe(main);
+    expect(namespace?.refs?.[0]?.loc?.file).toBe(main);
+    expect(namespace?.enums[0]?.valueLocs?.[0]?.file).toBe(main);
   });
 });

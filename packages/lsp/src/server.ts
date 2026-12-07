@@ -9,10 +9,13 @@ import {
   type SymbolInformation,
   type WorkspaceEdit,
 } from "vscode-languageserver/node";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { formatSource } from "@yeti-org/format";
 import { YetiParser } from "@yeti-org/parse";
-import type { Namespace } from "@yeti-org/parse";
+import type { Namespace, YetiError } from "@yeti-org/parse";
+import { loadProject } from "@yeti-org/project";
 import { validate } from "@yeti-org/validate";
 import { getCompletions } from "./completion";
 import { toLspDiagnostics } from "./diagnostics";
@@ -25,32 +28,75 @@ import {
   type YetiSymbol,
 } from "./symbols";
 
+const IMPORT_PATTERN =
+  /^\s*(?:use\s+\*\s+from|import)\s+['"][^'"]+['"]\s*(?:#.*)?$/gm;
+
+interface DocumentState {
+  version: number;
+  revision: number;
+  ast: Namespace[];
+  errors: YetiError[];
+  symbols: YetiSymbol[];
+  entryFile?: string;
+}
+
 export function startServer(
   connection: Connection = createConnection(ProposedFeatures.all)
 ): Connection {
   const documents = new TextDocuments(TextDocument);
-  const documentCache = new Map<
-    string,
-    {
-      version: number;
-      ast: Namespace[];
-      errors: ReturnType<YetiParser["parse"]>["errors"];
-      symbols: YetiSymbol[];
-    }
-  >();
+  const documentCache = new Map<string, DocumentState>();
   const validationTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const VALIDATION_DEBOUNCE_MS = 150;
+  let revision = 0;
 
-  const parsedDocument = (document: TextDocument) => {
+  const buildDocumentState = (
+    document: TextDocument
+  ): Omit<DocumentState, "version" | "revision"> => {
+    const entryFile = filePathOf(document.uri);
+
+    if (!entryFile) {
+      const parsed = new YetiParser(stripImports(document.getText())).parse();
+      return {
+        ast: parsed.ast,
+        errors: parsed.errors,
+        symbols: collectSymbols(parsed.ast),
+      };
+    }
+
+    // Use the in-memory text of every open file, including imported ones.
+    // Closed files fall back to the project loader's disk reads.
+    const openText = new Map<string, string>();
+    for (const open of documents.all()) {
+      const path = filePathOf(open.uri);
+      if (path) openText.set(resolve(path), open.getText());
+    }
+
+    const project = loadProject(entryFile, {
+      readFile: (file) => openText.get(resolve(file)),
+    });
+
+    return {
+      ast: project.ast,
+      errors: project.errors,
+      symbols: collectSymbols(project.ast),
+      entryFile,
+    };
+  };
+
+  const parsedDocument = (document: TextDocument): DocumentState => {
     const cached = documentCache.get(document.uri);
-    if (cached && cached.version === document.version) return cached;
+    if (
+      cached &&
+      cached.version === document.version &&
+      cached.revision === revision
+    ) {
+      return cached;
+    }
 
-    const parsed = new YetiParser(document.getText()).parse();
-    const state = {
+    const state: DocumentState = {
+      ...buildDocumentState(document),
       version: document.version,
-      ast: parsed.ast,
-      errors: parsed.errors,
-      symbols: collectSymbols(parsed.ast),
+      revision,
     };
     documentCache.set(document.uri, state);
     return state;
@@ -58,7 +104,9 @@ export function startServer(
 
   const validateDocument = (document: TextDocument): void => {
     const state = parsedDocument(document);
-    const diagnostics = [...state.errors, ...validate(state.ast)];
+    const diagnostics = [...state.errors, ...validate(state.ast)].filter(
+      (error) => isForEntryFile(error.loc, state.entryFile)
+    );
     connection.sendDiagnostics({
       uri: document.uri,
       diagnostics: toLspDiagnostics(diagnostics),
@@ -94,8 +142,23 @@ export function startServer(
   });
 
   documents.onDidOpen((event) => validateDocument(event.document));
-  documents.onDidChangeContent((event) => scheduleValidation(event.document));
+  documents.onDidChangeContent(() => {
+    revision += 1;
+    // An edit can change validation in every file in the project, so refresh
+    // each open document after the debounce.
+    for (const document of documents.all()) {
+      scheduleValidation(document);
+    }
+  });
+  documents.onDidSave((event) => {
+    revision += 1;
+    documentCache.clear();
+    for (const document of documents.all()) {
+      validateDocument(document);
+    }
+  });
   documents.onDidClose((event) => {
+    revision += 1;
     const timer = validationTimers.get(event.document.uri);
     if (timer) clearTimeout(timer);
     validationTimers.delete(event.document.uri);
@@ -104,6 +167,16 @@ export function startServer(
       uri: event.document.uri,
       diagnostics: [],
     });
+  });
+
+  // Imported files are read from disk by the project loader. When the client
+  // reports a watched `.yeti` file change, drop every cached project state.
+  connection.onDidChangeWatchedFiles(() => {
+    revision += 1;
+    documentCache.clear();
+    for (const document of documents.all()) {
+      validateDocument(document);
+    }
   });
 
   connection.onDocumentFormatting((params) => {
@@ -144,11 +217,14 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    const symbols = parsedDocument(document).symbols;
+    const state = parsedDocument(document);
+    const localSymbols = state.symbols.filter((symbol) =>
+      isForEntryFile(symbol.loc, state.entryFile)
+    );
     const symbol =
-      findSymbolByName(symbols, word.word) ??
+      findSymbolByName(state.symbols, word.word) ??
       findSymbolAt(
-        symbols,
+        localSymbols,
         params.position.line + 1,
         params.position.character + 1
       );
@@ -171,15 +247,18 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    const symbol = findSymbolByName(
-      parsedDocument(document).symbols,
-      word.word
-    );
+    const state = parsedDocument(document);
+    const symbol = findSymbolByName(state.symbols, word.word);
 
     if (!symbol?.loc) return null;
 
+    const targetUri =
+      symbol.loc.file && !isForEntryFile(symbol.loc, state.entryFile)
+        ? pathToFileURL(symbol.loc.file).toString()
+        : document.uri;
+
     return {
-      uri: document.uri,
+      uri: targetUri,
       range: toLspRange(symbol.loc),
     };
   });
@@ -192,9 +271,13 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    if (!findSymbolByName(parsedDocument(document).symbols, word.word)) {
-      return null;
-    }
+    const state = parsedDocument(document);
+    const localSymbol = state.symbols.find(
+      (symbol) =>
+        symbol.name === word.word && isForEntryFile(symbol.loc, state.entryFile)
+    );
+
+    if (!localSymbol) return null;
 
     return {
       range: {
@@ -213,9 +296,13 @@ export function startServer(
     const word = wordAt(text, document.offsetAt(params.position));
     if (!word) return null;
 
-    if (!findSymbolByName(parsedDocument(document).symbols, word.word)) {
-      return null;
-    }
+    const state = parsedDocument(document);
+    const localSymbol = state.symbols.find(
+      (symbol) =>
+        symbol.name === word.word && isForEntryFile(symbol.loc, state.entryFile)
+    );
+
+    if (!localSymbol) return null;
 
     const pattern = new RegExp(`\\b${escapeRegExp(word.word)}\\b`, "g");
     const edits = [];
@@ -242,8 +329,11 @@ export function startServer(
     const document = documents.get(params.textDocument.uri);
     if (!document) return null;
 
-    return parsedDocument(document)
-      .symbols.filter((symbol) => symbol.loc)
+    const state = parsedDocument(document);
+    return state.symbols
+      .filter(
+        (symbol) => symbol.loc && isForEntryFile(symbol.loc, state.entryFile)
+      )
       .map(
         (symbol): SymbolInformation => ({
           name: symbol.name,
@@ -261,6 +351,27 @@ export function startServer(
   connection.listen();
 
   return connection;
+}
+
+function filePathOf(uri: string): string | undefined {
+  if (!uri.startsWith("file:")) return undefined;
+  try {
+    return fileURLToPath(uri);
+  } catch {
+    return undefined;
+  }
+}
+
+function isForEntryFile(
+  loc: { file?: string } | undefined,
+  entryFile?: string
+): boolean {
+  if (!entryFile || !loc?.file) return true;
+  return resolve(loc.file) === resolve(entryFile);
+}
+
+function stripImports(text: string): string {
+  return text.replace(IMPORT_PATTERN, "");
 }
 
 function hoverMarkdown(symbol: YetiSymbol): string {

@@ -215,14 +215,19 @@ export function wordAt(
 export function toLspRange(loc: Location): LspRange {
   return {
     start: {
-      line: Math.max(0, loc.startLine - 1),
-      character: Math.max(0, loc.startColumn - 1),
+      line: toZeroBased(loc.startLine),
+      character: toZeroBased(loc.startColumn),
     },
     end: {
-      line: Math.max(0, loc.endLine - 1),
-      character: Math.max(0, loc.endColumn - 1),
+      line: toZeroBased(loc.endLine),
+      character: toZeroBased(loc.endColumn),
     },
   };
+}
+
+function toZeroBased(value: number): number {
+  // Parser recovery can produce locations without a line or column.
+  return Number.isFinite(value) ? Math.max(0, value - 1) : 0;
 }
 
 function contains(loc: Location, line: number, column: number): boolean {

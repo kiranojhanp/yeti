@@ -1,8 +1,5 @@
 export { getCompletions } from "./completion";
-export {
-  toLspDiagnostic,
-  toLspDiagnostics,
-} from "./diagnostics";
+export { toLspDiagnostic, toLspDiagnostics } from "./diagnostics";
 export { startServer } from "./server";
 export {
   collectSymbols,

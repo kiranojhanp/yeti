@@ -37,14 +37,17 @@ The status bar shows the dialect that **Generate SQL** will use. Click it, or ru
 **Yeti: Select SQL Dialect**, to switch dialects. The choice is remembered per
 workspace; set `yeti.defaultDialect` to change the initial value.
 
-**Generate SQL** opens a minimal Yeti panel beside the editor. It has dialect
-tabs, the generated SQL with line numbers, inline parse problems, copy and save
-actions, and an **Open in editor** action. `Ctrl+Enter` / `Cmd+Enter`
-regenerates. The panel follows your VS Code light or dark theme.
+**Generate SQL** opens the result in a real VS Code editor beside the schema, so
+it gets SQL syntax highlighting, find, folding, and your theme. The generated
+document is read-only; use **Yeti: Save SQL As…** to write a `.sql` file.
+**Yeti: Regenerate SQL** or `Ctrl+Enter` / `Cmd+Enter` recompiles it. Parse
+problems are reported with a link to the Problems panel.
 
 The extension resolves `use * from` and `import` statements when the active file
-is saved. If a file with imports has unsaved changes, **Generate SQL** asks
-whether to save first or generate from the editor contents alone.
+is saved. The language server uses the same merged project, so completion,
+hover, and go-to-definition include imported entities and enums. If a file with
+imports has unsaved changes, **Generate SQL** asks whether to save first or
+generate from the editor contents alone.
 
 The extension starts a bundled language server. It does not need the CLI on your
 `PATH`, and it does not run a separate process for each command.
@@ -129,10 +132,11 @@ The source is in [`apps/web`](../apps/web) under
 | Formatting       | Canonical formatter with comment preservation            |
 | Completion       | Keywords, types, attributes, entities, enums, FK targets |
 | Hover            | Entity, enum, field, and enum-value information          |
-| Definition       | Jump to a symbol definition                              |
+| Definition       | Jump to a symbol definition, including imported files    |
 | Prepare rename   | Check that the symbol can be renamed                     |
 | Rename           | Workspace edit for the current document                  |
 | Document symbols | Namespaces, entities, fields, enums, and enum values     |
+| Project imports  | `use * from` and `import` resolve across files           |
 
 The VS Code extension and the playground both use the same core packages, so a
 schema that validates cleanly in one validates cleanly in the other.
