@@ -44,6 +44,7 @@ describe("playground compiler", () => {
       "shop",
       "saas",
       "analytics",
+      "indexes",
       "kitchen-sink",
     ]);
   });
@@ -88,6 +89,11 @@ describe("playground compiler", () => {
       "sort: desc",
       "length: 12",
       "clustered: false",
+      "author_id: desc",
+      "lower(",
+      "where: ",
+      "fulltext: true",
+      "language: ",
       "@length",
       "@email",
       "@url",

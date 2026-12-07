@@ -1,5 +1,10 @@
 import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
-import { getEntityAttributes, splitAttributeParams } from "@yeti/parse";
+import {
+  getEntityAttributes,
+  INDEX_OPTION_NAMES,
+  parseIndexColumns,
+  splitAttributeParams,
+} from "@yeti/parse";
 import { diagnostic, KNOWN_ATTRIBUTES, type Diagnostic } from "../utils";
 
 const FIELD_ONLY = new Set([
@@ -115,6 +120,10 @@ const INDEX_OPTIONS = new Set([
   "sort",
   "length",
   "clustered",
+  "where",
+  "fulltext",
+  "language",
+  "expression",
 ]);
 const INDEX_TYPES = new Set(["btree", "hash", "gin", "gist", "spgist", "brin"]);
 const SORT_ORDERS = new Set(["asc", "desc"]);
@@ -263,14 +272,25 @@ function validateEntityAttributes(
       continue;
     }
 
-    if (name === "primary_key" || name === "unique" || name === "index") {
+    if (name === "primary_key" || name === "unique") {
       const { positional } = splitAttributeParams(attr);
       validateColumnList(entity, attr, name, positional, diagnostics);
       validateConstraintOptions(
         attr,
-        name === "index" ? INDEX_OPTIONS : CONSTRAINT_OPTIONS,
+        CONSTRAINT_OPTIONS,
         `entity "${entity.name}"`,
         diagnostics
+      );
+    }
+
+    if (name === "index") {
+      validateIndexColumns(entity, attr, diagnostics);
+      validateConstraintOptions(
+        attr,
+        INDEX_OPTIONS,
+        `entity "${entity.name}"`,
+        diagnostics,
+        indexModifierKeys(entity, attr)
       );
     }
 
@@ -439,7 +459,7 @@ function validateFieldAttributes(
       );
     }
 
-    if (name === "pk" || name === "unique" || name === "index") {
+    if (name === "pk" || name === "unique") {
       const { positional } = splitAttributeParams(attr);
       if (positional.length > 0) {
         diagnostics.push(
@@ -453,9 +473,30 @@ function validateFieldAttributes(
       }
       validateConstraintOptions(
         attr,
-        name === "index" ? INDEX_OPTIONS : CONSTRAINT_OPTIONS,
+        CONSTRAINT_OPTIONS,
         `field "${entity.name}.${field.name}"`,
         diagnostics
+      );
+    }
+
+    if (name === "index") {
+      const { positional } = splitAttributeParams(attr);
+      if (positional.length > 0) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.UNEXPECTED_ATTRIBUTE_PARAMS",
+            `@${name} does not accept columns on a field`,
+            "warning",
+            attr.loc
+          )
+        );
+      }
+      validateConstraintOptions(
+        attr,
+        INDEX_OPTIONS,
+        `field "${entity.name}.${field.name}"`,
+        diagnostics,
+        indexModifierKeys(entity, attr)
       );
     }
 
@@ -504,7 +545,8 @@ function validateConstraintOptions(
   attr: Attribute,
   allowed: Set<string>,
   context: string,
-  diagnostics: Diagnostic[]
+  diagnostics: Diagnostic[],
+  ignoredKeys?: Set<string>
 ): void {
   const { options } = splitAttributeParams(attr);
 
@@ -520,6 +562,8 @@ function validateConstraintOptions(
   }
 
   for (const [key, value] of Object.entries(options)) {
+    if (ignoredKeys?.has(key)) continue;
+
     if (!allowed.has(key)) {
       diagnostics.push(
         diagnostic(
@@ -586,7 +630,115 @@ function validateConstraintOptions(
         )
       );
     }
+
+    if (key === "fulltext" && value !== "true" && value !== "false") {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_INDEX_OPTION",
+          `@${attr.name} on ${context} requires fulltext: true or false`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+
+    if (
+      (key === "where" || key === "language" || key === "expression") &&
+      !value
+    ) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.MISSING_ATTRIBUTE_VALUE",
+          `@${attr.name} on ${context} requires a value for "${key}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
   }
+}
+
+function indexModifierKeys(entity: Entity, attr: Attribute): Set<string> {
+  return new Set(
+    parseIndexColumns(attr)
+      .filter(
+        (column) =>
+          !column.expression &&
+          entity.fields.some((field) => field.name === column.name)
+      )
+      .map((column) => column.name.toLowerCase())
+  );
+}
+
+function validateIndexColumns(
+  entity: Entity,
+  attr: Attribute,
+  diagnostics: Diagnostic[]
+): void {
+  const columns = parseIndexColumns(attr);
+
+  if (columns.length === 0) {
+    diagnostics.push(
+      diagnostic(
+        "VALIDATE.MISSING_COLUMNS",
+        `@${attr.name} on "${entity.name}" requires at least one column`,
+        "error",
+        attr.loc
+      )
+    );
+    return;
+  }
+
+  for (const column of columns) {
+    if (column.expression) {
+      if (!column.name.trim()) {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.MISSING_ATTRIBUTE_VALUE",
+            `@${attr.name} on "${entity.name}" requires a non-empty expression`,
+            "error",
+            attr.loc
+          )
+        );
+      }
+      continue;
+    }
+
+    if (!entity.fields.some((field) => field.name === column.name)) {
+      // A `column: sort` modifier on an unknown name is reported as an
+      // unknown option by validateConstraintOptions instead.
+      if (column.viaOption) continue;
+
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.UNKNOWN_COLUMN",
+          `@${attr.name} on "${entity.name}" references unknown column "${column.name}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+  }
+
+  attr.params.forEach((param, index) => {
+    const kind = attr.paramKinds?.[index];
+    const match = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/);
+    const isOption = kind === "keyValue" || (kind === undefined && !!match);
+    if (!isOption || !match) return;
+
+    if (INDEX_OPTION_NAMES.has(match[1].toLowerCase())) return;
+
+    if (!SORT_ORDERS.has(match[2].trim().toLowerCase())) {
+      diagnostics.push(
+        diagnostic(
+          "VALIDATE.INVALID_INDEX_OPTION",
+          `@${attr.name} on "${entity.name}" has invalid sort "${match[2].trim()}"`,
+          "error",
+          attr.loc
+        )
+      );
+    }
+  });
 }
 
 function validateColumnList(

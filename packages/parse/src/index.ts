@@ -109,4 +109,6 @@ export {
 } from "./type-resolution";
 export { attributeOption, splitAttributeParams } from "./attribute";
 export type { ParsedAttributeParams } from "./attribute";
+export { INDEX_OPTION_NAMES, parseIndexColumns } from "./indexes";
+export type { IndexColumn } from "./indexes";
 export type { IToken, CstNode } from "chevrotain";

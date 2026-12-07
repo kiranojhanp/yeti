@@ -692,3 +692,96 @@ namespace app:
     );
   });
 });
+
+describe("advanced entity indexes", () => {
+  const base = `
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar
+    status: varchar
+    body: text
+`;
+
+  it("creates expression indexes", () => {
+    const oldAst = ast(`${base}  entity other:\n    id: serial @pk\n`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(lower(email)):
+    id: serial @pk
+    email: varchar
+    status: varchar
+    body: text
+  entity other:
+    id: serial @pk
+`);
+
+    const output = sql(diffPostgres(oldAst, newAst));
+
+    expect(output).toContain(
+      'CREATE INDEX "users_lower_email_idx" ON "app"."users" (lower(email));'
+    );
+  });
+
+  it("creates partial indexes", () => {
+    const oldAst = ast(`${base}  entity other:\n    id: serial @pk\n`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(status, where: 'status is not null'):
+    id: serial @pk
+    email: varchar
+    status: varchar
+    body: text
+  entity other:
+    id: serial @pk
+`);
+
+    const output = sql(diffPostgres(oldAst, newAst));
+
+    expect(output).toContain(
+      'CREATE INDEX "users_status_idx" ON "app"."users" ("status") WHERE status is not null;'
+    );
+  });
+
+  it("creates full-text indexes", () => {
+    const oldAst = ast(`${base}  entity other:\n    id: serial @pk\n`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(body, fulltext: true):
+    id: serial @pk
+    email: varchar
+    status: varchar
+    body: text
+  entity other:
+    id: serial @pk
+`);
+
+    const output = sql(diffPostgres(oldAst, newAst));
+
+    expect(output).toContain(
+      'CREATE INDEX "users_body_fts_idx" ON "app"."users" USING GIN (to_tsvector(\'english\', "body"));'
+    );
+  });
+
+  it("recreates an index when only the predicate changes", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users @index(status, name: 'users_status_idx'):
+    id: serial @pk
+    status: varchar
+`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(status, name: 'users_status_idx', where: 'status is not null'):
+    id: serial @pk
+    status: varchar
+`);
+
+    const output = sql(diffPostgres(oldAst, newAst));
+
+    expect(output).toContain('DROP INDEX IF EXISTS "app"."users_status_idx";');
+    expect(output).toContain(
+      'CREATE INDEX "users_status_idx" ON "app"."users" ("status") WHERE status is not null;'
+    );
+  });
+});

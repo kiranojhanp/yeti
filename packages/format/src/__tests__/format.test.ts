@@ -380,3 +380,42 @@ namespace app:
     expect(formatSource(once).code).toBe(once);
   });
 });
+
+describe("advanced index formatting", () => {
+  it("preserves expressions, per-column sorts, and option strings", () => {
+    const source = `namespace app:
+  entity users @index(created_at:desc,id:asc) @index(lower(email),where:'email is not null') @index(body,fulltext:true,language:'english'):
+    id: serial @pk
+    email: text
+    created_at: timestamp
+    body: text
+`;
+
+    const expected = `namespace app:
+
+  entity users @index(created_at: desc, id: asc) @index(lower(email), where: 'email is not null') @index(body, fulltext: true, language: 'english'):
+    id: serial @pk
+    email: text
+    created_at: timestamp
+    body: text
+`;
+
+    const result = formatSource(source);
+
+    expect(result.errors).toEqual([]);
+    expect(result.code).toBe(expected);
+  });
+
+  it("round-trips quoted expression strings", () => {
+    const source = `namespace app:
+  entity users @index('lower(email)'):
+    id: serial @pk
+    email: text
+`;
+
+    const result = formatSource(source);
+
+    expect(result.errors).toEqual([]);
+    expect(result.code).toContain("@index('lower(email)')");
+  });
+});

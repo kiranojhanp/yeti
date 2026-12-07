@@ -2,6 +2,7 @@ import type {
   TemplateProvider,
   FKParams,
   CompositeFKParams,
+  IndexColumn,
   IndexOptions,
 } from "@yeti/generator";
 
@@ -28,25 +29,34 @@ export class MySQLTemplates implements TemplateProvider {
   index(
     namespace: string,
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     options: IndexOptions = {}
   ): string {
+    const suffix = options.fulltext ? "fts_idx" : "idx";
     const name = options.name
       ? `\`${options.name.replace(/`/g, "``")}\``
-      : this.indexName(tableName, columns);
+      : this.indexName(tableName, columns, suffix);
     const type = options.type?.toLowerCase();
     const using =
-      type && INDEX_TYPES.has(type) ? ` USING ${type.toUpperCase()}` : "";
-    const sort = options.sort ? ` ${options.sort.toUpperCase()}` : "";
-    const columnList = columns
-      .map((column) =>
-        options.length
-          ? `${column}(${options.length})${sort}`
-          : `${column}${sort}`
-      )
-      .join(", ");
+      !options.fulltext && type && INDEX_TYPES.has(type)
+        ? ` USING ${type.toUpperCase()}`
+        : "";
+    const columnList = options.fulltext
+      ? columns.map((column) => column.sql).join(", ")
+      : columns
+          .map((column) => {
+            const sort = column.sort ?? options.sort;
+            const sortSql = sort ? ` ${sort.toUpperCase()}` : "";
+            if (column.expression) {
+              return `(${column.sql})${sortSql}`;
+            }
+            const prefix = options.length ? `(${options.length})` : "";
+            return `${column.sql}${prefix}${sortSql}`;
+          })
+          .join(", ");
 
-    return `CREATE INDEX ${name}${using} ON ${namespace}.${tableName} (${columnList});`;
+    // MySQL has no partial indexes; the predicate is intentionally ignored.
+    return `CREATE ${options.fulltext ? "FULLTEXT " : ""}INDEX ${name}${using} ON ${namespace}.${tableName} (${columnList});`;
   }
 
   uniqueIndex(
@@ -54,7 +64,7 @@ export class MySQLTemplates implements TemplateProvider {
     tableName: string,
     fieldName: string
   ): string {
-    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [fieldName], "unique")} ON ${tableName} (${fieldName});`;
+    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [{ name: fieldName, sql: fieldName }], "unique")} ON ${tableName} (${fieldName});`;
   }
 
   foreignKey(params: FKParams): string {
@@ -86,12 +96,14 @@ export class MySQLTemplates implements TemplateProvider {
 
   private indexName(
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     suffix = "idx"
   ): string {
-    const base = `${tableName}_${columns.join("_")}`
-      .replace(/`/g, "")
-      .replace(/[^A-Za-z0-9_]/g, "_");
+    const base =
+      `${tableName}_${columns.map((column) => column.name).join("_")}`
+        .replace(/`/g, "")
+        .replace(/[^A-Za-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "");
     return `\`${base}_${suffix}\``;
   }
 }

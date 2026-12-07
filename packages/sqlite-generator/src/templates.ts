@@ -2,6 +2,7 @@ import type {
   TemplateProvider,
   FKParams,
   CompositeFKParams,
+  IndexColumn,
   IndexOptions,
 } from "@yeti/generator";
 
@@ -32,17 +33,22 @@ export class SQLiteTemplates implements TemplateProvider {
   index(
     _namespace: string,
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     options: IndexOptions = {}
   ): string {
     // SQLite requires an explicit index name, unlike PostgreSQL.
     const name = options.name
       ? `"${options.name.replace(/"/g, '""')}"`
-      : this.indexName(tableName, columns);
-    const sort = options.sort ? ` ${options.sort.toUpperCase()}` : "";
-    const columnList = columns.map((column) => `${column}${sort}`).join(", ");
+      : `"${this.indexName(tableName, columns)}"`;
+    const columnList = columns
+      .map((column) => {
+        const sort = column.sort ?? options.sort;
+        return `${column.sql}${sort ? ` ${sort.toUpperCase()}` : ""}`;
+      })
+      .join(", ");
+    const where = options.where ? ` WHERE ${options.where}` : "";
 
-    return `CREATE INDEX ${name} ON ${tableName} (${columnList});`;
+    return `CREATE INDEX ${name} ON ${tableName} (${columnList})${where};`;
   }
 
   uniqueIndex(
@@ -50,17 +56,15 @@ export class SQLiteTemplates implements TemplateProvider {
     tableName: string,
     fieldName: string
   ): string {
-    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [fieldName], "unique")} ON ${tableName} (${fieldName});`;
+    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [{ name: fieldName, sql: fieldName }], "unique")} ON ${tableName} (${fieldName});`;
   }
 
-  private indexName(
-    tableName: string,
-    columns: string[],
-    suffix = "idx"
-  ): string {
-    const base = `${tableName}_${columns.join("_")}`
-      .replace(/"/g, "")
-      .replace(/[^A-Za-z0-9_]/g, "_");
+  indexName(tableName: string, columns: IndexColumn[], suffix = "idx"): string {
+    const base =
+      `${tableName}_${columns.map((column) => column.name).join("_")}`
+        .replace(/"/g, "")
+        .replace(/[^A-Za-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "");
     return `${base}_${suffix}`;
   }
 

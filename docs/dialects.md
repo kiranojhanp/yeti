@@ -186,10 +186,15 @@ options differ by target:
 | `sort`         |                  `asc`, `desc`                   |  `asc`, `desc`  | `asc`, `desc` |  `asc`, `desc`   |
 | `length`       |                     Ignored                      |  Prefix length  |    Ignored    |     Ignored      |
 | `clustered`    |                     Ignored                      |     Ignored     |    Ignored    | `true` / `false` |
+| `where`        |                       Yes                        |     Ignored     |      Yes      |       Yes        |
+| `fulltext`     |                GIN `to_tsvector`                 |   `FULLTEXT`    |   Rejected    |     Rejected     |
+| `language`     |                       Yes                        |     Ignored     |   Rejected    |     Rejected     |
+| `expression`   |                       Yes                        |       Yes       |      Yes      |     Rejected     |
 
-Unsupported options are ignored by that dialect, so check the generated SQL.
-Expression indexes, partial indexes (`where:`), operator classes, and full-text
-indexes are not implemented yet.
+Per-column sort modifiers such as `created_at: desc` work on every dialect that
+supports `sort`. Unsupported options are ignored by that dialect unless the
+generator rejects them (expression indexes on SQL Server, full-text indexes on
+SQLite and SQL Server). Check the generated SQL.
 
 ## Native types
 

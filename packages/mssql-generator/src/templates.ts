@@ -2,6 +2,7 @@ import type {
   TemplateProvider,
   FKParams,
   CompositeFKParams,
+  IndexColumn,
   IndexOptions,
 } from "@yeti/generator";
 
@@ -32,7 +33,7 @@ export class MSSQLTemplates implements TemplateProvider {
   index(
     namespace: string,
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     options: IndexOptions = {}
   ): string {
     const name = options.name
@@ -44,10 +45,15 @@ export class MSSQLTemplates implements TemplateProvider {
         : options.clustered === false
           ? "NONCLUSTERED "
           : "";
-    const sort = options.sort ? ` ${options.sort.toUpperCase()}` : "";
-    const columnList = columns.map((column) => `${column}${sort}`).join(", ");
+    const columnList = columns
+      .map((column) => {
+        const sort = column.sort ?? options.sort;
+        return `${column.sql}${sort ? ` ${sort.toUpperCase()}` : ""}`;
+      })
+      .join(", ");
+    const where = options.where ? ` WHERE ${options.where}` : "";
 
-    return `CREATE ${kind}INDEX ${name} ON ${namespace}.${tableName} (${columnList});`;
+    return `CREATE ${kind}INDEX ${name} ON ${namespace}.${tableName} (${columnList})${where};`;
   }
 
   uniqueIndex(
@@ -55,7 +61,7 @@ export class MSSQLTemplates implements TemplateProvider {
     tableName: string,
     fieldName: string
   ): string {
-    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [fieldName], "unique")} ON ${tableName} (${fieldName});`;
+    return `CREATE UNIQUE INDEX ${this.indexName(tableName, [{ name: fieldName, sql: fieldName }], "unique")} ON ${tableName} (${fieldName});`;
   }
 
   foreignKey(params: FKParams): string {
@@ -87,12 +93,14 @@ export class MSSQLTemplates implements TemplateProvider {
 
   private indexName(
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     suffix = "idx"
   ): string {
-    const base = `${tableName}_${columns.join("_")}`
-      .replace(/[\[\]]/g, "")
-      .replace(/[^A-Za-z0-9_]/g, "_");
+    const base =
+      `${tableName}_${columns.map((column) => column.name).join("_")}`
+        .replace(/[\[\]]/g, "")
+        .replace(/[^A-Za-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "");
     return `[${base}_${suffix}]`;
   }
 }

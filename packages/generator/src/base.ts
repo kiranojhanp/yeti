@@ -1,4 +1,4 @@
-import type { SQLDialect, TemplateProvider } from "./types";
+import type { IndexColumn, SQLDialect, TemplateProvider } from "./types";
 import type {
   Attribute,
   CompositeType,
@@ -18,6 +18,7 @@ import {
   getEntityAttributes,
   getEnumPhysicalValues,
   getRelationForField,
+  parseIndexColumns,
   resolveTypeAliases,
   splitAttributeParams,
   type CompositeForeignKey,
@@ -141,24 +142,64 @@ export abstract class BaseSQLGenerator {
     const entityIndexes = getEntityAttributes(entity)
       .filter((attr) => attr.name.toLowerCase() === "index")
       .flatMap((attr) => {
-        const { positional } = splitAttributeParams(attr);
-        if (positional.length === 0) return [];
-
-        return [
-          this.templates.index(
-            this.dialect.quoteIdentifier(this.namespace),
-            this.dialect.quoteIdentifier(this.physicalTableName(entity)),
-            positional.map((column) =>
-              this.dialect.quoteIdentifier(
-                this.resolvePhysicalFieldName(entity, column)
-              )
-            ),
-            indexOptions(attr)
-          ),
-        ];
+        const columns = this.buildIndexColumns(entity, attr);
+        if (columns.length === 0) return [];
+        return this.createIndexStatement(entity, attr, columns);
       });
 
     return [...fieldIndexes, ...entityIndexes];
+  }
+
+  private buildIndexColumns(entity: Entity, attr: Attribute): IndexColumn[] {
+    return parseIndexColumns(attr).map((column) => {
+      if (column.expression) {
+        return {
+          name: column.name,
+          sql: column.name,
+          expression: true,
+          sort: column.sort,
+        };
+      }
+
+      const physical = this.resolvePhysicalFieldName(entity, column.name);
+      return {
+        name: physical,
+        sql: this.dialect.quoteIdentifier(physical),
+        sort: column.sort,
+      };
+    });
+  }
+
+  private createIndexStatement(
+    entity: Entity,
+    attr: Attribute,
+    columns: IndexColumn[]
+  ): string[] {
+    const options = indexOptions(attr);
+
+    if (options.fulltext && !this.supportsFullTextIndexes()) {
+      throw new Error(
+        `Full-text indexes are not supported by ${this.dialect.name}`
+      );
+    }
+
+    if (
+      columns.some((column) => column.expression) &&
+      !this.supportsExpressionIndexes()
+    ) {
+      throw new Error(
+        `Expression indexes are not supported by ${this.dialect.name}`
+      );
+    }
+
+    return [
+      this.templates.index(
+        this.dialect.quoteIdentifier(this.namespace),
+        this.dialect.quoteIdentifier(this.physicalTableName(entity)),
+        columns,
+        options
+      ),
+    ];
   }
 
   protected createForeignKeys(entity: Entity): string[] {
@@ -282,6 +323,14 @@ export abstract class BaseSQLGenerator {
 
   protected supportsViews(): boolean {
     return true;
+  }
+
+  protected supportsExpressionIndexes(): boolean {
+    return false;
+  }
+
+  protected supportsFullTextIndexes(): boolean {
+    return false;
   }
 
   // --- Name helpers ---
@@ -514,14 +563,16 @@ export abstract class BaseSQLGenerator {
     // @index emits a standalone CREATE INDEX statement.
     return field.attributes
       .filter((attr) => attr.name.toLowerCase() === "index")
-      .map((attr) =>
-        this.templates.index(
-          this.dialect.quoteIdentifier(this.namespace),
-          this.dialect.quoteIdentifier(this.physicalTableName(entity)),
-          [this.dialect.quoteIdentifier(this.physicalFieldName(field))],
-          indexOptions(attr)
-        )
-      );
+      .flatMap((attr) => {
+        const physical = this.physicalFieldName(field);
+        const columns: IndexColumn[] = [
+          {
+            name: physical,
+            sql: this.dialect.quoteIdentifier(physical),
+          },
+        ];
+        return this.createIndexStatement(entity, attr, columns);
+      });
   }
 
   private generateFieldForeignKeys(entity: Entity, field: Field): string[] {

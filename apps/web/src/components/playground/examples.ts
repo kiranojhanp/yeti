@@ -254,6 +254,20 @@ namespace reporting:
 `,
   },
   {
+    id: "indexes",
+    name: "Indexes",
+    blurb: "Per-column sort, expressions, partial and full-text indexes",
+    source: `namespace app:
+  entity articles @index(author_id: desc, published_at: desc, name: 'articles_author_time_idx') @index(lower(title), name: 'articles_title_lower_idx') @index(status, where: 'status is not null', name: 'articles_status_idx') @index(body, fulltext: true, language: 'english', name: 'articles_body_fts_idx'):
+    id: serial @pk
+    author_id: integer!
+    title: varchar(200)!
+    body: text
+    status: varchar(20)!
+    published_at: timestamp
+`,
+  },
+  {
     id: "kitchen-sink",
     name: "Kitchen sink",
     blurb: "Every language feature in one schema",

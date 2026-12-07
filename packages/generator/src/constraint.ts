@@ -29,6 +29,10 @@ export function indexOptions(attr: Attribute): IndexOptions {
       options.clustered === undefined
         ? undefined
         : options.clustered === "true",
+    where: options.where || undefined,
+    fulltext:
+      options.fulltext === undefined ? undefined : options.fulltext === "true",
+    language: options.language || undefined,
   };
 }
 

@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { BaseSQLGenerator } from "../base";
-import type { SQLDialect, TemplateProvider, FKParams } from "../types";
+import type {
+  SQLDialect,
+  TemplateProvider,
+  FKParams,
+  IndexColumn,
+} from "../types";
 import type { Attribute, Namespace } from "@yeti/parse";
 
 // Minimal test dialect
@@ -33,8 +38,8 @@ const testTemplates: TemplateProvider = {
     `CREATE TYPE ${ns}.${name} AS ENUM (${values});`,
   table: (ns: string, name: string, columns: string) =>
     `CREATE TABLE ${ns}.${name} (\n  ${columns}\n);`,
-  index: (ns: string, table: string, columns: string[]) =>
-    `CREATE INDEX ON ${ns}.${table} (${columns.join(", ")});`,
+  index: (ns: string, table: string, columns: IndexColumn[]) =>
+    `CREATE INDEX ON ${ns}.${table} (${columns.map((column) => column.sql).join(", ")});`,
   uniqueIndex: (ns: string, table: string, field: string) =>
     `CREATE UNIQUE INDEX "${table}_${field}_unique_idx" ON ${ns}.${table} ("${field}");`,
   // Templates expect pre-quoted identifiers from base.ts

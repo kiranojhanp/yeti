@@ -91,6 +91,7 @@
       "name": "@yeti/diff",
       "version": "0.0.4",
       "dependencies": {
+        "@yeti/generator": "*",
         "@yeti/parse": "*",
         "@yeti/pg-generator": "*",
         "@yeti/sqlite-generator": "*",

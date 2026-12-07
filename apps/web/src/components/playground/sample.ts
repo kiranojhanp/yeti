@@ -48,7 +48,7 @@ namespace app:
     posts: posts[] @relation('PostAuthor', <)
 
   /// Blog posts.
-  entity posts @unique(author_id, title, name: 'posts_author_title_key'):
+  entity posts @unique(author_id, title, name: 'posts_author_title_key') @index(author_id: desc, published_at: desc, name: 'posts_author_time_idx') @index(lower(title), name: 'posts_title_lower_idx') @index(published_at, where: 'published_at is not null', name: 'posts_published_live_idx') @index(body, fulltext: true, language: 'english', name: 'posts_body_fts_idx'):
     id: integer @pk @default(autoincrement())
     author_id: integer! @fk(> users.id, onDelete: cascade)
     author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk')

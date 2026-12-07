@@ -41,6 +41,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@yeti/generator": "*",
     "@yeti/parse": "*",
     "@yeti/pg-generator": "*",
     "@yeti/sqlite-generator": "*"

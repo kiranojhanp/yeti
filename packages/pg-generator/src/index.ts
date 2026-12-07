@@ -18,6 +18,14 @@ export class PostgresGenerator extends BaseSQLGenerator {
   protected supportsCompositeTypes(): boolean {
     return true;
   }
+
+  protected supportsExpressionIndexes(): boolean {
+    return true;
+  }
+
+  protected supportsFullTextIndexes(): boolean {
+    return true;
+  }
 }
 
 export { PostgresDialect, PostgresTemplates };

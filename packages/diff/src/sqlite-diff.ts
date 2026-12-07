@@ -4,9 +4,14 @@ import {
   expandManyToMany,
   expandRefs,
   getEnumPhysicalValues,
-  splitAttributeParams,
+  parseIndexColumns,
 } from "@yeti/parse";
-import { SQLiteDialect, SQLiteGenerator } from "@yeti/sqlite-generator";
+import { indexOptions, type IndexColumn } from "@yeti/generator";
+import {
+  SQLiteDialect,
+  SQLiteGenerator,
+  SQLiteTemplates,
+} from "@yeti/sqlite-generator";
 import type {
   DiffDiagnostic,
   DiffResult,
@@ -14,6 +19,7 @@ import type {
 } from "./postgres-diff";
 
 const dialect = new SQLiteDialect();
+const indexTemplates = new SQLiteTemplates();
 
 const PHASE = {
   renameTables: 10,
@@ -34,8 +40,10 @@ interface FlatEntity {
 
 interface IndexDefinition {
   table: string;
-  columns: string[];
   name: string;
+  sql: string;
+  key: string;
+  fulltext?: boolean;
 }
 
 function q(identifier: string): string {
@@ -106,9 +114,78 @@ function defaultConstraint(field: Field): string | null {
     : null;
 }
 
-function indexName(table: string, columns: string[]): string {
-  const base = `${table}_${columns.join("_")}`.replace(/[^A-Za-z0-9_]/g, "_");
-  return `${base}_idx`;
+function indexDefinition(
+  entity: Entity,
+  tableName: string,
+  attr: Attribute
+): IndexDefinition {
+  const options = indexOptions(attr);
+  const columns: IndexColumn[] = parseIndexColumns(attr).map((column) => {
+    if (column.expression) {
+      return {
+        name: column.name,
+        sql: column.name,
+        expression: true,
+        sort: column.sort,
+      };
+    }
+
+    const field = entity.fields.find(
+      (candidate) => candidate.name === column.name
+    );
+    const physical = field ? physicalField(field) : column.name;
+    return { name: physical, sql: q(physical), sort: column.sort };
+  });
+
+  const suffix = options.fulltext ? "fts_idx" : "idx";
+  const name =
+    options.name ?? indexTemplates.indexName(tableName, columns, suffix);
+  const sql = indexTemplates.index("", q(tableName), columns, options);
+  const key = [
+    name,
+    columns
+      .map(
+        (column) =>
+          `${column.expression ? "e" : "c"}:${column.name}:${column.sort ?? ""}`
+      )
+      .join("\u0000"),
+    options.type ?? "",
+    options.sort ?? "",
+    options.length ?? "",
+    options.where ?? "",
+    options.fulltext ?? "",
+    options.language ?? "",
+  ].join("|");
+
+  return {
+    table: tableName,
+    name,
+    sql,
+    key,
+    fulltext: options.fulltext === true,
+  };
+}
+
+function fieldIndexDefinition(
+  field: Field,
+  tableName: string,
+  attr: Attribute
+): IndexDefinition {
+  const options = indexOptions(attr);
+  const physical = physicalField(field);
+  const columns: IndexColumn[] = [{ name: physical, sql: q(physical) }];
+  const suffix = options.fulltext ? "fts_idx" : "idx";
+  const name =
+    options.name ?? indexTemplates.indexName(tableName, columns, suffix);
+  const sql = indexTemplates.index("", q(tableName), columns, options);
+
+  return {
+    table: tableName,
+    name,
+    sql,
+    key: `${name}|${physical}|${options.where ?? ""}|${options.fulltext ?? ""}|${options.language ?? ""}`,
+    fulltext: options.fulltext === true,
+  };
 }
 
 function parseReference(
@@ -209,35 +286,18 @@ function indexDefinitions(flat: FlatEntity): IndexDefinition[] {
 
   for (const field of entity.fields) {
     if (!hasAttr(field, "index")) continue;
-    const columns = [physicalField(field)];
     const attr = field.attributes.find(
       (candidate) => candidate.name.toLowerCase() === "index"
     );
-    const { options } = attr
-      ? splitAttributeParams(attr)
-      : { options: {} as Record<string, string> };
-    definitions.push({
-      table: physical,
-      columns,
-      name: options.map ?? options.name ?? indexName(physical, columns),
-    });
+    if (!attr) continue;
+    definitions.push(fieldIndexDefinition(field, physical, attr));
   }
 
   for (const attr of entity.attributes ?? []) {
     if (attr.name.toLowerCase() !== "index") continue;
-    const { positional, options } = splitAttributeParams(attr);
-    if (positional.length === 0) continue;
-    const columns = positional.map((column) => {
-      const field = entity.fields.find(
-        (candidate) => candidate.name === column
-      );
-      return field ? physicalField(field) : column;
-    });
-    definitions.push({
-      table: physical,
-      columns,
-      name: options.map ?? options.name ?? indexName(physical, columns),
-    });
+    const columns = parseIndexColumns(attr);
+    if (columns.length === 0) continue;
+    definitions.push(indexDefinition(entity, physical, attr));
   }
 
   return definitions;
@@ -438,7 +498,7 @@ function diffEntity(
     });
   }
 
-  diffIndexes(old, current, statements);
+  diffIndexes(old, current, statements, diagnostics);
 }
 
 function addColumn(
@@ -602,19 +662,14 @@ function diffConstraints(
 function diffIndexes(
   old: FlatEntity,
   current: FlatEntity,
-  statements: DiffStatement[]
+  statements: DiffStatement[],
+  diagnostics: DiffDiagnostic[]
 ): void {
   const oldIndexes = new Map(
-    indexDefinitions(old).map((definition) => [
-      `${definition.columns.join("\u0000")}\u0000${definition.name}`,
-      definition,
-    ])
+    indexDefinitions(old).map((definition) => [definition.key, definition])
   );
   const newIndexes = new Map(
-    indexDefinitions(current).map((definition) => [
-      `${definition.columns.join("\u0000")}\u0000${definition.name}`,
-      definition,
-    ])
+    indexDefinitions(current).map((definition) => [definition.key, definition])
   );
 
   for (const [key, definition] of oldIndexes) {
@@ -628,10 +683,18 @@ function diffIndexes(
 
   for (const [key, definition] of newIndexes) {
     if (oldIndexes.has(key)) continue;
+
+    if (definition.fulltext) {
+      diagnostics.push({
+        code: "DIFF.UNSUPPORTED_INDEX",
+        message: `Full-text index "${definition.name}" is not supported by SQLite`,
+        severity: "error",
+      });
+      continue;
+    }
+
     statements.push({
-      sql:
-        `CREATE INDEX ${q(definition.name)} ON ${q(definition.table)} ` +
-        `(${definition.columns.map(q).join(", ")});`,
+      sql: definition.sql,
       phase: PHASE.addIndexes,
       description: `Create index "${definition.name}"`,
     });

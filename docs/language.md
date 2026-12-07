@@ -508,14 +508,49 @@ entity users @primary_key(id, region, name: 'users_pkey') @unique(email, name: '
 | -------------- | -------------------------------- | ------------------------------------------------------------------- |
 | `name` / `map` | `pk`, `unique`, `index`, `check` | Physical constraint or index name. Use one, not both.               |
 | `type`         | `index`                          | Access method: `btree`, `hash`, `gin`, `gist`, `spgist`, or `brin`. |
-| `sort`         | `index`                          | `asc` or `desc`.                                                    |
+| `sort`         | `index`                          | Default sort for every column: `asc` or `desc`.                     |
 | `length`       | `index`                          | Prefix length for MySQL indexes.                                    |
 | `clustered`    | `index`                          | `true` or `false` for SQL Server.                                   |
+| `where`        | `index`                          | Partial-index predicate for PostgreSQL, SQLite, or SQL Server.      |
+| `fulltext`     | `index`                          | `true` to build a full-text index (PostgreSQL and MySQL).           |
+| `language`     | `index`                          | PostgreSQL text-search configuration. Defaults to `english`.        |
+| `expression`   | `index`                          | Raw expression index; equivalent to a positional expression.        |
 
-PostgreSQL uses `type` and `sort`. MySQL uses `type` (`btree` or `hash`), `sort`,
-and `length`. SQLite uses `sort`. SQL Server uses `clustered` and `sort`. A
-dialect that cannot represent an option ignores it; check the generated SQL.
-Expression indexes and partial indexes (`where: ...`) are not supported yet.
+Give a column its own sort with `column: asc` or `column: desc`. A per-column
+sort overrides the index-level `sort`:
+
+```yeti
+entity articles @index(author_id: desc, published_at: desc, name: 'articles_author_time_idx'):
+  id: serial @pk
+  author_id: integer
+  published_at: timestamp
+```
+
+Index a SQL expression by passing a function call, a quoted string, or the
+`expression` option. Add `where:` for a partial index and `fulltext: true` for
+text search:
+
+```yeti
+entity articles @index(lower(title), name: 'articles_title_lower_idx') @index(status, where: 'status is not null', name: 'articles_active_idx') @index(body, fulltext: true, language: 'english', name: 'articles_body_fts_idx'):
+  id: serial @pk
+  title: varchar(200)
+  body: text
+  status: varchar(20)
+```
+
+PostgreSQL emits `USING GIN (to_tsvector('english', "body"))` for a full-text
+index. MySQL emits `CREATE FULLTEXT INDEX` and ignores `where:` because it has no
+partial indexes. SQLite supports expression and partial indexes but rejects
+full-text indexes. SQL Server supports filtered indexes but rejects expression
+and full-text indexes.
+
+Inside a single-quoted option value, escape a literal quote with a backslash:
+
+```yeti
+entity articles @index(status, where: 'status = \'published\'', name: 'articles_published_idx'):
+  id: serial @pk
+  status: varchar(20)
+```
 
 Field-level `@pk`, `@unique`, and `@index` accept the same options, but no
 columns. `@check` is an entity attribute today.

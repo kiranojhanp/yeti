@@ -12,12 +12,27 @@ export interface SQLDialect {
   generateConstraint(attr: Attribute, fieldType: string): string | null;
 }
 
+/** A single key part of an index, ready for a dialect template. */
+export interface IndexColumn {
+  /** Logical or physical name, or raw expression text, used for default naming. */
+  name: string;
+  /** Quoted column identifier, or raw SQL for an expression. */
+  sql: string;
+  /** True when `sql` is a raw expression that must not be quoted. */
+  expression?: boolean;
+  /** Per-column sort order. Falls back to the index-level `sort` option. */
+  sort?: "asc" | "desc";
+}
+
 export interface IndexOptions {
   name?: string;
   type?: string;
   sort?: "asc" | "desc";
   length?: number;
   clustered?: boolean;
+  where?: string;
+  fulltext?: boolean;
+  language?: string;
 }
 
 export interface TemplateProvider {
@@ -30,7 +45,7 @@ export interface TemplateProvider {
   index: (
     namespace: string,
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     options?: IndexOptions
   ) => string;
   uniqueIndex: (

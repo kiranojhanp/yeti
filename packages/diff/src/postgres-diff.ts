@@ -6,9 +6,15 @@ import {
   getCompositeForeignKeys,
   getEnumPhysicalValues,
   getRelationForField,
+  parseIndexColumns,
   splitAttributeParams,
 } from "@yeti/parse";
-import { PostgresDialect, PostgresGenerator } from "@yeti/pg-generator";
+import { indexOptions, type IndexColumn } from "@yeti/generator";
+import {
+  PostgresDialect,
+  PostgresGenerator,
+  PostgresTemplates,
+} from "@yeti/pg-generator";
 
 export interface DiffStatement {
   sql: string;
@@ -29,6 +35,7 @@ export interface DiffResult {
 }
 
 const dialect = new PostgresDialect();
+const indexTemplates = new PostgresTemplates();
 
 const PHASE = {
   dropForeignKeys: 10,
@@ -101,13 +108,6 @@ function withoutRelations(ast: Namespace[]): Namespace[] {
 
 function physicalField(field: Field): string {
   return attrParam(field.attributes, "map") ?? field.name;
-}
-
-function physicalColumns(entity: Entity, columns: string[]): string[] {
-  return columns.map((column) => {
-    const field = entity.fields.find((candidate) => candidate.name === column);
-    return field ? physicalField(field) : column;
-  });
 }
 
 function findEnum(namespace: Namespace, type: string): Enum | undefined {
@@ -184,26 +184,6 @@ function defaultConstraint(field: Field): string | null {
   return attr ? dialect.generateDefaultConstraint(attr.params[0]) : null;
 }
 
-function indexName(tableName: string, columns: string[]): string {
-  const base = `${tableName}_${columns.join("_")}`
-    .replace(/"/g, "")
-    .replace(/[^A-Za-z0-9_]/g, "_");
-  return `${base}_idx`;
-}
-
-function indexNameFor(
-  tableName: string,
-  columns: string[],
-  attr: Attribute | undefined
-): string {
-  if (attr) {
-    const { options } = splitAttributeParams(attr);
-    const name = options.map ?? options.name;
-    if (name) return name;
-  }
-  return indexName(tableName, columns);
-}
-
 function indexSignature(attr: Attribute | undefined): string | undefined {
   if (!attr) return undefined;
   const { options } = splitAttributeParams(attr);
@@ -214,7 +194,93 @@ function indexSignature(attr: Attribute | undefined): string | undefined {
     options.sort,
     options.length,
     options.clustered,
+    options.where,
+    options.fulltext,
+    options.language,
   ].join("|");
+}
+
+interface IndexDefinition {
+  name: string;
+  sql: string;
+  key: string;
+}
+
+function physicalFieldNamed(entity: Entity, name: string): string {
+  const field = entity.fields.find((candidate) => candidate.name === name);
+  return field ? physicalField(field) : name;
+}
+
+function indexDefinition(
+  namespaceName: string,
+  entity: Entity,
+  tableName: string,
+  attr: Attribute
+): IndexDefinition {
+  const options = indexOptions(attr);
+  const columns: IndexColumn[] = parseIndexColumns(attr).map((column) => {
+    if (column.expression) {
+      return {
+        name: column.name,
+        sql: column.name,
+        expression: true,
+        sort: column.sort,
+      };
+    }
+
+    const physical = physicalFieldNamed(entity, column.name);
+    return { name: physical, sql: q(physical), sort: column.sort };
+  });
+
+  const suffix = options.fulltext ? "fts_idx" : "idx";
+  const name =
+    options.name ?? indexTemplates.indexName(tableName, columns, suffix);
+  const sql = indexTemplates.index(
+    q(namespaceName),
+    q(tableName),
+    columns,
+    options
+  );
+  const key = [
+    name,
+    columns
+      .map(
+        (column) =>
+          `${column.expression ? "e" : "c"}:${column.name}:${column.sort ?? ""}`
+      )
+      .join("\u0000"),
+    options.type ?? "",
+    options.sort ?? "",
+    options.length ?? "",
+    options.clustered ?? "",
+    options.where ?? "",
+    options.fulltext ?? "",
+    options.language ?? "",
+  ].join("|");
+
+  return { name, sql, key };
+}
+
+function fieldIndexDefinition(
+  namespaceName: string,
+  field: Field,
+  tableName: string,
+  attr: Attribute
+): IndexDefinition {
+  const options = indexOptions(attr);
+  const physical = physicalField(field);
+  const columns: IndexColumn[] = [{ name: physical, sql: q(physical) }];
+  const suffix = options.fulltext ? "fts_idx" : "idx";
+  const name =
+    options.name ?? indexTemplates.indexName(tableName, columns, suffix);
+  const sql = indexTemplates.index(
+    q(namespaceName),
+    q(tableName),
+    columns,
+    options
+  );
+
+  return { name, sql, key: `${name}|${physical}` };
 }
 
 function fieldAttribute(field: Field, name: string): Attribute | undefined {
@@ -827,10 +893,17 @@ function diffEntity(
       description: `Add column "${newPhysicalTable}.${physicalField(newField)}"`,
     });
 
-    if (hasAttr(newField, "index")) {
+    const indexAttr = fieldAttribute(newField, "index");
+    if (indexAttr) {
       const physical = physicalField(newField);
+      const definition = fieldIndexDefinition(
+        namespace.name,
+        newField,
+        newPhysicalTable,
+        indexAttr
+      );
       statements.push({
-        sql: `CREATE INDEX ${q(indexName(newPhysicalTable, [physical]))} ON ${q(namespace.name)}.${q(newPhysicalTable)} (${q(physical)});`,
+        sql: definition.sql,
         phase: PHASE.addIndexes,
         description: `Create index on "${newPhysicalTable}.${physical}"`,
       });
@@ -1020,28 +1093,38 @@ function diffField(
 
   const oldIndexAttr = fieldAttribute(oldField, "index");
   const newIndexAttr = fieldAttribute(newField, "index");
-  const oldIndexName = oldIndexAttr
-    ? indexNameFor(oldPhysicalTable, [oldPhysical], oldIndexAttr)
+  const oldIndex = oldIndexAttr
+    ? fieldIndexDefinition(
+        namespace.name,
+        oldField,
+        oldPhysicalTable,
+        oldIndexAttr
+      )
     : undefined;
-  const newIndexName = newIndexAttr
-    ? indexNameFor(newPhysicalTable, [newPhysical], newIndexAttr)
+  const newIndex = newIndexAttr
+    ? fieldIndexDefinition(
+        namespace.name,
+        newField,
+        newPhysicalTable,
+        newIndexAttr
+      )
     : undefined;
 
   if (
-    oldIndexName !== newIndexName ||
+    oldIndex?.name !== newIndex?.name ||
     indexSignature(oldIndexAttr) !== indexSignature(newIndexAttr)
   ) {
-    if (oldIndexName) {
+    if (oldIndex) {
       statements.push({
-        sql: `DROP INDEX IF EXISTS ${q(namespace.name)}.${q(oldIndexName)};`,
+        sql: `DROP INDEX IF EXISTS ${q(namespace.name)}.${q(oldIndex.name)};`,
         phase: PHASE.dropIndexes,
         description: `Drop index on "${oldPhysicalTable}.${oldPhysical}"`,
       });
     }
 
-    if (newIndexName) {
+    if (newIndex) {
       statements.push({
-        sql: `CREATE INDEX ${q(newIndexName)} ON ${q(namespace.name)}.${q(newPhysicalTable)} (${q(newPhysical)});`,
+        sql: newIndex.sql,
         phase: PHASE.addIndexes,
         description: `Create index on "${newPhysicalTable}.${newPhysical}"`,
       });
@@ -1076,20 +1159,12 @@ function diffEntityConstraints(
     (attr) => attr.name.toLowerCase() === "index"
   );
 
-  const oldEntries = oldIndexes.map((attr) => {
-    const { positional, options } = splitAttributeParams(attr);
-    const columns = physicalColumns(oldEntity, positional);
-    const name =
-      options.map ?? options.name ?? indexName(oldPhysicalTable, columns);
-    return { columns, name, key: `${columns.join("\u0000")}\u0000${name}` };
-  });
-  const newEntries = newIndexes.map((attr) => {
-    const { positional, options } = splitAttributeParams(attr);
-    const columns = physicalColumns(newEntity, positional);
-    const name =
-      options.map ?? options.name ?? indexName(newPhysicalTable, columns);
-    return { columns, name, key: `${columns.join("\u0000")}\u0000${name}` };
-  });
+  const oldEntries = oldIndexes.map((attr) =>
+    indexDefinition(namespaceName, oldEntity, oldPhysicalTable, attr)
+  );
+  const newEntries = newIndexes.map((attr) =>
+    indexDefinition(namespaceName, newEntity, newPhysicalTable, attr)
+  );
 
   const oldKeys = new Set(oldEntries.map((entry) => entry.key));
   const newKeys = new Set(newEntries.map((entry) => entry.key));
@@ -1108,7 +1183,7 @@ function diffEntityConstraints(
     if (oldKeys.has(entry.key)) continue;
 
     statements.push({
-      sql: `CREATE INDEX ${q(entry.name)} ON ${q(namespaceName)}.${q(newPhysicalTable)} (${entry.columns.map(q).join(", ")});`,
+      sql: entry.sql,
       phase: PHASE.addIndexes,
       description: `Create composite index on "${newPhysicalTable}"`,
     });

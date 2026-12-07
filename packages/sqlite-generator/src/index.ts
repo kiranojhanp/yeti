@@ -18,6 +18,10 @@ export class SQLiteGenerator extends BaseSQLGenerator {
     return false;
   }
 
+  protected supportsExpressionIndexes(): boolean {
+    return true;
+  }
+
   protected generateColumnDefinition(field: Field): string {
     const definition = super.generateColumnDefinition(field);
     const enumDef = this.enums.get(field.type.toLowerCase());

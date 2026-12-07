@@ -35,7 +35,9 @@ namespace main:
     expect(result.diagnostics).toEqual([]);
     expect(output).toContain('CREATE TABLE "posts"');
     expect(output).toContain('"id" INTEGER PRIMARY KEY AUTOINCREMENT');
-    expect(output).toContain('FOREIGN KEY ("user_id") REFERENCES "users" ("id")');
+    expect(output).toContain(
+      'FOREIGN KEY ("user_id") REFERENCES "users" ("id")'
+    );
     expect(output).not.toContain("PRAGMA foreign_keys");
     expect(output).not.toContain("-- schema:");
     expect(output).not.toContain("CREATE SCHEMA");
@@ -81,9 +83,7 @@ namespace main:
     const result = diffSQLite(oldAst, newAst);
     const output = sql(result);
 
-    expect(output).toContain(
-      'ALTER TABLE "people" RENAME TO "users";'
-    );
+    expect(output).toContain('ALTER TABLE "people" RENAME TO "users";');
     expect(output).toContain(
       'ALTER TABLE "users" RENAME COLUMN "full_name" TO "name";'
     );
@@ -111,9 +111,7 @@ namespace main:
     const output = sql(result);
 
     expect(result.diagnostics).toEqual([]);
-    expect(output).toContain(
-      'ALTER TABLE "users" ADD COLUMN "email" TEXT;'
-    );
+    expect(output).toContain('ALTER TABLE "users" ADD COLUMN "email" TEXT;');
     expect(output).toContain(
       'ALTER TABLE "users" ADD COLUMN "status" TEXT DEFAULT \'active\';'
     );
@@ -214,9 +212,7 @@ namespace main:
 
     const result = diffSQLite(oldAst, newAst);
 
-    expect(sql(result)).toContain(
-      'DROP INDEX IF EXISTS "users_email_idx";'
-    );
+    expect(sql(result)).toContain('DROP INDEX IF EXISTS "users_email_idx";');
   });
 
   it("adds composite entity indexes", () => {
@@ -241,5 +237,81 @@ namespace main:
     expect(sql(result)).toContain(
       'CREATE INDEX "posts_user_id_status_idx" ON "posts" ("user_id", "status");'
     );
+  });
+});
+
+describe("advanced entity indexes", () => {
+  const base = `
+namespace app:
+  entity users:
+    id: integer @pk
+    email: text
+    status: text
+`;
+
+  it("creates expression indexes", () => {
+    const oldAst = ast(`${base}  entity other:\n    id: integer @pk\n`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(lower(email)):
+    id: integer @pk
+    email: text
+    status: text
+  entity other:
+    id: integer @pk
+`);
+
+    const output = sql(diffSQLite(oldAst, newAst));
+
+    expect(output).toContain(
+      'CREATE INDEX "users_lower_email_idx" ON "users" (lower(email));'
+    );
+  });
+
+  it("creates partial indexes", () => {
+    const oldAst = ast(`${base}  entity other:\n    id: integer @pk\n`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(status, where: 'status is not null'):
+    id: integer @pk
+    email: text
+    status: text
+  entity other:
+    id: integer @pk
+`);
+
+    const output = sql(diffSQLite(oldAst, newAst));
+
+    expect(output).toContain(
+      'CREATE INDEX "users_status_idx" ON "users" ("status") WHERE status is not null;'
+    );
+  });
+});
+
+describe("unsupported SQLite indexes", () => {
+  it("reports full-text indexes instead of silently creating one", () => {
+    const oldAst = ast(`
+namespace app:
+  entity users:
+    id: integer @pk
+    body: text
+  entity other:
+    id: integer @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity users @index(body, fulltext: true):
+    id: integer @pk
+    body: text
+  entity other:
+    id: integer @pk
+`);
+
+    const result = diffSQLite(oldAst, newAst);
+
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      "DIFF.UNSUPPORTED_INDEX"
+    );
+    expect(sql(result)).not.toContain("users_body");
   });
 });

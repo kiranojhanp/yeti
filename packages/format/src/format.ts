@@ -449,6 +449,14 @@ function renderAttributeParam(
     case "primary_key":
     case "unique":
     case "index":
+      if (kind === "expression") return param;
+      if (kind === "string") return quoteString(param);
+      if (
+        kind === undefined &&
+        /^[A-Za-z_][A-Za-z0-9_]*\s*\([\s\S]*\)$/.test(param)
+      ) {
+        return param;
+      }
       return renderIdentifier(param);
     case "fk":
       return param;
@@ -460,7 +468,15 @@ function renderAttributeParam(
 }
 
 function renderOptionValue(key: string, value: string): string {
-  if (key === "name" || key === "map") return quoteString(value);
+  if (
+    key === "name" ||
+    key === "map" ||
+    key === "where" ||
+    key === "language" ||
+    key === "expression"
+  ) {
+    return quoteString(value);
+  }
   return value;
 }
 

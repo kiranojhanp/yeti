@@ -14,5 +14,6 @@ export type {
   TemplateProvider,
   FKParams,
   CompositeFKParams,
+  IndexColumn,
   IndexOptions,
 } from "./types";

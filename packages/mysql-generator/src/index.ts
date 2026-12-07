@@ -14,6 +14,14 @@ export class MySQLGenerator extends BaseSQLGenerator {
     return false;
   }
 
+  protected supportsExpressionIndexes(): boolean {
+    return true;
+  }
+
+  protected supportsFullTextIndexes(): boolean {
+    return true;
+  }
+
   protected generateColumnDefinition(field: Field): string {
     const enumDef = this.enums.get(field.type.toLowerCase());
     let definition: string;

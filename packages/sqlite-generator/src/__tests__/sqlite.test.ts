@@ -32,7 +32,9 @@ describe("SQLite generator", () => {
     expect(sql).toContain(
       'FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE'
     );
-    expect(sql).toContain('CREATE INDEX users_email_idx ON "users" ("email");');
+    expect(sql).toContain(
+      'CREATE INDEX "users_email_idx" ON "users" ("email");'
+    );
   });
 
   it("applies cleanly to an in-memory database", () => {

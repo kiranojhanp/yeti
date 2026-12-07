@@ -158,9 +158,9 @@ primary keys, foreign keys, and entity-level checks. The others go further:
 | Index type                  | Partial        | `Hash`, `Gin`, `Gist`, `Brin`, … | `[type: hash]`          | Prisma options                      |
 | Sort / length / clustered   | Partial        | Yes                              | Partial                 | Yes                                 |
 | Operator classes            | No             | Yes                              | No                      | Yes (`raw()`)                       |
-| Partial indexes             | No             | `where: sql\`...\``              | No                      | No                                  |
-| Expression indexes          | No             | `expression: sql\`...\``         | Yes (backticks)         | No                                  |
-| Full-text indexes           | No             | `@@fulltext`                     | No                      | `@@fulltext`, `@fullText`, `@fuzzy` |
+| Partial indexes             | Yes            | `where: sql\`...\``              | No                      | No                                  |
+| Expression indexes          | Yes            | `expression: sql\`...\``         | Yes (backticks)         | No                                  |
+| Full-text indexes           | Yes            | `@@fulltext`                     | No                      | `@@fulltext`, `@fullText`, `@fuzzy` |
 | Named checks                | Partial        | `@@check(name:, map:)`           | `checks { ... [name] }` | `@@validate` (app-level)            |
 | SQL expressions in checks   | No             | `sql\`...\``                     | Backticks               | Policy expressions                  |
 | Native column types         | Partial        | `@db.*`                          | Raw type strings        | `@db.*`                             |

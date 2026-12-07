@@ -1517,3 +1517,74 @@ namespace app:
     expect(result).toContain("VALIDATE.UNKNOWN_COMPARISON_FIELD");
   });
 });
+
+describe("advanced index validation", () => {
+  it("accepts expression, partial, full-text, and per-column sort indexes", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(created_at: desc, id: asc) @index(lower(email)) @index(status, where: 'status = ''active''') @index(body, fulltext: true, language: 'english'):
+    id: serial @pk
+    email: text
+    created_at: timestamp
+    status: text
+    body: text
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("accepts the expression option form", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(expression: 'lower(email)'):
+    id: serial @pk
+    email: text
+`);
+
+    expect(result).toEqual([]);
+  });
+
+  it("rejects invalid per-column sort values", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(created_at: sideways):
+    id: serial @pk
+    created_at: timestamp
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_INDEX_OPTION");
+  });
+
+  it("requires a partial predicate", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(email, where: ''):
+    id: serial @pk
+    email: text
+`);
+
+    expect(result).toContain("VALIDATE.MISSING_ATTRIBUTE_VALUE");
+  });
+
+  it("requires fulltext to be true or false", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(body, fulltext: maybe):
+    id: serial @pk
+    body: text
+`);
+
+    expect(result).toContain("VALIDATE.INVALID_INDEX_OPTION");
+  });
+
+  it("still rejects unknown columns", () => {
+    const result = codes(`
+namespace app:
+  entity users @index(nope):
+    id: serial @pk
+    email: text
+`);
+
+    expect(result).toContain("VALIDATE.UNKNOWN_COLUMN");
+  });
+});

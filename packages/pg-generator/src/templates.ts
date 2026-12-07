@@ -2,6 +2,7 @@ import type {
   TemplateProvider,
   FKParams,
   CompositeFKParams,
+  IndexColumn,
   IndexOptions,
 } from "@yeti/generator";
 
@@ -36,26 +37,43 @@ export class PostgresTemplates implements TemplateProvider {
   index(
     namespace: string,
     tableName: string,
-    columns: string[],
+    columns: IndexColumn[],
     options: IndexOptions = {}
   ): string {
+    const suffix = options.fulltext ? "fts_idx" : "idx";
     const name = options.name
       ? `"${options.name.replace(/"/g, '""')}"`
-      : `"${this.indexName(tableName, columns)}"`;
+      : `"${this.indexName(tableName, columns, suffix)}"`;
     const type = options.type?.toLowerCase();
+    const accessMethod = options.fulltext
+      ? type === "gin" || type === "gist"
+        ? type
+        : "gin"
+      : type;
     const using =
-      type && INDEX_TYPES.has(type) ? ` USING ${type.toUpperCase()}` : "";
-    const sort = options.sort ? ` ${options.sort.toUpperCase()}` : "";
-    const columnList = columns.map((column) => `${column}${sort}`).join(", ");
+      accessMethod && INDEX_TYPES.has(accessMethod)
+        ? ` USING ${accessMethod.toUpperCase()}`
+        : "";
+    const columnList = options.fulltext
+      ? fullTextExpression(columns, options.language)
+      : columns
+          .map((column) => {
+            const sort = column.sort ?? options.sort;
+            return `${column.sql}${sort ? ` ${sort.toUpperCase()}` : ""}`;
+          })
+          .join(", ");
+    const where = options.where ? ` WHERE ${options.where}` : "";
 
-    return `CREATE INDEX ${name} ON ${namespace}.${tableName}${using} (${columnList});`;
+    return `CREATE INDEX ${name} ON ${namespace}.${tableName}${using} (${columnList})${where};`;
   }
 
-  private indexName(tableName: string, columns: string[]): string {
-    const base = `${tableName}_${columns.join("_")}`
-      .replace(/"/g, "")
-      .replace(/[^A-Za-z0-9_]/g, "_");
-    return `${base}_idx`;
+  indexName(tableName: string, columns: IndexColumn[], suffix = "idx"): string {
+    const base =
+      `${tableName}_${columns.map((column) => column.name).join("_")}`
+        .replace(/"/g, "")
+        .replace(/[^A-Za-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+    return `${base}_${suffix}`;
   }
 
   uniqueIndex(namespace: string, tableName: string, fieldName: string): string {
@@ -103,6 +121,19 @@ export class PostgresTemplates implements TemplateProvider {
       `ON DELETE ${deleteAction}${updateAction};`
     );
   }
+}
+
+function fullTextExpression(columns: IndexColumn[], language?: string): string {
+  const config = `'${(language ?? "english").replace(/'/g, "''")}'`;
+
+  if (columns.length === 1) {
+    return `to_tsvector(${config}, ${columns[0].sql})`;
+  }
+
+  const document = columns
+    .map((column) => `COALESCE(${column.sql}::text, '')`)
+    .join(" || ' ' || ");
+  return `to_tsvector(${config}, ${document})`;
 }
 
 function ensureSemicolon(sql: string): string {
