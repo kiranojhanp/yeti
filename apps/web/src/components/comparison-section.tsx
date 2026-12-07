@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { memo } from "react";
 import { CircleHelp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -61,19 +61,19 @@ function ComparisonHelp({ className }: { className?: string }) {
 
         <div className="mt-3 space-y-1.5 rounded-lg border border-line-soft bg-surface-2/60 p-2.5 text-[11px] text-ink-soft">
           <p className="inline-flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-300/45 bg-emerald-300/15 text-xs font-semibold text-emerald-100">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-600/35 bg-emerald-500/10 text-xs font-semibold text-emerald-700">
               ✓
             </span>
             {comparisonContent.help.nativeSupport}
           </p>
           <p className="inline-flex items-center gap-2 ml-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-amber-300/45 bg-amber-300/15 text-xs font-semibold text-amber-100">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-amber-600/35 bg-amber-500/10 text-xs font-semibold text-amber-700">
               ~
             </span>
             {comparisonContent.help.partialSupport}
           </p>
           <p className="inline-flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-rose-300/45 bg-rose-300/15 text-rose-100 text-xs font-semibold">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-rose-600/35 bg-rose-500/10 text-rose-700 text-xs font-semibold">
               ✕
             </span>
             {comparisonContent.help.notAvailable}
@@ -110,7 +110,7 @@ function ToolHeaderBlurb({ tool }: { tool: ToolBlurbKey }) {
         <p className="text-[10px] uppercase tracking-[0.12em] text-ink-soft">
           {tool}
         </p>
-        <p className="mt-1.5 font-serif text-[15px] leading-snug text-foreground">
+        <p className="mt-1.5 font-sans text-[15px] leading-snug text-foreground">
           {blurb.headline}
         </p>
         <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
@@ -135,17 +135,17 @@ const CellContent = memo(function CellContent({
   const icon = (
     <span className="inline-flex items-center justify-center">
       {value === "yes" && (
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-emerald-300/45 bg-emerald-300/15 text-emerald-100 text-xs font-bold">
+        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-emerald-600/35 bg-emerald-500/10 text-emerald-700 text-xs font-bold">
           ✓
         </span>
       )}
       {value === "no" && (
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-rose-300/45 bg-rose-300/15 text-rose-100 text-xs font-semibold">
+        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-rose-600/35 bg-rose-500/10 text-rose-700 text-xs font-semibold">
           ✕
         </span>
       )}
       {(value === "partial" || value === "note") && (
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-300/45 bg-amber-300/15 text-amber-100 text-xs cursor-default">
+        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-600/35 bg-amber-500/10 text-amber-700 text-xs cursor-default">
           ~
         </span>
       )}
@@ -197,7 +197,7 @@ function ComparisonBlurbPanel() {
                     <th
                       key={tool}
                       scope="col"
-                      className="border-x border-line-soft bg-surface-2 px-3 py-3 text-center font-serif text-sm sm:text-base md:px-4"
+                      className="border-x border-line-soft bg-surface-2 px-3 py-3 text-center font-sans text-sm sm:text-base md:px-4"
                     >
                       {tool}
                       <span className="block text-xs font-normal text-ink-soft">
@@ -266,42 +266,26 @@ function ComparisonBlurbPanel() {
 }
 
 export function ComparisonSection() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("reveal-up-visible");
-            entry.target.classList.remove("reveal-up-init");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.05 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section id="comparison" className="section-shell">
       <div className="section-inner">
-        <div ref={sectionRef} className="section-header reveal-up-init">
+        <div className="mb-10 max-w-2xl">
           <div className="section-label">
             <span className="section-label-text">
               {comparisonContent.label}
             </span>
           </div>
-          <h2 className="mb-4 font-serif text-3xl tracking-tight sm:text-4xl md:text-5xl">
+          <h2 className="font-sans text-3xl leading-[1.02] tracking-tight sm:text-4xl md:text-5xl">
             {comparisonContent.titlePrefix}{" "}
-            <em className="premium-gradient-comparison italic">
+            <em className="italic text-[#c2410c]">
               {comparisonContent.titleEmphasis}
             </em>
           </h2>
         </div>
 
+        <p className="mb-3 text-[11px] text-ink-soft md:hidden">
+          Swipe the table to compare all four tools.
+        </p>
         <ComparisonBlurbPanel />
       </div>
     </section>

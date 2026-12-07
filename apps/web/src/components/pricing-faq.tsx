@@ -10,15 +10,17 @@ import { faqSectionContent } from "@/content/site-content";
 
 export function PricingFAQ() {
   return (
-    <div className="max-w-2xl mx-auto mt-0">
-      <div className="section-header mb-12">
+    <div className="section-inner grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+      <div className="max-w-md">
         <div className="section-label">
           <span className="section-label-text">{faqSectionContent.label}</span>
         </div>
-        <h3 className="mb-3 font-serif text-2xl tracking-tight text-foreground sm:text-3xl md:text-4xl">
+        <h3 className="mb-4 font-sans text-3xl leading-[1.02] tracking-tight text-foreground sm:text-4xl md:text-5xl">
           {faqSectionContent.title}
         </h3>
-        <p className="text-sm text-ink-soft">{faqSectionContent.description}</p>
+        <p className="text-sm leading-relaxed text-ink-soft sm:text-base">
+          {faqSectionContent.description}
+        </p>
       </div>
 
       <Accordion type="single" collapsible className="w-full">

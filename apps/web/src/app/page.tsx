@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/navbar";
 import { HeroSection } from "@/components/hero-section";
 import { FeaturesSection } from "@/components/features-section";
+import { HowItWorksSection } from "@/components/how-it-works-section";
 import { ComparisonSection } from "@/components/comparison-section";
 import { TestimonialsSection } from "@/components/testimonials-section";
 import { PricingCard } from "@/components/pricing-card";
@@ -16,6 +17,8 @@ export default function Page() {
       <section id="hero">
         <HeroSection />
       </section>
+
+      <HowItWorksSection />
 
       <FeaturesSection />
 
@@ -61,9 +64,7 @@ export default function Page() {
       </section>
 
       <section id="faq" className="section-shell bg-surface-3 text-foreground">
-        <div className="mx-auto w-full max-w-4xl">
-          <PricingFAQ />
-        </div>
+        <PricingFAQ />
       </section>
 
       <Footer />

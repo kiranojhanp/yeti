@@ -43,10 +43,7 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --animate-float: float 6s ease-in-out infinite;
   --animate-fade-up: fade-up 0.6s ease-out both;
-  --animate-fade-down: fade-down 0.6s ease-out both;
-  --animate-testimonial-scroll: testimonial-scroll 40s linear infinite;
   --color-project-purple: #b8a9c9;
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
@@ -396,30 +393,6 @@
     background: var(--color-surface-1);
   }
 
-  .reveal-up-init {
-    opacity: 0;
-    transform: translateY(1.25rem);
-    transition:
-      opacity 700ms,
-      transform 700ms;
-  }
-
-  .reveal-up-visible {
-    opacity: 1;
-    transform: translateY(0);
-    transition:
-      opacity 700ms,
-      transform 700ms;
-  }
-
-  .reveal-up-soft-init {
-    opacity: 0;
-    transform: translateY(2rem);
-    transition:
-      opacity 700ms,
-      transform 700ms;
-  }
-
   .feature-card {
     display: flex;
     flex-direction: column;
@@ -478,17 +451,15 @@
 
   .testimonial-card {
     display: flex;
-    height: 312px;
-    width: 286px;
-    flex: none;
+    height: 100%;
+    width: 100%;
     flex-direction: column;
     justify-content: space-between;
     border: 1px solid var(--color-line-soft);
     border-radius: 1rem;
-    background: color-mix(in oklab, var(--color-background) 75%, transparent);
+    background: color-mix(in oklab, var(--color-background) 50%, transparent);
     padding: 1.5rem;
     color: var(--color-foreground);
-    box-shadow: 0 20px 38px -36px rgba(22, 22, 22, 0.45);
   }
 
   @media (min-width: 640px) {
@@ -528,12 +499,6 @@
       height: 4rem;
       width: 4rem;
     }
-
-    .testimonial-card {
-      height: 332px;
-      width: 320px;
-      padding: 1.75rem;
-    }
   }
 
   @media (min-width: 768px) {
@@ -545,119 +510,6 @@
       height: 5rem;
       width: 5rem;
     }
-  }
-
-  .premium-gradient-text,
-  .premium-gradient-hero,
-  .premium-gradient-features,
-  .premium-gradient-comparison,
-  .premium-gradient-testimonials,
-  .premium-gradient-footer {
-    display: inline-block;
-    background-size: 200% 100%;
-    background-repeat: repeat;
-    background-position: 0% 50%;
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-    will-change: background-position;
-    animation: shimmer 8s linear infinite;
-  }
-
-  .premium-gradient-text::selection,
-  .premium-gradient-hero::selection,
-  .premium-gradient-features::selection,
-  .premium-gradient-comparison::selection,
-  .premium-gradient-testimonials::selection,
-  .premium-gradient-footer::selection,
-  .premium-gradient-text::-moz-selection,
-  .premium-gradient-hero::-moz-selection,
-  .premium-gradient-features::-moz-selection,
-  .premium-gradient-comparison::-moz-selection,
-  .premium-gradient-testimonials::-moz-selection,
-  .premium-gradient-footer::-moz-selection {
-    -webkit-text-fill-color: currentColor;
-  }
-
-  .premium-gradient-text {
-    background-image: linear-gradient(
-      100deg,
-      oklch(0.72 0.12 42) 10%,
-      oklch(0.8 0.15 88) 35%,
-      oklch(0.74 0.14 190) 65%,
-      oklch(0.76 0.13 42) 90%
-    );
-  }
-
-  .premium-gradient-hero {
-    background-image: linear-gradient(
-      100deg,
-      oklch(0.73 0.11 42) 0%,
-      oklch(0.79 0.14 88) 23%,
-      oklch(0.75 0.13 145) 48%,
-      oklch(0.72 0.14 210) 72%,
-      oklch(0.78 0.12 42) 92%,
-      oklch(0.73 0.11 42) 100%
-    );
-  }
-
-  .premium-gradient-features {
-    background-image: linear-gradient(
-      100deg,
-      oklch(0.76 0.12 52) 0%,
-      oklch(0.82 0.12 98) 24%,
-      oklch(0.75 0.12 132) 49%,
-      oklch(0.72 0.12 176) 74%,
-      oklch(0.8 0.1 52) 92%,
-      oklch(0.76 0.12 52) 100%
-    );
-  }
-
-  .premium-gradient-comparison {
-    background-image: linear-gradient(
-      100deg,
-      oklch(0.72 0.1 26) 0%,
-      oklch(0.79 0.14 86) 25%,
-      oklch(0.75 0.12 170) 50%,
-      oklch(0.69 0.13 250) 74%,
-      oklch(0.75 0.1 26) 92%,
-      oklch(0.72 0.1 26) 100%
-    );
-  }
-
-  .premium-gradient-testimonials {
-    background-image: linear-gradient(
-      100deg,
-      oklch(0.75 0.12 40) 0%,
-      oklch(0.82 0.14 96) 24%,
-      oklch(0.77 0.13 172) 49%,
-      oklch(0.77 0.14 230) 73%,
-      oklch(0.83 0.12 330) 92%,
-      oklch(0.75 0.12 40) 100%
-    );
-  }
-
-  .premium-gradient-footer {
-    background-image: linear-gradient(
-      100deg,
-      oklch(0.7 0.11 36) 0%,
-      oklch(0.79 0.13 92) 24%,
-      oklch(0.74 0.12 162) 50%,
-      oklch(0.72 0.12 215) 74%,
-      oklch(0.78 0.11 18) 92%,
-      oklch(0.7 0.11 36) 100%
-    );
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-16px);
   }
 }
 
@@ -672,49 +524,32 @@
   }
 }
 
-@keyframes fade-down {
-  from {
-    opacity: 0;
-    transform: translateY(-24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes testimonial-scroll {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
-}
-
-.animate-float {
-  animation: var(--animate-float);
-}
 .animate-fade-up {
   animation: var(--animate-fade-up);
 }
-.animate-fade-down {
-  animation: var(--animate-fade-down);
-}
-.testimonial-scroll-track {
-  transform: translate3d(0, 0, 0);
+
+.output-line-flash {
+  animation: output-line-flash 800ms ease-out;
 }
 
-.animate-shimmer {
-  animation: shimmer 2s infinite linear;
-  background-size: 200% auto;
+@keyframes output-line-flash {
+  from {
+    background: rgba(244, 162, 97, 0.18);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.animate-dialect-in {
+  animation: dialect-fade-in 150ms ease-out;
+}
+
+@keyframes dialect-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

@@ -1,14 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BeforeMount, Monaco, OnMount } from "@monaco-editor/react";
 import type { editor, Position } from "monaco-editor";
 import { formatSource } from "@yeti/format";
@@ -22,23 +15,19 @@ import {
 } from "@yeti/monaco";
 import type { YetiError } from "@yeti/parse";
 import {
-  BookOpen,
+  CircleAlert,
   Check,
   ChevronDown,
-  CircleAlert,
   Copy,
   Download,
-  FileCode2,
-  Github,
   Link2,
+  MoreHorizontal,
   RotateCcw,
-  Sparkles,
   TriangleAlert,
   Wand2,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { siteLinks } from "@/content/site-content";
 import { cn } from "@/lib/utils";
 import {
   analyze,
@@ -143,28 +132,16 @@ const handleBeforeMount: BeforeMount = (monaco) => {
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "7c8494", fontStyle: "italic" },
+      { token: "comment", foreground: "6b7280", fontStyle: "italic" },
       { token: "keyword", foreground: "c5b8e8" },
-      { token: "keyword.constant", foreground: "e9c46a" },
       { token: "type", foreground: "8ecae6" },
-      { token: "type.identifier", foreground: "e8e3dd" },
-      { token: "annotation", foreground: "f4a261" },
-      { token: "key", foreground: "f4a261" },
       { token: "string", foreground: "a9d6a0" },
-      { token: "string.quote", foreground: "a9d6a0" },
-      { token: "string.sql", foreground: "a9d6a0" },
-      { token: "string.double", foreground: "a9d6a0" },
-      { token: "number", foreground: "e9c46a" },
-      { token: "operator", foreground: "b8a9c9" },
-      { token: "operator.sql", foreground: "b8a9c9" },
-      { token: "predefined.sql", foreground: "8ecae6" },
-      { token: "delimiter", foreground: "8b93a1" },
     ],
     colors: {
       "editor.background": "#191b1f",
       "editor.foreground": "#e8e3dd",
-      "editorLineNumber.foreground": "#4b5563",
-      "editorLineNumber.activeForeground": "#a1a7b3",
+      "editorLineNumber.foreground": "#6b7280",
+      "editorLineNumber.activeForeground": "#9ca3af",
       "editorCursor.foreground": "#f4a261",
       "editor.selectionBackground": "#33415566",
       "editor.inactiveSelectionBackground": "#33415533",
@@ -181,8 +158,8 @@ const handleBeforeMount: BeforeMount = (monaco) => {
 
 const baseOptions: editor.IStandaloneEditorConstructionOptions = {
   minimap: { enabled: false },
-  fontSize: 13,
-  lineHeight: 21,
+  fontSize: 14,
+  lineHeight: 22,
   fontFamily:
     "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
   padding: { top: 14, bottom: 14 },
@@ -212,97 +189,101 @@ function useDebouncedValue<T>(value: T, delay: number): T {
   return debounced;
 }
 
-function CursorStatus({
-  editor: instance,
-}: {
-  editor: editor.IStandaloneCodeEditor | null;
-}) {
-  const [cursor, setCursor] = useState({ line: 1, column: 1 });
-
-  useEffect(() => {
-    if (!instance) return;
-
-    const update = (position: Position) =>
-      setCursor({ line: position.lineNumber, column: position.column });
-    const current = instance.getPosition();
-    if (current) update(current);
-
-    const listener = instance.onDidChangeCursorPosition(({ position }) =>
-      update(position)
-    );
-    return () => listener.dispose();
-  }, [instance]);
-
-  return (
-    <>
-      Ln {cursor.line}, Col {cursor.column}
-    </>
-  );
-}
-
 function EditorPane({
   activeExampleId,
-  activeExample,
-  dirty,
-  pending,
   source,
   setSource,
   format,
   reset,
+  onShare,
+  onSelectExample,
   showProblems,
   setShowProblems,
   result,
   focusDiagnostic,
   problemCount,
-  hasErrors,
-  warnings,
-  editorInstance,
+  active,
+  onFocus,
   onMount,
 }: {
   activeExampleId: string | null;
-  activeExample: (typeof EXAMPLES)[number];
-  dirty: boolean;
-  pending: boolean;
   source: string;
   setSource: (value: string) => void;
   format: () => void;
   reset: () => void;
+  onShare: () => void;
+  onSelectExample: (id: string) => void;
   showProblems: boolean;
   setShowProblems: React.Dispatch<React.SetStateAction<boolean>>;
   result: { diagnostics: YetiError[] };
   focusDiagnostic: (diagnostic: YetiError) => void;
   problemCount: number;
-  hasErrors: boolean;
-  warnings: YetiError[];
-  editorInstance: editor.IStandaloneCodeEditor | null;
+  active: boolean;
+  onFocus: () => void;
   onMount: OnMount;
 }) {
+  const handleMount: OnMount = (instance, monaco) => {
+    onMount(instance, monaco);
+    instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () =>
+      format()
+    );
+  };
+
   return (
-    <div className="flex h-[58vh] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-6 lg:h-auto lg:min-h-0 xl:col-span-7">
-      <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
+    <div
+      onFocusCapture={onFocus}
+      className={cn(
+        "flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-surface-2/50 transition-colors",
+        active ? "border-foreground/25" : "border-line-soft"
+      )}
+    >
+      <div
+        className={cn(
+          "flex h-11 items-center justify-between gap-2 border-b border-line-soft px-3 transition-opacity",
+          active ? "opacity-100" : "opacity-70"
+        )}
+      >
         <div className="flex min-w-0 items-center gap-2">
-          <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#f4a261]" />
-          <span className="truncate font-mono text-[11px] text-foreground">
-            {activeExampleId ? `${activeExample.id}.yeti` : "playground.yeti"}
-          </span>
-          {dirty && (
-            <span className="shrink-0 rounded-full bg-[#f4a261]/[0.12] px-1.5 py-0.5 text-[8px] font-medium uppercase tracking-[0.14em] text-[#f4a261]">
-              edited
-            </span>
-          )}
-          {pending && (
-            <span className="shrink-0 text-[8px] uppercase tracking-[0.16em] text-ink-soft">
-              generating
-            </span>
+          <label
+            htmlFor="playground-example"
+            className="shrink-0 text-[12px] text-ink-soft"
+          >
+            Examples
+          </label>
+          <select
+            id="playground-example"
+            value={activeExampleId ?? ""}
+            onChange={(event) => {
+              if (event.target.value) onSelectExample(event.target.value);
+            }}
+            className="min-w-0 max-w-[12rem] cursor-pointer truncate bg-transparent text-[12px] font-medium text-foreground outline-none"
+          >
+            <option value="">Custom</option>
+            {EXAMPLES.map((example) => (
+              <option key={example.id} value={example.id}>
+                {example.name}
+              </option>
+            ))}
+          </select>
+          {problemCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowProblems((open) => !open)}
+              aria-expanded={showProblems}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-red-600 transition-colors hover:bg-red-500/10"
+            >
+              <CircleAlert className="h-3.5 w-3.5" />
+              {problemCount}
+            </button>
           )}
         </div>
-        <div className="flex items-center gap-0.5">
-          <ToolbarButton onClick={format} icon={Wand2} label="Format" />
-          <ToolbarButton
-            onClick={reset}
-            icon={RotateCcw}
-            label="Reset"
-            hideLabel
+        <div className="flex items-center gap-1">
+          <ToolbarButton onClick={onShare} icon={Link2} label="Share" />
+          <MoreMenu
+            items={[
+              { label: "Format", icon: Wand2, onSelect: format },
+              { label: "Reset", icon: RotateCcw, onSelect: reset },
+            ]}
           />
         </div>
       </div>
@@ -314,182 +295,173 @@ function EditorPane({
           value={source}
           theme={THEME}
           beforeMount={handleBeforeMount}
-          onMount={onMount}
+          onMount={handleMount}
           onChange={(value) => setSource(value ?? "")}
           options={baseOptions}
         />
       </div>
 
-      {showProblems && (
-        <div className="border-t border-line-soft bg-background/30">
-          <div className="flex items-center justify-between px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.16em] text-ink-soft">
+      {showProblems && problemCount > 0 && (
+        <div className="border-t border-line-soft bg-background/70">
+          <div className="flex items-center justify-between px-3 py-2 text-[12px] font-medium text-ink-soft">
             <span>Problems</span>
-            <span className="font-mono text-[9px] normal-case tracking-normal">
-              {problemCount}
-            </span>
+            <span className="font-mono text-[11px]">{problemCount}</span>
           </div>
-          {result.diagnostics.length === 0 ? (
-            <div className="flex items-center gap-2 px-3 pb-3 text-xs text-ink-soft">
-              <Check className="h-3.5 w-3.5 text-emerald-300" />
-              Schema parses and validates cleanly.
-            </div>
-          ) : (
-            <ul className="max-h-44 divide-y divide-line-soft/60 overflow-auto">
-              {result.diagnostics.map((diagnostic) => (
-                <li
-                  key={`${diagnostic.code ?? "diag"}-${diagnostic.loc?.startLine ?? 0}-${diagnostic.loc?.startColumn ?? 0}-${diagnostic.message}`}
+          <ul className="max-h-44 divide-y divide-line-soft/60 overflow-auto">
+            {result.diagnostics.map((diagnostic) => (
+              <li
+                key={`${diagnostic.code ?? "diag"}-${diagnostic.loc?.startLine ?? 0}-${diagnostic.loc?.startColumn ?? 0}-${diagnostic.message}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => focusDiagnostic(diagnostic)}
+                  className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-background/50"
                 >
-                  <button
-                    type="button"
-                    onClick={() => focusDiagnostic(diagnostic)}
-                    className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-background/50"
-                  >
-                    {diagnostic.severity === "error" ? (
-                      <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
-                    ) : (
-                      <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] leading-snug text-foreground">
-                        {diagnostic.message}
-                      </span>
-                      <span className="mt-0.5 block font-mono text-[9px] text-ink-soft">
-                        {diagnostic.code ? `${diagnostic.code} · ` : ""}
-                        {diagnostic.loc
-                          ? `line ${diagnostic.loc.startLine}:${diagnostic.loc.startColumn}`
-                          : "generator"}
-                      </span>
+                  {diagnostic.severity === "error" ? (
+                    <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
+                  ) : (
+                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[12px] leading-snug text-foreground">
+                      {diagnostic.message}
                     </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <span className="mt-0.5 block font-mono text-[11px] text-ink-soft">
+                      {diagnostic.code ? `${diagnostic.code} · ` : ""}
+                      {diagnostic.loc
+                        ? `line ${diagnostic.loc.startLine}:${diagnostic.loc.startColumn}`
+                        : "generator"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-
-      <div className="flex items-center justify-between gap-3 border-t border-line-soft px-3 py-1 text-[9px] text-ink-soft">
-        <div className="flex items-center gap-3">
-          <span className="font-medium text-foreground/75">Yeti</span>
-          <span>UTF-8</span>
-          <span className="font-mono">
-            <CursorStatus editor={editorInstance} />
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowProblems((open) => !open)}
-          className={cn(
-            "inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-background/50",
-            hasErrors
-              ? "text-red-300"
-              : warnings.length > 0
-                ? "text-amber-300"
-                : "text-emerald-300"
-          )}
-        >
-          {problemCount === 0 ? (
-            <Check className="h-3 w-3" />
-          ) : (
-            <CircleAlert className="h-3 w-3" />
-          )}
-          <span>
-            {problemCount === 0
-              ? "No problems"
-              : `${problemCount} problem${problemCount === 1 ? "" : "s"}`}
-          </span>
-          <ChevronDown
-            className={cn(
-              "h-3 w-3 transition-transform",
-              showProblems && "rotate-180"
-            )}
-          />
-        </button>
-      </div>
     </div>
   );
 }
 
 function OutputPane({
   output,
-  outputFile,
   outputLanguage,
-  outputLines,
-  pending,
-  hasErrors,
-  warnings,
   outputTab,
   setOutputTab,
   dialect,
   setDialect,
   copy,
   download,
+  active,
+  onFocus,
 }: {
   output: string;
-  outputFile: string;
   outputLanguage: string;
-  outputLines: number;
-  pending: boolean;
-  hasErrors: boolean;
-  warnings: YetiError[];
   outputTab: OutputTab;
   setOutputTab: (tab: OutputTab) => void;
   dialect: Dialect;
   setDialect: (dialect: Dialect) => void;
-  copy: (text: string, message: string) => Promise<void>;
+  copy: (text: string, message?: string) => Promise<boolean>;
   download: () => void;
+  active: boolean;
+  onFocus: () => void;
 }) {
-  return (
-    <div className="flex h-[52vh] min-h-[360px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-4 lg:h-auto lg:min-h-0">
-      <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <Sparkles
-            className={cn(
-              "h-3.5 w-3.5 shrink-0",
-              hasErrors
-                ? "text-red-300"
-                : warnings.length > 0
-                  ? "text-amber-300"
-                  : "text-emerald-300"
-            )}
-          />
-          <span className="truncate font-mono text-[11px] text-foreground">
-            {outputFile}
-          </span>
-          {pending && (
-            <span className="shrink-0 text-[8px] uppercase tracking-[0.16em] text-ink-soft">
-              generating
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-0.5">
-          <ToolbarButton
-            onClick={() => copy(output, "Output copied")}
-            icon={Copy}
-            label="Copy"
-            hideLabel
-          />
-          <ToolbarButton
-            onClick={download}
-            icon={Download}
-            label="Download"
-            hideLabel
-          />
-        </div>
-      </div>
+  const outputEditorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const monacoRef = useRef<Monaco | null>(null);
+  const previousOutputRef = useRef(output);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-line-soft px-3 py-1.5">
-        <div className="flex rounded-md border border-line-soft bg-background/30 p-0.5">
+  const handleCopy = async () => {
+    const ok = await copy(output);
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const instance = outputEditorRef.current;
+    const monaco = monacoRef.current;
+    if (!instance || !monaco) return;
+
+    const previous = previousOutputRef.current;
+    previousOutputRef.current = output;
+    if (previous === output) return;
+
+    const before = previous.split("\n");
+    const after = output.split("\n");
+    let start = 0;
+    while (
+      start < before.length &&
+      start < after.length &&
+      before[start] === after[start]
+    ) {
+      start += 1;
+    }
+    if (start >= after.length) return;
+
+    let endBefore = before.length - 1;
+    let endAfter = after.length - 1;
+    while (
+      endBefore >= start &&
+      endAfter >= start &&
+      before[endBefore] === after[endAfter]
+    ) {
+      endBefore -= 1;
+      endAfter -= 1;
+    }
+
+    const end = Math.max(start, endAfter) + 1;
+    const decorations = instance.deltaDecorations(
+      [],
+      [
+        {
+          range: new monaco.Range(start + 1, 1, end, 1),
+          options: {
+            isWholeLine: true,
+            className: "output-line-flash",
+          },
+        },
+      ]
+    );
+    const timer = window.setTimeout(() => {
+      instance.deltaDecorations(decorations, []);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [output]);
+
+  const onMount: OnMount = (instance, monaco) => {
+    outputEditorRef.current = instance;
+    monacoRef.current = monaco;
+  };
+
+  return (
+    <div
+      onFocusCapture={onFocus}
+      className={cn(
+        "flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-surface-2/50 transition-colors",
+        active ? "border-foreground/25" : "border-line-soft"
+      )}
+    >
+      <div className="flex h-11 items-center gap-2 border-b border-line-soft px-3">
+        <div className="flex items-center gap-1">
           {OUTPUT_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setOutputTab(tab.id)}
               className={cn(
-                "rounded px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] transition-colors",
+                "rounded px-1.5 py-1 text-[12px] font-medium transition-colors sm:px-2",
                 outputTab === tab.id
                   ? "bg-foreground text-background"
-                  : "text-ink-soft hover:text-foreground"
+                  : "text-ink-soft/75 hover:text-foreground"
               )}
             >
               {tab.label}
@@ -497,23 +469,46 @@ function OutputPane({
           ))}
         </div>
 
-        <div className="flex rounded-md border border-line-soft bg-background/30 p-0.5">
-          {DIALECTS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => setDialect(option.id)}
-              title={option.label}
-              className={cn(
-                "rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.08em] transition-colors",
-                dialect === option.id
-                  ? "bg-[#f4a261]/[0.15] text-[#f4a261]"
-                  : "text-ink-soft hover:text-foreground"
-              )}
+        {outputTab === "sql" && (
+          <div className="animate-dialect-in relative ml-1">
+            <select
+              value={dialect}
+              onChange={(event) => setDialect(event.target.value as Dialect)}
+              aria-label="SQL dialect"
+              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus:outline-none sm:block"
             >
-              {option.short}
-            </button>
-          ))}
+              {DIALECTS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={dialect}
+              onChange={(event) => setDialect(event.target.value as Dialect)}
+              aria-label="SQL dialect"
+              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus:outline-none sm:hidden"
+            >
+              {DIALECTS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.short}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-soft" />
+          </div>
+        )}
+
+        <div className="ml-auto flex items-center gap-1">
+          <ToolbarButton
+            onClick={handleCopy}
+            icon={copied ? Check : Copy}
+            label={copied ? "Copied" : "Copy"}
+            strong
+          />
+          <MoreMenu
+            items={[{ label: "Download", icon: Download, onSelect: download }]}
+          />
         </div>
       </div>
 
@@ -524,6 +519,7 @@ function OutputPane({
           value={output}
           theme={THEME}
           beforeMount={handleBeforeMount}
+          onMount={onMount}
           options={{
             ...baseOptions,
             readOnly: true,
@@ -535,18 +531,6 @@ function OutputPane({
             lineNumbersMinChars: 0,
           }}
         />
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-line-soft px-3 py-1 text-[9px] text-ink-soft">
-        <div className="flex items-center gap-3">
-          <span className="font-medium text-foreground/75">
-            {outputLanguage === "typescript"
-              ? "TypeScript"
-              : outputLanguage.toUpperCase()}
-          </span>
-          <span>{outputLines} lines</span>
-        </div>
-        <span className="font-mono">{output.length} B</span>
       </div>
     </div>
   );
@@ -596,14 +580,10 @@ function usePlaygroundOutput(
   outputTab: OutputTab,
   dialect: Dialect
 ) {
-  const errors = result.diagnostics.filter(
+  const hasErrors = result.diagnostics.some(
     (diagnostic) => diagnostic.severity === "error"
   );
-  const warnings = result.diagnostics.filter(
-    (diagnostic) => diagnostic.severity === "warning"
-  );
-  const hasErrors = errors.length > 0;
-  const problemCount = errors.length + warnings.length;
+  const problemCount = result.diagnostics.length;
   const dialectInfo =
     DIALECTS.find((candidate) => candidate.id === dialect) ?? DIALECTS[0];
 
@@ -659,129 +639,13 @@ function usePlaygroundOutput(
             : result.zod,
     [outputTab, result, astJson]
   );
-  const outputLines = useMemo(
-    () => (output ? output.split("\n").length : 0),
-    [output]
-  );
-
   return {
-    errors,
-    warnings,
-    hasErrors,
     problemCount,
     output,
     outputFile,
     outputLanguage,
     downloadContent,
-    outputLines,
   };
-}
-
-function PlaygroundHeader({
-  onShare,
-  onDownload,
-}: {
-  onShare: () => void;
-  onDownload: () => void;
-}) {
-  return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden rounded-full border border-line-soft bg-background/40 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-soft sm:inline">
-          Playground
-        </span>
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 font-serif text-2xl leading-none tracking-tight sm:text-3xl">
-            Schema studio
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 font-sans text-[9px] font-medium uppercase tracking-[0.16em] text-emerald-300">
-              <span className="h-1 w-1 rounded-full bg-emerald-300" />
-              live
-            </span>
-          </h1>
-          <p className="mt-1 truncate text-[11px] text-ink-soft sm:text-xs">
-            Edit one schema. Generate SQL for four dialects and typed clients.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1 rounded-lg border border-line-soft bg-background/30 p-1">
-        <HeaderLink href={`${siteLinks.github}/tree/main/docs`} icon={BookOpen}>
-          Docs
-        </HeaderLink>
-        <HeaderLink href={siteLinks.github} icon={Github}>
-          GitHub
-        </HeaderLink>
-        <span className="mx-0.5 hidden h-4 w-px bg-line-soft sm:block" />
-        <HeaderButton onClick={onShare} icon={Link2}>
-          Share
-        </HeaderButton>
-        <HeaderButton onClick={onDownload} icon={Download}>
-          Export
-        </HeaderButton>
-      </div>
-    </div>
-  );
-}
-
-function ExamplesSidebar({
-  activeExampleId,
-  onSelect,
-}: {
-  activeExampleId: string | null;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-2 xl:col-span-1">
-      <div className="flex items-center justify-between border-b border-line-soft px-2.5 py-2">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">
-          Examples
-        </span>
-        <span className="rounded-full bg-background/60 px-1.5 py-0.5 font-mono text-[9px] text-ink-soft">
-          {EXAMPLES.length}
-        </span>
-      </div>
-      <div className="flex gap-1 overflow-x-auto p-1.5 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
-        {EXAMPLES.map((example, index) => {
-          const active = example.id === activeExampleId;
-
-          return (
-            <button
-              key={example.id}
-              type="button"
-              onClick={() => onSelect(example.id)}
-              title={example.blurb}
-              aria-pressed={active}
-              className={cn(
-                "group flex min-w-[8.5rem] items-start gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors lg:min-w-0",
-                active
-                  ? "border-[#f4a261]/[0.35] bg-[#f4a261]/10"
-                  : "border-transparent hover:bg-background/50"
-              )}
-            >
-              <span
-                className={cn(
-                  "mt-px font-mono text-[9px] leading-4",
-                  active ? "text-[#f4a261]" : "text-ink-soft/60"
-                )}
-              >
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span
-                className={cn(
-                  "block min-w-0 text-[11px] font-medium leading-4",
-                  active
-                    ? "text-foreground"
-                    : "text-ink-soft group-hover:text-foreground"
-                )}
-              >
-                {example.name}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </aside>
-  );
 }
 
 export function Playground() {
@@ -792,8 +656,7 @@ export function Playground() {
   const [dialect, setDialect] = useState<Dialect>("postgres");
   const [outputTab, setOutputTab] = useState<OutputTab>("sql");
   const [showProblems, setShowProblems] = useState(false);
-  const [editorInstance, setEditorInstance] =
-    useState<editor.IStandaloneCodeEditor | null>(null);
+  const [activePane, setActivePane] = useState<"editor" | "output">("editor");
   const debouncedSource = useDebouncedValue(source, 180);
   const analysis = useMemo(() => analyze(debouncedSource), [debouncedSource]);
   const result = useMemo(
@@ -802,12 +665,10 @@ export function Playground() {
   );
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
-  const pending = source !== debouncedSource;
 
   const activeExample =
     EXAMPLES.find((example) => example.id === activeExampleId) ??
     DEFAULT_EXAMPLE;
-  const dirty = activeExampleId === null || source !== activeExample.source;
 
   const applyMarkers = useCallback(
     (monaco: Monaco, model: editor.ITextModel) => {
@@ -835,7 +696,6 @@ export function Playground() {
   const onMount: OnMount = (instance, monaco) => {
     editorRef.current = instance;
     monacoRef.current = monaco;
-    setEditorInstance(instance);
 
     const model = instance.getModel();
     if (model) applyMarkers(monaco, model);
@@ -851,24 +711,17 @@ export function Playground() {
 
   useSharedSource({ setSource, setActiveExampleId, setDialect });
 
-  const {
-    errors,
-    warnings,
-    hasErrors,
-    problemCount,
-    output,
-    outputFile,
-    outputLanguage,
-    downloadContent,
-    outputLines,
-  } = usePlaygroundOutput(result, outputTab, dialect);
+  const { problemCount, output, outputFile, outputLanguage, downloadContent } =
+    usePlaygroundOutput(result, outputTab, dialect);
 
-  const copy = useCallback(async (text: string, message: string) => {
+  const copy = useCallback(async (text: string, message?: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(message);
+      if (message) toast.success(message);
+      return true;
     } catch {
-      toast.error("Clipboard access was blocked");
+      if (message) toast.error("Clipboard access was blocked");
+      return false;
     }
   }, []);
 
@@ -951,97 +804,90 @@ export function Playground() {
   }, []);
 
   return (
-    <section className="mx-auto w-full max-w-[1800px] px-3 pb-10 pt-20 sm:px-4 md:px-6 lg:pt-24">
-      <PlaygroundHeader onShare={share} onDownload={download} />
-
-      <div className="grid grid-cols-1 gap-2.5 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[620px] lg:grid-cols-12">
-        <ExamplesSidebar
-          activeExampleId={activeExampleId}
-          onSelect={selectExample}
-        />
-
+    <section className="mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col px-5 py-2 sm:px-6 sm:py-3 md:px-10 lg:px-12">
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-2 lg:grid-cols-2 lg:grid-rows-1">
         <EditorPane
           activeExampleId={activeExampleId}
-          activeExample={activeExample}
-          dirty={dirty}
-          pending={pending}
           source={source}
           setSource={setSource}
           format={format}
           reset={reset}
+          onShare={share}
+          onSelectExample={selectExample}
           showProblems={showProblems}
           setShowProblems={setShowProblems}
           result={result}
           focusDiagnostic={focusDiagnostic}
           problemCount={problemCount}
-          hasErrors={hasErrors}
-          warnings={warnings}
-          editorInstance={editorInstance}
+          active={activePane === "editor"}
+          onFocus={() => setActivePane("editor")}
           onMount={onMount}
         />
 
         <OutputPane
           output={output}
-          outputFile={outputFile}
           outputLanguage={outputLanguage}
-          outputLines={outputLines}
-          pending={pending}
-          hasErrors={hasErrors}
-          warnings={warnings}
           outputTab={outputTab}
           setOutputTab={setOutputTab}
           dialect={dialect}
           setDialect={setDialect}
           copy={copy}
           download={download}
+          active={activePane === "output"}
+          onFocus={() => setActivePane("output")}
         />
       </div>
     </section>
   );
 }
 
-function HeaderLink({
-  href,
-  icon: Icon,
-  children,
+function MoreMenu({
+  items,
 }: {
-  href: string;
-  icon: LucideIcon;
-  children: ReactNode;
+  items: { label: string; icon: LucideIcon; onSelect: () => void }[];
 }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={typeof children === "string" ? children : undefined}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium text-ink-soft transition-colors hover:bg-background/60 hover:text-foreground"
-    >
-      <Icon className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">{children}</span>
-    </a>
-  );
-}
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-function HeaderButton({
-  onClick,
-  icon: Icon,
-  children,
-}: {
-  onClick: () => void;
-  icon: LucideIcon;
-  children: ReactNode;
-}) {
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={typeof children === "string" ? children : undefined}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium text-ink-soft transition-colors hover:bg-background/60 hover:text-foreground"
-    >
-      <Icon className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">{children}</span>
-    </button>
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        aria-label="More actions"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 min-w-40 rounded-lg border border-line-soft bg-background p-1 shadow-lg">
+          {items.map(({ label, icon: Icon, onSelect }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                onSelect();
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-surface-2"
+            >
+              <Icon className="h-3.5 w-3.5 text-ink-soft" />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1049,12 +895,12 @@ function ToolbarButton({
   onClick,
   icon: Icon,
   label,
-  hideLabel,
+  strong = false,
 }: {
   onClick: () => void;
   icon: LucideIcon;
   label: string;
-  hideLabel?: boolean;
+  strong?: boolean;
 }) {
   return (
     <button
@@ -1062,10 +908,13 @@ function ToolbarButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-1 text-[9px] font-medium text-ink-soft transition-colors hover:border-line-soft hover:bg-background/50 hover:text-foreground"
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] font-medium transition-colors hover:bg-background/70 hover:text-foreground sm:px-2",
+        strong ? "text-foreground" : "text-ink-soft"
+      )}
     >
       <Icon className="h-3.5 w-3.5" />
-      {!hideLabel && <span className="hidden sm:inline">{label}</span>}
+      <span>{label}</span>
     </button>
   );
 }

@@ -16,7 +16,7 @@ export const navbarContent = {
   navLinks: [
     { label: "Features", href: "#features", id: "features" },
     { label: "Comparison", href: "#comparison", id: "comparison" },
-    { label: "Testimonials", href: "#testimonials", id: "testimonials" },
+    { label: "Why Yeti", href: "#why", id: "why" },
     { label: "Pricing", href: "#pricing", id: "pricing" },
     { label: "FAQ", href: "#faq", id: "faq" },
   ],
@@ -27,52 +27,74 @@ export const navbarContent = {
 } as const;
 
 export const heroContent = {
-  status: "v0.0.4 is out now",
+  status: "Open source · MIT",
   title: {
-    prefix: "Write your schema once.",
-    emphasis: "plain text.",
+    prefix: "One schema file.",
+    emphasis: "Four databases.",
   },
   description:
-    "Yeti is a schema language for databases. Describe entities, relationships, and constraints once, then generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server. No ORM lock-in, no boilerplate, just a",
+    "Define tables, keys, and relationships in plain text. Yeti generates production SQL for PostgreSQL, MySQL, SQLite, and SQL Server — no ORM, no runtime, no rewrite.",
+  fact: "Pre-1.0 · CLI, language server, and VS Code extension",
   ctas: {
-    primary: { label: "Get started", href: siteLinks.github },
-    secondary: { label: "Install VS Code extension", href: siteLinks.vscode },
+    primary: { label: "Try the playground", href: "/playground" },
+    secondary: { label: "Get started on GitHub", href: siteLinks.github },
   },
 } as const;
 
-export type FeatureIconKey =
-  | "parser"
-  | "postgres"
-  | "vscode"
-  | "extensible";
+export const howItWorksContent = {
+  label: "How it works",
+  title: "From one file to production SQL.",
+  steps: [
+    {
+      title: "Write the schema",
+      description:
+        "Entities, fields, keys, relations, indexes, and checks in one .yeti file.",
+      command: "schema.yeti",
+    },
+    {
+      title: "Generate the DDL",
+      description:
+        "Pick a database. Yeti emits the DDL for that target, including its quirks.",
+      command: "yeti generate schema.yeti --dialect postgres",
+    },
+    {
+      title: "Apply it",
+      description:
+        "Use psql, DbUp, Flyway, or your existing runner. Nothing ships to production.",
+      command: "psql -f schema.sql",
+    },
+  ],
+} as const;
+
+export type FeatureIconKey = "parser" | "postgres" | "vscode" | "extensible";
 
 export const featuresSectionContent = {
-  label: "Features",
-  titlePrefix: "Everything in the toolchain,",
-  titleEmphasis: "nothing you don't need",
+  label: "The toolchain",
+  titlePrefix: "A schema file,",
+  titleEmphasis: "and the tools to use it",
   items: [
     {
-      title: "Error-recovering parser",
+      title: "Plain text, not ORM config",
       description:
-        "The @yeti/parse package reads .yeti files and produces a fully typed AST with line and column tracking on every node. Make a syntax mistake and it keeps going, so you see every error at once instead of fixing them one at a time.",
+        "Entities, fields, keys, relations, indexes, and checks in one .yeti file. Readable in review, reviewable in a diff, and independent of your application code.",
       iconKey: "parser",
     },
     {
-      title: "Four SQL dialects",
+      title: "One file, four dialects",
       description:
-        "Write the schema once and generate PostgreSQL, MySQL, SQLite, or SQL Server DDL. Enums, keys, indexes, foreign keys, defaults, and notes are translated for each target.",
+        "Generate PostgreSQL, MySQL, SQLite, or SQL Server DDL from the same schema. Enums, keys, indexes, foreign keys, and defaults are translated for each target.",
       iconKey: "postgres",
     },
     {
-      title: "VS Code extension",
+      title: "Editor support that knows the schema",
       description:
-        "Autocomplete, hover docs, go to definition, rename symbol, and a Generate SQL command, all schema-aware. It only loads when a .yeti file is open.",
+        "Completion, hover, go-to-definition, rename, diagnostics, and formatting in VS Code or any LSP client. Syntax recovery keeps the rest of the file usable.",
       iconKey: "vscode",
     },
     {
-      title: "Extensible generators",
+      title: "The whole lifecycle in one CLI",
       description:
-        "Adding a new database target means implementing two interfaces: SQLDialect and TemplateProvider. The base generator handles the rest. MySQL, SQLite DDL, documentation generators all fit the same architecture.",
+        "Generate, validate, format, parse, diff, pull, and generate TypeScript or Zod. No runtime to deploy and no migration framework to adopt.",
       iconKey: "extensible",
     },
   ],
@@ -82,9 +104,9 @@ export type CellValue = "yes" | "no" | "partial" | "note";
 
 export const comparisonContent = {
   label: "Comparison",
-  titlePrefix: "How Yeti stacks up against",
-  titleEmphasis: "the alternatives",
-  yetiColumnSubtitle: "you are here",
+  titlePrefix: "Schema tooling,",
+  titleEmphasis: "not another ORM",
+  yetiColumnSubtitle: "the schema layer",
   tools: ["Yeti", "DBML", "Prisma", "Drizzle"],
   rows: [
     {
@@ -184,7 +206,8 @@ export const comparisonContent = {
     nativeSupport: "Native support",
     partialSupport: "Partial support",
     notAvailable: "Not available",
-    footnote: "Snapshot from public docs. Verify current support with each project.",
+    footnote:
+      "Snapshot from public docs. Verify current support with each project.",
   },
 } as const satisfies {
   label: string;
@@ -212,34 +235,34 @@ export const comparisonContent = {
 };
 
 export const testimonialsSectionContent = {
-  label: "What developers say",
-  titlePrefix: "The conversations that happen",
-  titleEmphasis: "every week",
-  titleSuffix: "in every engineering team.",
+  label: "The problem",
+  titlePrefix: "Your schema shouldn't live",
+  titleEmphasis: "inside your ORM",
+  titleSuffix: ".",
   items: [
     {
       quote:
-        "The ORM schema looked great until we had to do something the ORM didn't support. Then we were writing raw SQL anyway, but now we had two sources of truth for the database structure.",
-      boldParts: ["two sources of truth"],
-      name: "The moment",
-      title: "people start questioning their ORM choice",
-      avatarColors: "from-[#E1E5AC] to-[#C5CFD6]",
+        "A table definition in TypeScript or PSL is application code. The database becomes the dependency. When the ORM changes, the schema changes with it.",
+      boldParts: ["application code"],
+      name: "The schema is code",
+      title: "and code changes when the ORM does",
+      avatarColors: "",
     },
     {
       quote:
-        "I just want to write down what the database should look like, in a file, that I can read, that I can diff, that doesn't require me to remember which version of the ORM syntax I'm on.",
-      boldParts: ["that I can read", "that I can diff"],
-      name: "The reason",
-      title: "schema languages exist",
-      avatarColors: "from-[#DBE3E9] to-[#C5CFD6]",
+        "Different table builders, different types, different defaults. Moving from one database to another means rewriting the definition instead of regenerating SQL.",
+      boldParts: ["rewriting the definition"],
+      name: "Switching is a rewrite",
+      title: "the schema was never portable",
+      avatarColors: "",
     },
     {
       quote:
-        "Switching databases required rewriting the schema to use different table constructors. It wasn't a schema. It was just ORM config that happened to describe a database.",
-      boldParts: ["just ORM config"],
-      name: "On ORM-coupled schemas",
-      title: "a common realization",
-      avatarColors: "from-[#C5CFD6] to-[#E1E5AC]",
+        "Completion, go-to-definition, rename, and diagnostics are table stakes in code. For database schemas, they are usually an afterthought or a separate tool.",
+      boldParts: ["an afterthought"],
+      name: "The editor stops at syntax",
+      title: "schema-aware tooling is rare",
+      avatarColors: "",
     },
   ],
 } as const;
@@ -248,18 +271,17 @@ export const pricingSectionContent = {
   label: "Pricing",
   plan: {
     badge: "Open Source",
-    title: "Free. All of it.",
+    title: "Free. Open source. Yours.",
     description:
-      'Every package. The VS Code extension. The playground. MIT licensed. No account, no usage limits, no "community tier."',
-    ctaText: "Get Started",
+      "Every package, the CLI, the language server, and the VS Code extension. MIT licensed. No account, no seats, no paid tier.",
+    ctaText: "Get the code",
     ctaHref: siteLinks.github,
     features: [
-      "@yeti/parse and @yeti/validate",
-      "PostgreSQL, MySQL, SQLite, and SQL Server generators",
-      "CLI, introspection, and diffing",
-      "VS Code extension and language server",
-      "Playground and Monaco tokens",
-      "MIT licensed",
+      "Parser, validator, formatter, and four SQL generators",
+      "CLI for generate, validate, format, diff, and pull",
+      "Language server and VS Code extension",
+      "TypeScript interfaces and Zod schemas",
+      "MIT licensed, with no runtime to deploy",
     ],
   },
   support: {
@@ -272,7 +294,7 @@ export const pricingSectionContent = {
 export const faqSectionContent = {
   label: "FAQ",
   title: "Frequently Asked Questions",
-  description: "Everything you need to know about Yeti.",
+  description: "Short answers to the questions that come up before you try it.",
   items: [
     {
       question: "What databases does Yeti support?",
@@ -283,6 +305,11 @@ export const faqSectionContent = {
       question: "Is this an ORM?",
       answer:
         "No. Yeti handles schema definition only. It doesn't touch queries, models, or your application code. Use it with any ORM, with raw SQL, or on its own.",
+    },
+    {
+      question: "Why not just use Prisma or Drizzle?",
+      answer:
+        "Those are ORMs: they own the schema and the query layer. Yeti owns only the schema. Keep your ORM if you like it, or use raw SQL; Yeti generates the DDL and the types from one portable file.",
     },
     {
       question: "Does Yeti generate TypeScript types?",
@@ -320,13 +347,13 @@ export const footerContent = {
   titlePrefix: "Write it",
   titleEmphasis: "once.",
   description:
-    "Yeti is open source, MIT licensed, and built by one person. No accounts, no tiers, no lock-in, just a",
+    "Yeti is open source, MIT licensed, and built by one person. No accounts, no tiers, no lock-in — just a",
   primaryCta: { label: "Get started", href: siteLinks.github },
   secondaryCta: { label: "Get in touch", href: siteLinks.email },
   stats: [
     { value: "4", label: "Dialects" },
     { value: "MIT", label: "Licensed" },
-    { value: "100%", label: "Free" },
+    { value: "0", label: "Runtime" },
   ],
   copyright: "© 2026 Yeti. MIT licensed.",
   links: [
@@ -335,6 +362,7 @@ export const footerContent = {
     { name: "VS Code", href: siteLinks.vscode },
     { name: "Playground", href: "/playground" },
     { name: "Features", href: "#features" },
+    { name: "Why Yeti", href: "#why" },
     { name: "Pricing", href: "#pricing" },
     { name: "FAQ", href: "#faq" },
   ],

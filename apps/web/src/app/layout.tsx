@@ -2,15 +2,8 @@ import type { Metadata } from "next";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
-import { Instrument_Serif, Space_Grotesk } from "next/font/google";
+import { Space_Grotesk } from "next/font/google";
 import "./globals.css";
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: "normal",
-  variable: "--font-instrument-serif",
-});
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -19,9 +12,9 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Yeti - Write your schema once. In plain text.",
+  title: "Yeti - One schema file. Four databases.",
   description:
-    "Yeti is a schema definition language for databases. Describe what you want and it generates production-ready SQL. No ORM lock-in. No boilerplate.",
+    "Yeti is a plain-text schema language for PostgreSQL, MySQL, SQLite, and SQL Server. Generate production SQL, types, and diffs without an ORM or a runtime.",
   icons: {
     icon: [
       {
@@ -38,16 +31,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${instrumentSerif.variable} ${spaceGrotesk.variable} dark`}
-    >
+    <html lang="en" suppressHydrationWarning className={spaceGrotesk.variable}>
       <body className="font-sans antialiased selection:bg-foreground/12 selection:text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
-          forcedTheme="dark"
+          defaultTheme="light"
+          forcedTheme="light"
           enableSystem={false}
           disableTransitionOnChange
         >

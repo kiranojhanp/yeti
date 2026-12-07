@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -13,18 +14,24 @@ export default function Error({ error, reset }: ErrorProps) {
   }, [error]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6 px-6 text-center">
-      <h2 className="font-serif text-3xl">Something went wrong</h2>
-      <p className="text-muted-foreground text-sm max-w-sm">
-        An unexpected error occurred. Please try again or refresh the page.
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-surface-1 px-6 text-center text-foreground">
+      <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-ink-soft">
+        Something went wrong
       </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="px-4 py-2 text-sm rounded-md bg-foreground text-background hover:opacity-90 transition-opacity"
-      >
-        Try again
-      </button>
+      <h2 className="max-w-lg font-sans text-4xl leading-[0.98] tracking-tight sm:text-5xl">
+        The page hit an unexpected error.
+      </h2>
+      <p className="max-w-sm text-sm leading-relaxed text-ink-soft">
+        Try again, or go back to the homepage and continue from there.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button type="button" onClick={reset} className="btn-hero-primary">
+          Try again
+        </button>
+        <Link href="/" className="btn-hero-secondary">
+          Back to home
+        </Link>
+      </div>
     </div>
   );
 }

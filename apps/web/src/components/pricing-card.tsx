@@ -25,7 +25,7 @@ export function PricingCard({
       )}
 
       <div className="mb-8">
-        <h3 className="mb-2 font-serif text-3xl tracking-tight sm:text-4xl md:text-5xl">
+        <h3 className="mb-2 font-sans text-3xl tracking-tight sm:text-4xl md:text-5xl">
           {pricingSectionContent.plan.title}
         </h3>
         <p className="mb-6 text-sm leading-relaxed text-ink-soft">
