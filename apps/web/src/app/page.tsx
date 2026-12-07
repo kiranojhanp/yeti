@@ -52,7 +52,7 @@ export default function Page() {
               href={pricingSectionContent.support.ctaHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-line-soft bg-background/70 px-6 py-3 text-sm font-medium transition-all duration-300 hover:border-foreground/20 hover:bg-background"
+              className="inline-flex items-center gap-2 rounded-full border border-line-soft bg-background/70 px-6 py-3 text-sm font-medium transition-colors duration-300 hover:border-foreground/20 hover:bg-background"
             >
               {pricingSectionContent.support.ctaLabel}
             </a>

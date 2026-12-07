@@ -128,7 +128,7 @@ export function FeaturesSection() {
               className="reveal-up-init h-full"
               style={{ transitionDelay: `${index * 80}ms` }}
             >
-              <div tabIndex={0} className="feature-card group">
+              <div className="feature-card group">
                 <div className="feature-icon-badge">
                   {featureIcons[feature.iconKey]}
                 </div>
