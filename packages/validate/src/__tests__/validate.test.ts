@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser, analyzeRelations } from "@yeti/parse";
 import { validate } from "../index";
 
 function run(source: string) {
@@ -1645,5 +1645,40 @@ namespace app:
 `);
 
     expect(result).toContain("VALIDATE.RELATION_COLUMN");
+  });
+
+  it("accepts a precomputed relation index with identical diagnostics", () => {
+    const source = `
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor', <)
+
+  entity posts:
+    id: serial @pk
+    author: users @relation('PostAuthor', >)
+    tags: tags[]
+
+  entity tags:
+    id: serial @pk
+    posts: posts[]
+`;
+    const { ast } = new YetiParser(source).parse();
+    const baseline = validate(ast);
+    let calls = 0;
+    const withIndex = validate(ast, {
+      relationFields: (expanded) => {
+        calls += 1;
+        return new Map(
+          expanded.map((namespace) => [
+            namespace.name,
+            new Set(analyzeRelations(namespace).keys()),
+          ])
+        );
+      },
+    });
+
+    expect(calls).toBe(1);
+    expect(withIndex).toEqual(baseline);
   });
 });

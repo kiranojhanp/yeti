@@ -7,7 +7,19 @@ import {
   type Diagnostic,
 } from "../utils";
 
-export function validateReferences(ast: Namespace[]): Diagnostic[] {
+export interface ReferenceValidationOptions {
+  /**
+   * Pre-computed relation fields per namespace name. When supplied, the
+   * validator skips re-running `analyzeRelations` for every entity. This is
+   * the hook a WebAssembly (or otherwise cached) relation kernel plugs into.
+   */
+  relationFieldsByNamespace?: Map<string, Set<Field>>;
+}
+
+export function validateReferences(
+  ast: Namespace[],
+  options: ReferenceValidationOptions = {}
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const namespaces = new Map(ast.map((ns) => [ns.name, ns]));
 
@@ -82,7 +94,13 @@ export function validateReferences(ast: Namespace[]): Diagnostic[] {
         }
       }
 
-      validateCompositeReferences(ns, entity, namespaces, diagnostics);
+      validateCompositeReferences(
+        ns,
+        entity,
+        namespaces,
+        diagnostics,
+        options.relationFieldsByNamespace?.get(ns.name)
+      );
     }
   }
 
@@ -117,9 +135,10 @@ function validateCompositeReferences(
   ns: Namespace,
   entity: Entity,
   namespaces: Map<string, Namespace>,
-  diagnostics: Diagnostic[]
+  diagnostics: Diagnostic[],
+  providedRelations?: Set<Field>
 ): void {
-  const relations = analyzeRelations(ns);
+  const relations = providedRelations ?? analyzeRelations(ns);
 
   for (const fk of getCompositeForeignKeys(entity)) {
     const targetNamespaceName = fk.targetNamespace ?? ns.name;

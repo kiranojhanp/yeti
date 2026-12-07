@@ -1,4 +1,4 @@
-import type { Namespace } from "@yeti/parse";
+import type { Field, Namespace } from "@yeti/parse";
 import {
   expandManyToMany,
   expandPartials,
@@ -19,6 +19,13 @@ import type { Diagnostic } from "./utils";
 
 export interface ValidateOptions {
   knownTypes?: Iterable<string>;
+  /**
+   * Optional relation-index provider, called once with the fully expanded AST.
+   * It must return the set of relation fields keyed by namespace name.
+   * Supplying this skips the per-entity `analyzeRelations` pass inside
+   * reference validation (the dominant cost on large schemas).
+   */
+  relationFields?: (ast: Namespace[]) => Map<string, Set<Field>>;
 }
 
 export function validate(
@@ -30,6 +37,10 @@ export function validate(
   const withManyToMany = expandManyToMany(withRefs.ast);
   const expanded = resolveTypeAliases(withManyToMany.ast);
 
+  const referenceOptions = options.relationFields
+    ? { relationFieldsByNamespace: options.relationFields(expanded.ast) }
+    : undefined;
+
   return [
     ...withPartials.errors,
     ...withRefs.errors,
@@ -40,7 +51,7 @@ export function validate(
     ...validateTypes(expanded.ast, options.knownTypes),
     ...validateTypeDeclarations(expanded.ast),
     ...validateViews(expanded.ast),
-    ...validateReferences(expanded.ast),
+    ...validateReferences(expanded.ast, referenceOptions),
     ...validateRelations(expanded.ast),
     ...validateKeys(expanded.ast),
     ...validateLifecycle(expanded.ast),
