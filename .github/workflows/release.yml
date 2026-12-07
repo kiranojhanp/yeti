@@ -3,6 +3,9 @@ name: Release
 on:
   pull_request:
     types: [closed]
+  # Recovery path: publish the version currently on main, or retry a failed
+  # release. Normal releases still go through the release pull request.
+  workflow_dispatch:
 
 concurrency:
   group: release
@@ -14,22 +17,26 @@ permissions:
 jobs:
   publish:
     name: Tag and publish to npm
-    # Only run for merged release/* pull requests that originate from THIS
-    # repository. The same-repo check is what stops a fork from opening a PR
-    # with a release/* branch name and running this privileged workflow.
+    # For release pull requests: merged, same-repo, release/* branch, into main.
+    # The same-repo check is what stops a fork from opening a PR with a
+    # release/* branch name and running this privileged workflow.
+    # Manual dispatch is only allowed on main so it can retry a release.
     if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release/')
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.base.ref == 'main' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out merge commit
+      - name: Check out release commit
         uses: actions/checkout@v4
         with:
-          # The bumped package.json files live on the merge commit.
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # On a release PR merge, the bumped package.json files live on the
+          # merge commit. On manual dispatch, build the selected ref (main).
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.ref }}
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
