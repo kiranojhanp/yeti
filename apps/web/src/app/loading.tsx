@@ -1,7 +1,7 @@
 export default function Loading() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="w-6 h-6 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
+    <div className="flex min-h-screen items-center justify-center bg-surface-1">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-line-soft border-t-foreground" />
     </div>
   );
 }

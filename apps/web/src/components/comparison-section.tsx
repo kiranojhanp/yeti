@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { memo } from "react";
 import { CircleHelp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -266,37 +266,18 @@ function ComparisonBlurbPanel() {
 }
 
 export function ComparisonSection() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("reveal-up-visible");
-            entry.target.classList.remove("reveal-up-init");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.05 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section id="comparison" className="section-shell">
       <div className="section-inner">
-        <div ref={sectionRef} className="section-header reveal-up-init">
+        <div className="mb-10 max-w-2xl">
           <div className="section-label">
             <span className="section-label-text">
               {comparisonContent.label}
             </span>
           </div>
-          <h2 className="mb-4 font-serif text-3xl tracking-tight sm:text-4xl md:text-5xl">
+          <h2 className="font-serif text-3xl leading-[1.02] tracking-tight sm:text-4xl md:text-5xl">
             {comparisonContent.titlePrefix}{" "}
-            <em className="premium-gradient-comparison italic">
+            <em className="italic text-[#f4a261]">
               {comparisonContent.titleEmphasis}
             </em>
           </h2>

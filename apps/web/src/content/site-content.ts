@@ -16,7 +16,7 @@ export const navbarContent = {
   navLinks: [
     { label: "Features", href: "#features", id: "features" },
     { label: "Comparison", href: "#comparison", id: "comparison" },
-    { label: "Testimonials", href: "#testimonials", id: "testimonials" },
+    { label: "Why Yeti", href: "#why", id: "why" },
     { label: "Pricing", href: "#pricing", id: "pricing" },
     { label: "FAQ", href: "#faq", id: "faq" },
   ],
@@ -27,16 +27,17 @@ export const navbarContent = {
 } as const;
 
 export const heroContent = {
-  status: "v0.0.4 is out now",
+  status: "Open source · MIT",
   title: {
-    prefix: "Write your schema once.",
-    emphasis: "plain text.",
+    prefix: "One schema file.",
+    emphasis: "Four databases.",
   },
   description:
-    "Yeti is a schema language for databases. Describe entities, relationships, and constraints once, then generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server. No ORM lock-in, no boilerplate, just a",
+    "Yeti is a schema language for PostgreSQL, MySQL, SQLite, and SQL Server. Write entities, relationships, and constraints once, then generate plain SQL. No ORM, no runtime, no lock-in.",
+  fact: "v0.0.4 · CLI, language server, and VS Code extension",
   ctas: {
-    primary: { label: "Get started", href: siteLinks.github },
-    secondary: { label: "Install VS Code extension", href: siteLinks.vscode },
+    primary: { label: "Open the playground", href: "/playground" },
+    secondary: { label: "View on GitHub", href: siteLinks.github },
   },
 } as const;
 
@@ -212,10 +213,10 @@ export const comparisonContent = {
 };
 
 export const testimonialsSectionContent = {
-  label: "What developers say",
-  titlePrefix: "The conversations that happen",
-  titleEmphasis: "every week",
-  titleSuffix: "in every engineering team.",
+  label: "Why Yeti",
+  titlePrefix: "The case for",
+  titleEmphasis: "one schema file",
+  titleSuffix: ".",
   items: [
     {
       quote:

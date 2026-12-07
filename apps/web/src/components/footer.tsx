@@ -9,7 +9,7 @@ export function Footer() {
           <h2 className="mb-6 font-serif text-5xl leading-[0.95] tracking-tight sm:text-6xl md:text-8xl">
             {footerContent.titlePrefix}
             <br />
-            <em className="premium-gradient-footer italic">
+            <em className="italic text-[#f4a261]">
               {footerContent.titleEmphasis}
             </em>
           </h2>

@@ -61,9 +61,7 @@ export default function Page() {
       </section>
 
       <section id="faq" className="section-shell bg-surface-3 text-foreground">
-        <div className="mx-auto w-full max-w-4xl">
-          <PricingFAQ />
-        </div>
+        <PricingFAQ />
       </section>
 
       <Footer />

@@ -205,8 +205,8 @@ const yetiLines = rawYetiLines.map((line, index) => ({
 
 export function DashboardMockup() {
   return (
-    <div className="group relative">
-      <div className="rounded-2xl border border-foreground/15 bg-background/50 p-2 shadow-2xl backdrop-blur-xl transition duration-700 group-hover:scale-[1.01] md:rounded-[2rem] md:p-3">
+    <div className="relative">
+      <div className="rounded-2xl border border-line-soft bg-surface-2/60 p-1.5 md:rounded-3xl md:p-2">
         <div className="relative overflow-hidden rounded-xl border border-foreground/10 bg-background shadow-inner">
           <div className="flex items-center gap-2 border-b border-foreground/10 bg-card/40 px-3 py-2.5 md:px-4 md:py-3">
             <div className="flex gap-1.5">
