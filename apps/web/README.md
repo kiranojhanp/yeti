@@ -13,7 +13,7 @@
 | `src/content/site-content.ts` | Copy and links for the landing page                    |
 | `src/components`              | Landing page sections                                  |
 
-The playground uses the real `@yeti/parse`, `@yeti/validate`, and generator
+The playground uses the real `@yeti-org/parse`, `@yeti-org/validate`, and generator
 packages. It does not call a server. Monaco and its workers load from jsDelivr.
 
 ## Development

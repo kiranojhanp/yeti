@@ -6,7 +6,7 @@ import type {
   Field,
   Namespace,
   View,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import { addBackRelations, type ForeignKeyRelation } from "./relations";
 
 export interface PostgresQueryable {

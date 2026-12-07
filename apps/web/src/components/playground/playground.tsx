@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BeforeMount, Monaco, OnMount } from "@monaco-editor/react";
 import type { editor, Position } from "monaco-editor";
-import { formatSource } from "@yeti/format";
+import { formatSource } from "@yeti-org/format";
 import {
   YETI_ATTRIBUTES,
   YETI_KEYWORDS,
@@ -12,8 +12,8 @@ import {
   yetiLanguage,
   yetiLanguageConfiguration,
   yetiMonarchLanguage,
-} from "@yeti/monaco";
-import type { YetiError } from "@yeti/parse";
+} from "@yeti-org/monaco";
+import type { YetiError } from "@yeti-org/parse";
 import {
   CircleAlert,
   Check,

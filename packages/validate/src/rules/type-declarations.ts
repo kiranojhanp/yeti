@@ -1,5 +1,5 @@
-import { collectAliases, collectCompositeTypes } from "@yeti/parse";
-import type { Namespace, TypeDeclaration } from "@yeti/parse";
+import { collectAliases, collectCompositeTypes } from "@yeti-org/parse";
+import type { Namespace, TypeDeclaration } from "@yeti-org/parse";
 import { diagnostic, KNOWN_TYPES, type Diagnostic } from "../utils";
 
 /**

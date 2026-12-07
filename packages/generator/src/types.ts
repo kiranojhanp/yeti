@@ -1,4 +1,4 @@
-import type { Attribute } from "@yeti/parse";
+import type { Attribute } from "@yeti-org/parse";
 
 export interface SQLDialect {
   readonly name: string;

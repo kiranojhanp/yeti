@@ -1,0 +1,48 @@
+name: Deprecate legacy packages
+
+# One-off migration: the first Yeti releases were published unscoped as
+# yeti-parse, yeti-generator, and yeti-pg-generator. The project now publishes
+# under @yeti-org. Run this once from the Actions tab after this file is on main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deprecate:
+    name: Deprecate unscoped packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Configure npm auth
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::error::NPM_TOKEN secret is not set."
+            exit 1
+          fi
+          printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" >> "$HOME/.npmrc"
+
+      - name: Deprecate legacy packages
+        run: |
+          set -euo pipefail
+          npm deprecate "yeti-parse@*" \
+            "Moved to @yeti-org/parse. Install @yeti-org/parse instead."
+          npm deprecate "yeti-generator@*" \
+            "Moved to @yeti-org/generator. Install @yeti-org/generator instead."
+          npm deprecate "yeti-pg-generator@*" \
+            "Moved to @yeti-org/pg-generator. Install @yeti-org/pg-generator instead."
+
+      - name: Verify deprecation
+        run: |
+          set -euo pipefail
+          for pkg in yeti-parse yeti-generator yeti-pg-generator; do
+            message=$(npm view "$pkg" deprecated)
+            if [ -z "$message" ]; then
+              echo "::error::$pkg is not deprecated"
+              exit 1
+            fi
+            echo "$pkg: $message"
+          done

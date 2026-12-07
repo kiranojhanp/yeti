@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import { MSSQLDialect, MSSQLGenerator } from "../index";
 
 const schema = `namespace app:

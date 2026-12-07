@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
-import { YetiParser } from "@yeti/parse";
-import { PostgresGenerator } from "@yeti/pg-generator";
+import { YetiParser } from "@yeti-org/parse";
+import { PostgresGenerator } from "@yeti-org/pg-generator";
 
 export async function generateSql() {
   const editor = vscode.window.activeTextEditor;

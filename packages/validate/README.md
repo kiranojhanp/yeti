@@ -1,10 +1,10 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/validate.png" alt="@yeti/validate" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/validate.png" alt="@yeti-org/validate" width="100%" />
 
 Semantic validation for Yeti schemas.
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { validate } from "@yeti/validate";
+import { YetiParser } from "@yeti-org/parse";
+import { validate } from "@yeti-org/validate";
 
 const { ast } = new YetiParser(source).parse();
 const diagnostics = validate(ast);

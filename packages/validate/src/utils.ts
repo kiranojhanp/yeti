@@ -4,7 +4,7 @@ import type {
   Namespace,
   RelationInfo,
   YetiError,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 
 export interface Diagnostic extends YetiError {
   quickFix?: {

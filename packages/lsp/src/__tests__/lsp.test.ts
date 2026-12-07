@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DiagnosticSeverity } from "vscode-languageserver/node";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import { getCompletions } from "../completion";
 import { toLspDiagnostics } from "../diagnostics";
 import {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import Database from "better-sqlite3";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import { introspectPostgres } from "../postgres";
 import { introspectSQLite } from "../sqlite";
 import { introspectMySQL } from "../mysql";

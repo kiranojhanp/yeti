@@ -8,7 +8,7 @@ import type {
   Namespace,
   RelationInfo,
   View,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import {
   analyzeRelations,
   collectCompositeTypes,
@@ -22,7 +22,7 @@ import {
   resolveTypeAliases,
   splitAttributeParams,
   type CompositeForeignKey,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import { indexOptions, isAutoincrement } from "./constraint";
 import { validationChecks } from "./checks";
 

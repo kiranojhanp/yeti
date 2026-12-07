@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/cli.png" alt="@yeti/cli" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/cli.png" alt="@yeti-org/cli" width="100%" />
 
 Command-line interface for Yeti schemas.
 

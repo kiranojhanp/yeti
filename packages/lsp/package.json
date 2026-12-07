@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/lsp",
+  "name": "@yeti-org/lsp",
   "version": "0.0.4",
   "description": "Language server for Yeti schemas.",
   "license": "MIT",
@@ -40,17 +40,20 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@yeti/format": "*",
-    "@yeti/parse": "*",
-    "@yeti/validate": "*",
+    "@yeti-org/format": "workspace:*",
+    "@yeti-org/parse": "workspace:*",
+    "@yeti-org/validate": "workspace:*",
     "vscode-languageserver": "^9.0.1",
     "vscode-languageserver-textdocument": "^1.0.12"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^20.0.0",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/typescript-config": "workspace:*",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",
     "vitest": "^4.0.18"

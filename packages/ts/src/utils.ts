@@ -5,7 +5,7 @@ import type {
   Field,
   Namespace,
   TypeDeclaration,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import { applyValidation } from "./validation";
 
 const INTEGER_TYPES = new Set([

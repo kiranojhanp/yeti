@@ -13,7 +13,7 @@ git clone https://github.com/obarlik/banner-maker /tmp/banner-maker
 cd /tmp/banner-maker
 
 uvx --from /tmp/banner-maker banner-maker \
-  --title "@yeti/parse" \
+  --title "@yeti-org/parse" \
   --subtitle "Schema text to a typed AST." \
   --icon /path/to/yeti/apps/web/public/icon.png \
   --bg "#0f172a:#312e81:diagonal" \
@@ -53,7 +53,7 @@ Package READMEs use absolute raw GitHub URLs:
 ```md
 <img
   src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/parse.png"
-  alt="@yeti/parse"
+  alt="@yeti-org/parse"
   width="100%"
 />
 ```

@@ -1,11 +1,11 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/diff.png" alt="@yeti/diff" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/diff.png" alt="@yeti-org/diff" width="100%" />
 
 Schema diffing for Yeti. Produces PostgreSQL and SQLite `ALTER` statements
 suitable for a DbUp-style migration runner.
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { diffPostgres, diffSQLite } from "@yeti/diff";
+import { YetiParser } from "@yeti-org/parse";
+import { diffPostgres, diffSQLite } from "@yeti-org/diff";
 
 const oldAst = new YetiParser(oldSource).parse().ast;
 const newAst = new YetiParser(newSource).parse().ast;

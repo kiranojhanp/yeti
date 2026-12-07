@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/monaco",
+  "name": "@yeti-org/monaco",
   "version": "0.0.4",
   "description": "Monaco language definition for Yeti schemas.",
   "license": "MIT",
@@ -38,9 +38,12 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "devDependencies": {
     "@types/bun": "latest",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/typescript-config": "workspace:*",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",
     "vitest": "^4.0.18"

@@ -1,16 +1,20 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/generator.png" alt="@yeti/generator" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/generator.png" alt="@yeti-org/generator" width="100%" />
 
 The base class behind every SQL dialect. It walks the AST and leaves the
 database-specific syntax to a `SQLDialect` and a `TemplateProvider`.
 
 Part of the [Yeti](../../README.md) ecosystem. Most users want a concrete
-generator such as [`@yeti/pg-generator`](../pg-generator) instead.
+generator such as [`@yeti-org/pg-generator`](../pg-generator) instead.
 
 ## Usage
 
 ```ts
-import { BaseSQLGenerator } from "@yeti/generator";
-import type { SQLDialect, TemplateProvider, FKParams } from "@yeti/generator";
+import { BaseSQLGenerator } from "@yeti-org/generator";
+import type {
+  SQLDialect,
+  TemplateProvider,
+  FKParams,
+} from "@yeti-org/generator";
 
 class MyDialect implements SQLDialect {
   readonly name = "My Database";
@@ -71,7 +75,7 @@ class MyGenerator extends BaseSQLGenerator {
 const sql = new MyGenerator().generateSQL(ast);
 ```
 
-See [`@yeti/pg-generator`](../pg-generator) for a complete implementation with
+See [`@yeti-org/pg-generator`](../pg-generator) for a complete implementation with
 enums, arrays, comments, and defaults.
 
 ## What the base class handles
@@ -107,9 +111,9 @@ enums, arrays, comments, and defaults.
 
 ## Related packages
 
-- [`@yeti/pg-generator`](../pg-generator)
-- [`@yeti/mysql-generator`](../mysql-generator)
-- [`@yeti/sqlite-generator`](../sqlite-generator)
-- [`@yeti/mssql-generator`](../mssql-generator)
+- [`@yeti-org/pg-generator`](../pg-generator)
+- [`@yeti-org/mysql-generator`](../mysql-generator)
+- [`@yeti-org/sqlite-generator`](../sqlite-generator)
+- [`@yeti-org/mssql-generator`](../mssql-generator)
 - [Architecture: generation](../../docs/architecture.md#generation)
 - [Documentation index](../../docs/README.md)

@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/monaco.png" alt="@yeti/monaco" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/monaco.png" alt="@yeti-org/monaco" width="100%" />
 
 Dependency-free Monaco language definitions for Yeti schemas.
 
@@ -8,7 +8,7 @@ import {
   yetiLanguage,
   yetiLanguageConfiguration,
   yetiMonarchLanguage,
-} from "@yeti/monaco";
+} from "@yeti-org/monaco";
 
 monaco.languages.register(yetiLanguage);
 monaco.languages.setMonarchTokensProvider(yetiLanguage.id, yetiMonarchLanguage);

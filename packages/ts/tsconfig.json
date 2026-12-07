@@ -1,5 +1,5 @@
 {
-  "extends": "@yeti/typescript-config/base.json",
+  "extends": "@yeti-org/typescript-config/base.json",
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",

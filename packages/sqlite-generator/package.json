@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/sqlite-generator",
+  "name": "@yeti-org/sqlite-generator",
   "version": "0.0.4",
   "description": "SQLite SQL generator for Yeti schemas.",
   "license": "MIT",
@@ -39,14 +39,17 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@yeti/generator": "*"
+    "@yeti-org/generator": "workspace:*"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
     "@types/bun": "latest",
-    "@yeti/parse": "*",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/parse": "workspace:*",
+    "@yeti-org/typescript-config": "workspace:*",
     "better-sqlite3": "^11.8.1",
     "tsup": "^8.3.5",
     "vitest": "^4.0.18"

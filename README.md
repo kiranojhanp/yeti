@@ -249,7 +249,7 @@ Fields are nullable by default. `!`, `@not_null`, and primary-key membership mak
 
 - **VS Code extension.** Diagnostics, completion, hover, go-to-definition, rename, document symbols, and formatting. [Install from the Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin).
 - **Language server.** `bun run yeti lsp` starts the server on stdio for any LSP client.
-- **Monaco.** `@yeti/monaco` exports Monarch tokens and language configuration for the [playground](https://kiranojhanp.github.io/yeti/playground/) or your own editor.
+- **Monaco.** `@yeti-org/monaco` exports Monarch tokens and language configuration for the [playground](https://kiranojhanp.github.io/yeti/playground/) or your own editor.
 
 See [Editor setup](docs/editor.md).
 

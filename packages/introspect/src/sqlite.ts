@@ -1,4 +1,4 @@
-import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import type { Attribute, Entity, Field, Namespace } from "@yeti-org/parse";
 import { addBackRelations, type ForeignKeyRelation } from "./relations";
 
 export interface SQLiteQueryable {

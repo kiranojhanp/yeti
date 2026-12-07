@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/parse.png" alt="@yeti/parse" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/parse.png" alt="@yeti-org/parse" width="100%" />
 
 Turn `.yeti` schema text into a typed AST. The parser keeps going after a
 syntax error and reports every error with a line and column.
@@ -9,7 +9,7 @@ published to npm yet; build from a source checkout.
 ## Usage
 
 ```ts
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 
 const source = `
 namespace app:
@@ -72,7 +72,7 @@ several errors at once instead of stopping at the first one.
 Comments are tokenized separately and attached to the AST after parsing:
 
 ```ts
-import { YetiLexer } from "@yeti/parse";
+import { YetiLexer } from "@yeti-org/parse";
 
 const { tokens, groups, errors } = YetiLexer.tokenize(source);
 ```
@@ -88,7 +88,7 @@ extension and language server use the higher-level parser.
 
 ## Related packages
 
-- [`@yeti/validate`](../validate) — semantic checks
-- [`@yeti/format`](../format) — canonical formatting
-- [`@yeti/generator`](../generator) — SQL generation
+- [`@yeti-org/validate`](../validate) — semantic checks
+- [`@yeti-org/format`](../format) — canonical formatting
+- [`@yeti-org/generator`](../generator) — SQL generation
 - [Documentation index](../../docs/README.md)

@@ -1,5 +1,5 @@
-import type { Namespace } from "@yeti/parse";
-import { analyzeRelations, expandPartials } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
+import { analyzeRelations, expandPartials } from "@yeti-org/parse";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,

@@ -68,7 +68,7 @@ Then open `packages/vscode-plugin` in VS Code and press `F5` to launch the
 Extension Development Host. The build produces `dist/extension.js` and
 `dist/server.js`; both are required.
 
-See [`@yeti/lsp`](../lsp) for the server and [Editor setup](../../docs/editor.md)
+See [`@yeti-org/lsp`](../lsp) for the server and [Editor setup](../../docs/editor.md)
 for the other editor integrations.
 
 ## License

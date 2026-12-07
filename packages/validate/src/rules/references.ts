@@ -1,5 +1,5 @@
-import type { Entity, Field, Namespace } from "@yeti/parse";
-import { analyzeRelations, getCompositeForeignKeys } from "@yeti/parse";
+import type { Entity, Field, Namespace } from "@yeti-org/parse";
+import { analyzeRelations, getCompositeForeignKeys } from "@yeti-org/parse";
 import {
   diagnostic,
   normalizeReferentialAction,

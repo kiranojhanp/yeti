@@ -4,6 +4,7 @@
     "": {
       "name": "yeti-ecosystem",
       "devDependencies": {
+        "bumpp": "^12.3.0",
         "prettier": "^3.2.5",
         "turbo": "^2.3.3",
         "typescript": "5.5.4",
@@ -15,15 +16,15 @@
       "version": "0.1.0",
       "dependencies": {
         "@monaco-editor/react": "^4.7.0",
-        "@yeti/format": "workspace:*",
-        "@yeti/monaco": "workspace:*",
-        "@yeti/mssql-generator": "workspace:*",
-        "@yeti/mysql-generator": "workspace:*",
-        "@yeti/parse": "workspace:*",
-        "@yeti/pg-generator": "workspace:*",
-        "@yeti/sqlite-generator": "workspace:*",
-        "@yeti/ts": "workspace:*",
-        "@yeti/validate": "workspace:*",
+        "@yeti-org/format": "workspace:*",
+        "@yeti-org/monaco": "workspace:*",
+        "@yeti-org/mssql-generator": "workspace:*",
+        "@yeti-org/mysql-generator": "workspace:*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/pg-generator": "workspace:*",
+        "@yeti-org/sqlite-generator": "workspace:*",
+        "@yeti-org/ts": "workspace:*",
+        "@yeti-org/validate": "workspace:*",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "lucide-react": "^0.575.0",
@@ -51,25 +52,25 @@
       },
     },
     "packages/cli": {
-      "name": "@yeti/cli",
+      "name": "@yeti-org/cli",
       "version": "0.0.4",
       "bin": {
         "yeti": "./dist/index.js",
       },
       "dependencies": {
-        "@yeti/diff": "*",
-        "@yeti/format": "*",
-        "@yeti/introspect": "*",
-        "@yeti/lsp": "*",
-        "@yeti/mssql-generator": "*",
-        "@yeti/mysql-generator": "*",
-        "@yeti/parse": "*",
-        "@yeti/pg-generator": "*",
-        "@yeti/plugins": "*",
-        "@yeti/project": "*",
-        "@yeti/sqlite-generator": "*",
-        "@yeti/ts": "*",
-        "@yeti/validate": "*",
+        "@yeti-org/diff": "workspace:*",
+        "@yeti-org/format": "workspace:*",
+        "@yeti-org/introspect": "workspace:*",
+        "@yeti-org/lsp": "workspace:*",
+        "@yeti-org/mssql-generator": "workspace:*",
+        "@yeti-org/mysql-generator": "workspace:*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/pg-generator": "workspace:*",
+        "@yeti-org/plugins": "workspace:*",
+        "@yeti-org/project": "workspace:*",
+        "@yeti-org/sqlite-generator": "workspace:*",
+        "@yeti-org/ts": "workspace:*",
+        "@yeti-org/validate": "workspace:*",
         "better-sqlite3": "^11.8.1",
         "commander": "^12.1.0",
         "mssql": "^11.0.1",
@@ -81,26 +82,26 @@
         "@types/bun": "latest",
         "@types/mssql": "^9.1.5",
         "@types/pg": "^8.11.10",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/diff": {
-      "name": "@yeti/diff",
+      "name": "@yeti-org/diff",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/generator": "*",
-        "@yeti/parse": "*",
-        "@yeti/pg-generator": "*",
-        "@yeti/sqlite-generator": "*",
+        "@yeti-org/generator": "workspace:*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/pg-generator": "workspace:*",
+        "@yeti-org/sqlite-generator": "workspace:*",
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.6.1",
         "@types/better-sqlite3": "^7.6.12",
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "better-sqlite3": "^11.8.1",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
@@ -108,28 +109,28 @@
       },
     },
     "packages/format": {
-      "name": "@yeti/format",
+      "name": "@yeti-org/format",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/generator": {
-      "name": "@yeti/generator",
+      "name": "@yeti-org/generator",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "vitest": "^4.0.18",
       },
@@ -138,16 +139,16 @@
       },
     },
     "packages/introspect": {
-      "name": "@yeti/introspect",
+      "name": "@yeti-org/introspect",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.6.1",
         "@types/better-sqlite3": "^7.6.12",
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "better-sqlite3": "^11.8.1",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
@@ -155,48 +156,48 @@
       },
     },
     "packages/lsp": {
-      "name": "@yeti/lsp",
+      "name": "@yeti-org/lsp",
       "version": "0.0.4",
       "bin": {
         "yeti-lsp": "./dist/bin.js",
       },
       "dependencies": {
-        "@yeti/format": "*",
-        "@yeti/parse": "*",
-        "@yeti/validate": "*",
+        "@yeti-org/format": "workspace:*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/validate": "workspace:*",
         "vscode-languageserver": "^9.0.1",
         "vscode-languageserver-textdocument": "^1.0.12",
       },
       "devDependencies": {
         "@types/bun": "latest",
         "@types/node": "^20.0.0",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/monaco": {
-      "name": "@yeti/monaco",
+      "name": "@yeti-org/monaco",
       "version": "0.0.4",
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/mssql-generator": {
-      "name": "@yeti/mssql-generator",
+      "name": "@yeti-org/mssql-generator",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/generator": "*",
+        "@yeti-org/generator": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/parse": "*",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "vitest": "^4.0.18",
       },
@@ -205,15 +206,15 @@
       },
     },
     "packages/mysql-generator": {
-      "name": "@yeti/mysql-generator",
+      "name": "@yeti-org/mysql-generator",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/generator": "*",
+        "@yeti-org/generator": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/parse": "*",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "vitest": "^4.0.18",
       },
@@ -222,7 +223,7 @@
       },
     },
     "packages/parse": {
-      "name": "@yeti/parse",
+      "name": "@yeti-org/parse",
       "version": "0.0.4",
       "dependencies": {
         "chevrotain": "^11.1.1",
@@ -230,23 +231,23 @@
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "workspace:*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.6",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/pg-generator": {
-      "name": "@yeti/pg-generator",
+      "name": "@yeti-org/pg-generator",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/generator": "*",
+        "@yeti-org/generator": "workspace:*",
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.6.1",
         "@types/bun": "latest",
-        "@yeti/parse": "*",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "vitest": "^4.0.18",
       },
@@ -255,44 +256,44 @@
       },
     },
     "packages/plugins": {
-      "name": "@yeti/plugins",
+      "name": "@yeti-org/plugins",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/project": {
-      "name": "@yeti/project",
+      "name": "@yeti-org/project",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/sqlite-generator": {
-      "name": "@yeti/sqlite-generator",
+      "name": "@yeti-org/sqlite-generator",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/generator": "*",
+        "@yeti-org/generator": "workspace:*",
       },
       "devDependencies": {
         "@types/better-sqlite3": "^7.6.12",
         "@types/bun": "latest",
-        "@yeti/parse": "*",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/typescript-config": "workspace:*",
         "better-sqlite3": "^11.8.1",
         "tsup": "^8.3.5",
         "vitest": "^4.0.18",
@@ -302,32 +303,32 @@
       },
     },
     "packages/ts": {
-      "name": "@yeti/ts",
+      "name": "@yeti-org/ts",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
       },
     },
     "packages/typescript-config": {
-      "name": "@yeti/typescript-config",
+      "name": "@yeti-org/typescript-config",
       "version": "0.0.4",
     },
     "packages/validate": {
-      "name": "@yeti/validate",
+      "name": "@yeti-org/validate",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/parse": "*",
+        "@yeti-org/parse": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "@yeti/typescript-config": "*",
+        "@yeti-org/typescript-config": "workspace:*",
         "tsup": "^8.3.5",
         "typescript": "^5.5.4",
         "vitest": "^4.0.18",
@@ -337,10 +338,10 @@
       "name": "yeti-vscode-plugin",
       "version": "0.0.4",
       "dependencies": {
-        "@yeti/generator": "workspace:*",
-        "@yeti/lsp": "workspace:*",
-        "@yeti/parse": "workspace:*",
-        "@yeti/pg-generator": "workspace:*",
+        "@yeti-org/generator": "workspace:*",
+        "@yeti-org/lsp": "workspace:*",
+        "@yeti-org/parse": "workspace:*",
+        "@yeti-org/pg-generator": "workspace:*",
         "vscode-languageclient": "^9.0.1",
       },
       "devDependencies": {
@@ -684,6 +685,8 @@
 
     "@open-draft/until": ["@open-draft/until@2.1.0", "", {}, "sha512-U69T3ItWHvLwGg5eJ0n3I62nWuE6ilHlmz7zM0npLBRvPRd7e6NYmg54vvRtP5mZG7kZqZCFVdsTWo7BPtBujg=="],
 
+    "@quansync/fs": ["@quansync/fs@1.1.0", "", { "dependencies": { "quansync": "^1.0.0" } }, "sha512-qAPG/t3HqML1TlN7sY/pTbEjzFVAKsMjNNMGheyDosro+kT4iw2KCUoHcVdmliwWjorm4elZbgNQyU2eD97eDg=="],
+
     "@radix-ui/number": ["@radix-ui/number@1.1.1", "", {}, "sha512-MkKCwxlXTgz6CFoJx3pCwn07GKp36+aZyu/u2Ln2VrA5DcdyCZkASEDBTd8x5whTQQL5CiYf4prXKLcgQdv29g=="],
 
     "@radix-ui/primitive": ["@radix-ui/primitive@1.1.3", "", {}, "sha512-JTF99U/6XIjCBo0wqkU5sK10glYe27MRRsfwoiq5zzOEZLHU3A3KCMa5X/azekYRCJ0HlwI0crAXS/5dEHTzDg=="],
@@ -1010,39 +1013,39 @@
 
     "@vscode/diff": ["@vscode/diff@0.0.2-145", "", {}, "sha512-atPcmNrAU4B8OsbrmqYlHbZREt//m8z52o400YA8uuvq3Be5wnmIhLoLqhMum7Jv7kRC0FE+m3WAUbaZF681wg=="],
 
-    "@yeti/cli": ["@yeti/cli@workspace:packages/cli"],
+    "@yeti-org/cli": ["@yeti-org/cli@workspace:packages/cli"],
 
-    "@yeti/diff": ["@yeti/diff@workspace:packages/diff"],
+    "@yeti-org/diff": ["@yeti-org/diff@workspace:packages/diff"],
 
-    "@yeti/format": ["@yeti/format@workspace:packages/format"],
+    "@yeti-org/format": ["@yeti-org/format@workspace:packages/format"],
 
-    "@yeti/generator": ["@yeti/generator@workspace:packages/generator"],
+    "@yeti-org/generator": ["@yeti-org/generator@workspace:packages/generator"],
 
-    "@yeti/introspect": ["@yeti/introspect@workspace:packages/introspect"],
+    "@yeti-org/introspect": ["@yeti-org/introspect@workspace:packages/introspect"],
 
-    "@yeti/lsp": ["@yeti/lsp@workspace:packages/lsp"],
+    "@yeti-org/lsp": ["@yeti-org/lsp@workspace:packages/lsp"],
 
-    "@yeti/monaco": ["@yeti/monaco@workspace:packages/monaco"],
+    "@yeti-org/monaco": ["@yeti-org/monaco@workspace:packages/monaco"],
 
-    "@yeti/mssql-generator": ["@yeti/mssql-generator@workspace:packages/mssql-generator"],
+    "@yeti-org/mssql-generator": ["@yeti-org/mssql-generator@workspace:packages/mssql-generator"],
 
-    "@yeti/mysql-generator": ["@yeti/mysql-generator@workspace:packages/mysql-generator"],
+    "@yeti-org/mysql-generator": ["@yeti-org/mysql-generator@workspace:packages/mysql-generator"],
 
-    "@yeti/parse": ["@yeti/parse@workspace:packages/parse"],
+    "@yeti-org/parse": ["@yeti-org/parse@workspace:packages/parse"],
 
-    "@yeti/pg-generator": ["@yeti/pg-generator@workspace:packages/pg-generator"],
+    "@yeti-org/pg-generator": ["@yeti-org/pg-generator@workspace:packages/pg-generator"],
 
-    "@yeti/plugins": ["@yeti/plugins@workspace:packages/plugins"],
+    "@yeti-org/plugins": ["@yeti-org/plugins@workspace:packages/plugins"],
 
-    "@yeti/project": ["@yeti/project@workspace:packages/project"],
+    "@yeti-org/project": ["@yeti-org/project@workspace:packages/project"],
 
-    "@yeti/sqlite-generator": ["@yeti/sqlite-generator@workspace:packages/sqlite-generator"],
+    "@yeti-org/sqlite-generator": ["@yeti-org/sqlite-generator@workspace:packages/sqlite-generator"],
 
-    "@yeti/ts": ["@yeti/ts@workspace:packages/ts"],
+    "@yeti-org/ts": ["@yeti-org/ts@workspace:packages/ts"],
 
-    "@yeti/typescript-config": ["@yeti/typescript-config@workspace:packages/typescript-config"],
+    "@yeti-org/typescript-config": ["@yeti-org/typescript-config@workspace:packages/typescript-config"],
 
-    "@yeti/validate": ["@yeti/validate@workspace:packages/validate"],
+    "@yeti-org/validate": ["@yeti-org/validate@workspace:packages/validate"],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 
@@ -1067,6 +1070,8 @@
     "any-promise": ["any-promise@1.3.0", "", {}, "sha512-7UvmKalWRt1wgjL1RrGxoSJW/0QZFIegpeGvZG9kjp8vrRu55XTHbwnqq2GpXm9uLbcuhxm3IqX9OB4MZR1b2A=="],
 
     "argparse": ["argparse@2.0.1", "", {}, "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="],
+
+    "args-tokenizer": ["args-tokenizer@0.3.0", "", {}, "sha512-xXAd7G2Mll5W8uo37GETpQ2VrE84M181Z7ugHFGQnJZ50M2mbOv0osSZ9VsSgPfJQ+LVG0prSi0th+ELMsno7Q=="],
 
     "aria-hidden": ["aria-hidden@1.2.6", "", { "dependencies": { "tslib": "^2.0.0" } }, "sha512-ik3ZgC9dY/lYVVM++OISsaYDeg1tb0VtP5uL3ouh1koGOaUMDPpbFIei4JkFimWUFPn90sbMNMXQAIVOlnYKJA=="],
 
@@ -1128,6 +1133,8 @@
 
     "buffer-equal-constant-time": ["buffer-equal-constant-time@1.0.1", "", {}, "sha512-zRpUiDwd/xk6ADqPMATG8vc9VPrkck7T07OIx0gnjmJAnHnTVXNQG3vfvWNuiZIkwu9KrKdA1iJKfsfTVxE6NA=="],
 
+    "bumpp": ["bumpp@12.3.0", "", { "dependencies": { "args-tokenizer": "^0.3.0", "cac": "^7.0.0", "jsonc-parser": "^3.3.1", "package-manager-detector": "^1.8.0", "tinyexec": "^1.3.0", "tinyglobby": "^0.2.17", "unconfig": "^7.5.0", "verkit": "^0.4.0", "yaml": "^2.9.0" }, "bin": { "bumpp": "bin/bumpp.mjs" } }, "sha512-YgW09sgbIGQmAD/Jk7FEGP0tm0PeDz+Zgk+IAk+MOHhb/98pj/l3CgkxSjd7C1O99JPxTNwS+bPOTNaHuNh6lQ=="],
+
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "bundle-name": ["bundle-name@4.1.0", "", { "dependencies": { "run-applescript": "^7.0.0" } }, "sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q=="],
@@ -1136,7 +1143,7 @@
 
     "bytes": ["bytes@3.1.2", "", {}, "sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg=="],
 
-    "cac": ["cac@6.7.14", "", {}, "sha512-b6Ilus+c3RrdDk+JhLKUAQfzzgLEPy6wcXqS7f/xe1EETvsDP6GORG7SFuOs6cID5YkqchW/LXZbX5bc8j7ZcQ=="],
+    "cac": ["cac@7.1.1", "", {}, "sha512-8zc+h51HxpodKsA7L4PpBNd+9qlrfuUcyUDE5a793BJfN4NZgwk7v9NmrY3ptZ+Sk0+ToigxSzkb47AsEgyizw=="],
 
     "call-bind": ["call-bind@1.0.8", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.0", "es-define-property": "^1.0.0", "get-intrinsic": "^1.2.4", "set-function-length": "^1.2.2" } }, "sha512-oKlSFMcMwpUg2ednkhQ454wfWiU/ul3CkJe/PEHcTKuiX6RpbehUiFMXu13HalGZxfUwCQzZG747YXBn1im9ww=="],
 
@@ -1237,6 +1244,8 @@
     "define-lazy-prop": ["define-lazy-prop@3.0.0", "", {}, "sha512-N+MeXYoqr3pOgn8xfyRPREN7gHakLYjhsHhWGT3fWAiL4IkAt0iDw14QiiEm2bE30c5XX5q0FtAA3CK5f9/BUg=="],
 
     "define-properties": ["define-properties@1.2.1", "", { "dependencies": { "define-data-property": "^1.0.1", "has-property-descriptors": "^1.0.0", "object-keys": "^1.1.1" } }, "sha512-8QmQKqEASLd5nx0U1B1okLElbUuuttJ/AnYmRXbbbGDWh6uS208EjD4Xqq/I9wK7u0v6O08XhTWnt5XtEbR6Dg=="],
+
+    "defu": ["defu@6.1.7", "", {}, "sha512-7z22QmUWiQ/2d0KkdYmANbRUVABpZ9SNYyH5vx6PZ+nE5bcC0l7uFvEfHlyld/HcGBFTL536ClDt3DEcSlEJAQ=="],
 
     "depd": ["depd@2.0.0", "", {}, "sha512-g7nH6P6dyDioJogAAGprGpCtVImJhpPk/roCzdb3fIh61/s/nPsfR6onyMwkCAR/OlC3yBC0lESvUoQEAssIrw=="],
 
@@ -1618,6 +1627,8 @@
 
     "json5": ["json5@2.2.3", "", { "bin": { "json5": "lib/cli.js" } }, "sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg=="],
 
+    "jsonc-parser": ["jsonc-parser@3.3.1", "", {}, "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ=="],
+
     "jsonfile": ["jsonfile@6.2.0", "", { "dependencies": { "universalify": "^2.0.0" }, "optionalDependencies": { "graceful-fs": "^4.1.6" } }, "sha512-FGuPw30AdOIUTRMC2OMRtQV+jkVj2cfPqSeWXv1NEAJ1qZ5zb1X6z1mFhbfOB/iy3ssJCD+3KuZ8r8C3uVFlAg=="],
 
     "jsonwebtoken": ["jsonwebtoken@9.0.3", "", { "dependencies": { "jws": "^4.0.1", "lodash.includes": "^4.3.0", "lodash.isboolean": "^3.0.3", "lodash.isinteger": "^4.0.4", "lodash.isnumber": "^3.0.3", "lodash.isplainobject": "^4.0.6", "lodash.isstring": "^4.0.1", "lodash.once": "^4.0.0", "ms": "^2.1.1", "semver": "^7.5.4" } }, "sha512-MT/xP0CrubFRNLNKvxJ2BYfy53Zkm++5bX9dtuPbqAeQpTVe0MQTFhao8+Cp//EmJp244xt6Drw/GVEGCUj40g=="],
@@ -1816,7 +1827,7 @@
 
     "p-locate": ["p-locate@5.0.0", "", { "dependencies": { "p-limit": "^3.0.2" } }, "sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw=="],
 
-    "package-manager-detector": ["package-manager-detector@1.6.0", "", {}, "sha512-61A5ThoTiDG/C8s8UMZwSorAGwMJ0ERVGj2OjoW5pAalsNOg15+iQiPzrLJ4jhZ1HJzmC2PIHT2oEiH3R5fzNA=="],
+    "package-manager-detector": ["package-manager-detector@1.10.0", "", {}, "sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ=="],
 
     "parent-module": ["parent-module@1.0.1", "", { "dependencies": { "callsites": "^3.0.0" } }, "sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g=="],
 
@@ -1903,6 +1914,8 @@
     "punycode": ["punycode@2.3.1", "", {}, "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="],
 
     "qs": ["qs@6.15.0", "", { "dependencies": { "side-channel": "^1.1.0" } }, "sha512-mAZTtNCeetKMH+pSjrb76NAM8V9a05I9aBZOHztWy/UqcJdQYNsf59vrRKWnojAT9Y+GbIvoTBC++CPHqpDBhQ=="],
+
+    "quansync": ["quansync@1.0.0", "", {}, "sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA=="],
 
     "queue-microtask": ["queue-microtask@1.2.3", "", {}, "sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A=="],
 
@@ -2100,9 +2113,9 @@
 
     "tinybench": ["tinybench@2.9.0", "", {}, "sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg=="],
 
-    "tinyexec": ["tinyexec@1.0.2", "", {}, "sha512-W/KYk+NFhkmsYpuHq5JykngiOCnxeVL8v8dFnqxSD8qEEdRfXk1SDM6JzNqcERbcGYj9tMrDQBYV9cjgnunFIg=="],
+    "tinyexec": ["tinyexec@1.5.1", "", {}, "sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw=="],
 
-    "tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
+    "tinyglobby": ["tinyglobby@0.2.17", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g=="],
 
     "tinyrainbow": ["tinyrainbow@3.0.3", "", {}, "sha512-PSkbLUoxOFRzJYjjxHJt9xro7D+iilgMX/C9lawzVuYiIdcihh9DXmVibBe8lmcFrRi/VzlPjBxbN7rH24q8/Q=="],
 
@@ -2170,6 +2183,10 @@
 
     "unbox-primitive": ["unbox-primitive@1.1.0", "", { "dependencies": { "call-bound": "^1.0.3", "has-bigints": "^1.0.2", "has-symbols": "^1.1.0", "which-boxed-primitive": "^1.1.1" } }, "sha512-nWJ91DjeOkej/TA8pXQ3myruKpKEYgqvpw9lz4OPHj/NWFNluYrjbz9j01CJ8yKQd2g4jFoOkINCTW2I5LEEyw=="],
 
+    "unconfig": ["unconfig@7.5.0", "", { "dependencies": { "@quansync/fs": "^1.0.0", "defu": "^6.1.4", "jiti": "^2.6.1", "quansync": "^1.0.0", "unconfig-core": "7.5.0" } }, "sha512-oi8Qy2JV4D3UQ0PsopR28CzdQ3S/5A1zwsUwp/rosSbfhJ5z7b90bIyTwi/F7hCLD4SGcZVjDzd4XoUQcEanvA=="],
+
+    "unconfig-core": ["unconfig-core@7.5.0", "", { "dependencies": { "@quansync/fs": "^1.0.0", "quansync": "^1.0.0" } }, "sha512-Su3FauozOGP44ZmKdHy2oE6LPjk51M/TRRjHv2HNCWiDvfvCoxC2lno6jevMA91MYAdCdwP05QnWdWpSbncX/w=="],
+
     "undici-types": ["undici-types@6.21.0", "", {}, "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
 
     "unicorn-magic": ["unicorn-magic@0.3.0", "", {}, "sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA=="],
@@ -2197,6 +2214,8 @@
     "validate-npm-package-name": ["validate-npm-package-name@7.0.2", "", {}, "sha512-hVDIBwsRruT73PbK7uP5ebUt+ezEtCmzZz3F59BSr2F6OVFnJ/6h8liuvdLrQ88Xmnk6/+xGGuq+pG9WwTuy3A=="],
 
     "vary": ["vary@1.1.2", "", {}, "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg=="],
+
+    "verkit": ["verkit@0.4.1", "", {}, "sha512-mMVzj0TXExtVdlDEq+Mzp0eyOuyznNpFobNM3uAqe3HVm/Ps2c+u17BligMkZjZCA6EiXpoon8iRTer3iu40SQ=="],
 
     "vite": ["vite@7.3.1", "", { "dependencies": { "esbuild": "^0.27.0", "fdir": "^6.5.0", "picomatch": "^4.0.3", "postcss": "^8.5.6", "rollup": "^4.43.0", "tinyglobby": "^0.2.15" }, "optionalDependencies": { "fsevents": "~2.3.3" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "jiti": ">=1.21.0", "less": "^4.0.0", "lightningcss": "^1.21.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "jiti", "less", "lightningcss", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-w+N7Hifpc3gRjZ63vYBXA56dvvRlNWRczTdmCBBa+CotUzAPf5b7YMdMR/8CQoeYE5LX3W4wj6RYTgonm1b9DA=="],
 
@@ -2244,6 +2263,8 @@
 
     "yallist": ["yallist@3.1.1", "", {}, "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g=="],
 
+    "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
+
     "yargs": ["yargs@17.7.2", "", { "dependencies": { "cliui": "^8.0.1", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "require-directory": "^2.1.1", "string-width": "^4.2.3", "y18n": "^5.0.5", "yargs-parser": "^21.1.1" } }, "sha512-7dSzzRQ++CKnNI/krKnYRV7JKKPUXMEh61soaHKg9mrWEhzFWhFnxPxGl+69cD1Ou63C13NUPCnmIcrvqCuM6w=="],
 
     "yargs-parser": ["yargs-parser@21.1.1", "", {}, "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="],
@@ -2261,6 +2282,10 @@
     "zod-to-json-schema": ["zod-to-json-schema@3.25.1", "", { "peerDependencies": { "zod": "^3.25 || ^4" } }, "sha512-pM/SU9d3YAggzi6MtR4h7ruuQlqKtad8e9S0fmxcMi+ueAK5Korys/aWcV9LIIHTVbj01NdzxcnXSN+O74ZIVA=="],
 
     "zod-validation-error": ["zod-validation-error@4.0.2", "", { "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" } }, "sha512-Q6/nZLe6jxuU80qb/4uJ4t5v2VEZ44lzQjPDhYJNztRQ4wyWc6VF3D3Kb/fAuPetZQnhS3hnajCf9CsWesghLQ=="],
+
+    "@antfu/ni/package-manager-detector": ["package-manager-detector@1.6.0", "", {}, "sha512-61A5ThoTiDG/C8s8UMZwSorAGwMJ0ERVGj2OjoW5pAalsNOg15+iQiPzrLJ4jhZ1HJzmC2PIHT2oEiH3R5fzNA=="],
+
+    "@antfu/ni/tinyexec": ["tinyexec@1.0.2", "", {}, "sha512-W/KYk+NFhkmsYpuHq5JykngiOCnxeVL8v8dFnqxSD8qEEdRfXk1SDM6JzNqcERbcGYj9tMrDQBYV9cjgnunFIg=="],
 
     "@babel/core/semver": ["semver@6.3.1", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA=="],
 
@@ -2302,6 +2327,8 @@
 
     "@typescript-eslint/typescript-estree/minimatch": ["minimatch@9.0.6", "", { "dependencies": { "brace-expansion": "^5.0.2" } }, "sha512-kQAVowdR33euIqeA0+VZTDqU+qo1IeVY+hrKYtZMio3Pg0P0vuh/kwRylLUddJhB6pf3q/botcOvRtx4IN1wqQ=="],
 
+    "@typescript-eslint/typescript-estree/tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
+
     "@typescript-eslint/visitor-keys/eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
 
     "ajv-formats/ajv": ["ajv@8.18.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-PlXPeEWMXMZ7sPYOHqmDyCJzcfNrUr3fGNKtezX14ykXOEIvyK81d+qydx89KY5O71FKMPaQ2vBfBFI5NHR63A=="],
@@ -2315,6 +2342,8 @@
     "cliui/wrap-ansi": ["wrap-ansi@7.0.0", "", { "dependencies": { "ansi-styles": "^4.0.0", "string-width": "^4.1.0", "strip-ansi": "^6.0.0" } }, "sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q=="],
 
     "eslint-import-resolver-node/debug": ["debug@3.2.7", "", { "dependencies": { "ms": "^2.1.1" } }, "sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ=="],
+
+    "eslint-import-resolver-typescript/tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
 
     "eslint-module-utils/debug": ["debug@3.2.7", "", { "dependencies": { "ms": "^2.1.1" } }, "sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ=="],
 
@@ -2370,13 +2399,27 @@
 
     "sucrase/commander": ["commander@4.1.1", "", {}, "sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA=="],
 
+    "sucrase/tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
+
     "tar-stream/bl": ["bl@4.1.0", "", { "dependencies": { "buffer": "^5.5.0", "inherits": "^2.0.4", "readable-stream": "^3.4.0" } }, "sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w=="],
 
     "tar-stream/readable-stream": ["readable-stream@3.6.2", "", { "dependencies": { "inherits": "^2.0.3", "string_decoder": "^1.1.1", "util-deprecate": "^1.0.1" } }, "sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA=="],
 
     "tedious/iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
 
+    "tinyglobby/picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
+
+    "tsup/cac": ["cac@6.7.14", "", {}, "sha512-b6Ilus+c3RrdDk+JhLKUAQfzzgLEPy6wcXqS7f/xe1EETvsDP6GORG7SFuOs6cID5YkqchW/LXZbX5bc8j7ZcQ=="],
+
     "tsup/tinyexec": ["tinyexec@0.3.2", "", {}, "sha512-KQQR9yN7R5+OSwaK0XQoj22pwHoTlgYqmUscPYoknOoWCWfj/5/ABTMRi69FrKU5ffPVh5QcFikpWJI/P1ocHA=="],
+
+    "tsup/tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
+
+    "vite/tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
+
+    "vitest/tinyexec": ["tinyexec@1.0.2", "", {}, "sha512-W/KYk+NFhkmsYpuHq5JykngiOCnxeVL8v8dFnqxSD8qEEdRfXk1SDM6JzNqcERbcGYj9tMrDQBYV9cjgnunFIg=="],
+
+    "vitest/tinyglobby": ["tinyglobby@0.2.15", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.3" } }, "sha512-j2Zq4NyQYG5XMST4cbs02Ak8iJUdxRM0XI5QyxXuZOzKOINmWurp3smXu3y5wDcJrptwpSjgXHzIQxR0omXljQ=="],
 
     "vscode-languageclient/minimatch": ["minimatch@5.1.9", "", { "dependencies": { "brace-expansion": "^2.0.1" } }, "sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw=="],
 

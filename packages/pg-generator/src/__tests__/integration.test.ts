@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import { PostgresGenerator } from "../index";
 
 const schema = `namespace app:

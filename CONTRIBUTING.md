@@ -126,13 +126,32 @@ thread.
 
 ## Release
 
-The packages are pre-1.0 and not published to npm yet. When they are, the
-release flow is:
+Releases go through a pull request so `main` stays protected and CI owns the
+npm publish.
 
-1. Update the version in `package.json` files.
-2. Update `README.md` and the guides for any behavior changes.
-3. Run the full checks.
-4. Tag the release with `bun run release`.
+1. Make sure `main` is up to date and the working tree is clean.
+2. Run `bun run release`. This runs `bumpp` with the pull-request flow from
+   `bump.config.ts`: it bumps the root and every workspace package to the same
+   version, updates `bun.lock`, commits `chore: release v<version>`, pushes a
+   `release/v<version>` branch, and opens a pull request against `main`.
+3. Review the release PR (CI still runs the full lint, type, test, and build
+   checks) and merge it.
 
-`bun run release` uses `bumpp` to bump versions, commit, tag, and push. Do not
-publish from a dirty working tree.
+Merging triggers `.github/workflows/release.yml`, which:
+
+- builds the publishable packages,
+- publishes the public `@yeti-org/*` packages to npm in dependency order,
+- creates and pushes the `v<version>` tag,
+- opens a GitHub release with generated notes.
+
+Publishing needs an `NPM_TOKEN` repository secret: an npm automation token with
+publish access to the `@yeti-org` scope. Packages declare
+`publishConfig.access: "public"`; private packages such as
+`@yeti-org/typescript-config` and the VS Code extension are not published to npm.
+The workflow skips versions that already exist, so it is safe to re-run.
+
+The first Yeti packages were published unscoped as `yeti-parse`,
+`yeti-generator`, and `yeti-pg-generator`. They are deprecated in favour of the
+`@yeti-org` packages by the one-off `Deprecate legacy packages` workflow
+(`.github/workflows/deprecate-legacy.yml`). Once it is on `main`, run it from the
+Actions tab or with `gh workflow run deprecate-legacy.yml`.

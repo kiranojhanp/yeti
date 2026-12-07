@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import Database from "better-sqlite3";
-import { YetiParser } from "@yeti/parse";
-import { SQLiteGenerator } from "@yeti/sqlite-generator";
+import { YetiParser } from "@yeti-org/parse";
+import { SQLiteGenerator } from "@yeti-org/sqlite-generator";
 import { diffSQLite } from "../index";
 
 function ast(source: string) {

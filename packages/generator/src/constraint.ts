@@ -1,5 +1,5 @@
-import { splitAttributeParams } from "@yeti/parse";
-import type { Attribute } from "@yeti/parse";
+import { splitAttributeParams } from "@yeti-org/parse";
+import type { Attribute } from "@yeti-org/parse";
 import type { IndexOptions } from "./types";
 
 export function constraintName(attr: Attribute): string | undefined {

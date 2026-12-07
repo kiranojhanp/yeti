@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { PostgresGenerator } from "../index";
-import type { Namespace } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
 
 describe("Identifier Quoting", () => {
   const generator = new PostgresGenerator();

@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/parse",
+  "name": "@yeti-org/parse",
   "version": "0.0.4",
   "description": "Yeti schema parser: reads .yeti files and produces a typed AST.",
   "license": "MIT",
@@ -38,13 +38,16 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "chevrotain": "^11.1.1",
     "ip-regex": "4.3.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "@yeti/typescript-config": "workspace:*",
+    "@yeti-org/typescript-config": "workspace:*",
     "tsup": "^8.3.6",
     "typescript": "^5.5.4",
     "vitest": "^4.0.18"

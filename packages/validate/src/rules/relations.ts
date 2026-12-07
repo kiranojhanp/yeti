@@ -1,9 +1,9 @@
-import type { Entity, Field, Namespace } from "@yeti/parse";
+import type { Entity, Field, Namespace } from "@yeti-org/parse";
 import {
   analyzeRelations,
   getEntityAttributes,
   type RelationInfo,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import {
   diagnostic,
   type Diagnostic,

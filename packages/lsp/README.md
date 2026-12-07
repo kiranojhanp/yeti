@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/lsp.png" alt="@yeti/lsp" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/lsp.png" alt="@yeti-org/lsp" width="100%" />
 
 Language server for Yeti schemas.
 
@@ -9,7 +9,7 @@ yeti-lsp
 The server speaks LSP over stdio and provides:
 
 - Diagnostics from the parser and semantic validator
-- Document formatting via `@yeti/format`
+- Document formatting via `@yeti-org/format`
 - Completion for keywords, types, attributes, enums, entities, and FK targets
 - Hover information for symbols
 - Go-to-definition

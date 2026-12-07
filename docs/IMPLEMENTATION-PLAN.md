@@ -12,20 +12,20 @@ shippable, includes tests, and leaves the repo in a working state.
   quoted identifiers, defensive visitor, located/coded errors, URL defaults)
   complete with tests. Phase 2.1–2.4 (cross-namespace FKs, enum/type fixes,
   `@index`, referential actions) complete with tests. Phase 3.1–3.3
-  (`@yeti/cli`, `@yeti/sqlite-generator`, PostgreSQL/SQLite integration tests)
+  (`@yeti-org/cli`, `@yeti-org/sqlite-generator`, PostgreSQL/SQLite integration tests)
   complete with tests. Phase 4 (semantic validator, CLI integration, VS Code
   diagnostics) complete with tests. Phase 5 core language features (type
   arguments, arrays, nullability, composite constraints, `@map`, `@note`)
   complete with tests. Phase 6 (PostgreSQL schema diff, CLI `diff`,
   destructive gating, PGlite integration) complete with tests. Phase 7 includes
-  TypeScript/Zod generation (`@yeti/ts`, `yeti types`), database introspection
-  for PostgreSQL, SQLite, MySQL, and SQL Server (`@yeti/introspect`, `yeti
-  pull`), PostgreSQL and SQLite schema diffing (`@yeti/diff`, `yeti diff`),
-  multi-file imports (`@yeti/project`), the formatter (`@yeti/format`, `yeti
-  format`), the language server (`@yeti/lsp`, `yeti lsp`), MySQL/SQL Server
-  generators, typed attribute params, the plugin API (`@yeti/plugins`,
+  TypeScript/Zod generation (`@yeti-org/ts`, `yeti types`), database introspection
+  for PostgreSQL, SQLite, MySQL, and SQL Server (`@yeti-org/introspect`, `yeti
+  pull`), PostgreSQL and SQLite schema diffing (`@yeti-org/diff`, `yeti diff`),
+  multi-file imports (`@yeti-org/project`), the formatter (`@yeti-org/format`, `yeti
+  format`), the language server (`@yeti-org/lsp`, `yeti lsp`), MySQL/SQL Server
+  generators, typed attribute params, the plugin API (`@yeti-org/plugins`,
   `--plugin`), VS Code LSP-client adoption, Monaco tokens
-  (`@yeti/monaco`), and the browser playground at `/playground`.
+  (`@yeti-org/monaco`), and the browser playground at `/playground`.
 
 ---
 
@@ -33,20 +33,20 @@ shippable, includes tests, and leaves the repo in a working state.
 
 **Goal:** packages are actually installable and CI is meaningful.
 
-- [ ] Add `"files": ["dist"]` to `@yeti/parse`, `@yeti/generator`,
-      `@yeti/pg-generator` (npm currently excludes `dist` because `.gitignore`
+- [ ] Add `"files": ["dist"]` to `@yeti-org/parse`, `@yeti-org/generator`,
+      `@yeti-org/pg-generator` (npm currently excludes `dist` because `.gitignore`
       ignores it, and includes `src/`, tests, and configs instead).
 - [ ] Add `prepack` (or `prepare`) script that runs `tsup` so `dist` always
       exists before packing.
 - [ ] Add root `LICENSE` (MIT) and `"license": "MIT"` to every package.
 - [ ] Add `description`, `repository`, `engines`, `keywords` to every package.
-- [ ] Move `@yeti/parse` from `devDependencies` to `dependencies` in
-      `@yeti/generator` (its `.d.ts` imports `@yeti/parse` types).
-- [ ] Move `@yeti/generator` from `devDependencies` to `dependencies` in
-      `@yeti/pg-generator` (same reason).
+- [ ] Move `@yeti-org/parse` from `devDependencies` to `dependencies` in
+      `@yeti-org/generator` (its `.d.ts` imports `@yeti-org/parse` types).
+- [ ] Move `@yeti-org/generator` from `devDependencies` to `dependencies` in
+      `@yeti-org/pg-generator` (same reason).
 - [ ] Bundle the VS Code extension with esbuild/tsup (`noExternal` for the
-      `@yeti/*` packages), or set `vsce.dependencies: true`. Today the compiled
-      extension contains bare `require("@yeti/parse")` calls while
+      `@yeti-org/*` packages), or set `vsce.dependencies: true`. Today the compiled
+      extension contains bare `require("@yeti-org/parse")` calls while
       `vsce.dependencies` is `false`, so the VSIX cannot load.
 - [ ] Add a `build` script to `vscode-plugin` so `turbo run build` covers it.
 - [ ] Change `packages/parse` test script from `vitest` to `vitest run`.
@@ -170,7 +170,7 @@ tests cover each dialect.
 
 **Goal:** usable outside VS Code and directly consumable by DbUp-style runners.
 
-### 3.1 `@yeti/cli` (M)
+### 3.1 `@yeti-org/cli` (M)
 
 - [ ] New `packages/cli` with `bin: { yeti: "./dist/index.js" }`.
 - [ ] Commands:
@@ -184,7 +184,7 @@ tests cover each dialect.
       errors). Follow Prisma's CLI style guide for streams and `--json`.
 - [ ] Tests with temp directories and fixture schemas.
 
-### 3.2 `@yeti/sqlite-generator` (M)
+### 3.2 `@yeti-org/sqlite-generator` (M)
 
 - [ ] Implement `SQLDialect` + `TemplateProvider` for SQLite.
 - [ ] SQLite specifics: no schemas (prefix or ignore namespace), enums as
@@ -206,7 +206,7 @@ script that applies cleanly; SQLite output works end-to-end.
 
 **Goal:** semantic errors are caught before SQL generation.
 
-- [ ] New `@yeti/validate` package with rule functions:
+- [ ] New `@yeti-org/validate` package with rule functions:
       duplicate namespaces/entities/fields/enums, unknown types, unknown
       attributes, missing FK targets, unresolved enum references, empty enums,
       duplicate enum values, missing primary key (warning), invalid defaults.
@@ -268,16 +268,16 @@ dependency.
       Server → `.yeti` (modeled on DBML `db2dbml` and Prisma `db pull`).
 - [x] **Formatter:** comment-preserving canonical output (modeled on ZenStack's
       formatter).
-- [x] **LSP:** language features in `@yeti/lsp`; the VS Code extension now
+- [x] **LSP:** language features in `@yeti-org/lsp`; the VS Code extension now
       starts the bundled server through `vscode-languageclient`.
-- [x] **TypeScript/Zod generation:** `@yeti/ts` / `yeti types` from the AST.
+- [x] **TypeScript/Zod generation:** `@yeti-org/ts` / `yeti types` from the AST.
 - [x] **More dialects:** MySQL, MSSQL generators and introspectors (DBML has
       exporters for both).
 - [x] **Plugin API:** generator/validator plugin interface (ZenStack-style).
 - [x] **SQLite diff:** table/column/index migrations with rebuild diagnostics
       for changes SQLite cannot alter in place.
 - [x] **JSON/AST export + Monaco tokens** for editor/playground consumers
-      (`yeti parse --json`, `yeti pull --json`, `@yeti/monaco`, `/playground`).
+      (`yeti parse --json`, `yeti pull --json`, `@yeti-org/monaco`, `/playground`).
 
 ---
 

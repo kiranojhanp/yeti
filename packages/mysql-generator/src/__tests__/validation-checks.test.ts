@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { IPV4_PATTERN, WHITESPACE_PATTERN, YetiParser } from "@yeti/parse";
+import { IPV4_PATTERN, WHITESPACE_PATTERN, YetiParser } from "@yeti-org/parse";
 import { MySQLGenerator } from "../index";
 
 function sql(source: string) {

@@ -1,4 +1,4 @@
-import type { Namespace, YetiError } from "@yeti/parse";
+import type { Namespace, YetiError } from "@yeti-org/parse";
 
 export interface PluginContext {
   dialect?: string;

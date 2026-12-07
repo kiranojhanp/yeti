@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Attribute, Entity, Field, Namespace } from "@yeti/parse";
+import type { Attribute, Entity, Field, Namespace } from "@yeti-org/parse";
 import { PostgresGenerator } from "../index";
 
 function field(

@@ -10,10 +10,10 @@ import {
   type WorkspaceEdit,
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { formatSource } from "@yeti/format";
-import { YetiParser } from "@yeti/parse";
-import type { Namespace } from "@yeti/parse";
-import { validate } from "@yeti/validate";
+import { formatSource } from "@yeti-org/format";
+import { YetiParser } from "@yeti-org/parse";
+import type { Namespace } from "@yeti-org/parse";
+import { validate } from "@yeti-org/validate";
 import { getCompletions } from "./completion";
 import { toLspDiagnostics } from "./diagnostics";
 import {

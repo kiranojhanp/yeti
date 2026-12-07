@@ -1,4 +1,4 @@
-import { applyAstPlugins, applyGeneratePlugins } from "@yeti/plugins";
+import { applyAstPlugins, applyGeneratePlugins } from "@yeti-org/plugins";
 import {
   collectDiagnostics,
   hasErrors,

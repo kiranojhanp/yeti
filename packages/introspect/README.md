@@ -1,10 +1,10 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/introspect.png" alt="@yeti/introspect" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/introspect.png" alt="@yeti-org/introspect" width="100%" />
 
 Introspect PostgreSQL, SQLite, MySQL, and SQL Server databases into Yeti
 schemas.
 
 ```ts
-import { introspectPostgres, renderSchema } from "@yeti/introspect";
+import { introspectPostgres, renderSchema } from "@yeti-org/introspect";
 
 const ast = await introspectPostgres(client, { schemas: ["app"] });
 const source = renderSchema(ast);

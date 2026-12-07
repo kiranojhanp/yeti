@@ -4,7 +4,7 @@ import type {
   CompositeFKParams,
   IndexColumn,
   IndexOptions,
-} from "@yeti/generator";
+} from "@yeti-org/generator";
 
 const INDEX_TYPES = new Set(["btree", "hash"]);
 

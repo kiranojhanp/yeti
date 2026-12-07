@@ -25,26 +25,26 @@ tool, start with [Getting started](getting-started.md) or the
 
 The repo is a Bun workspace with `apps/*` and `packages/*`.
 
-| Package                  | Responsibility                                       |
-| ------------------------ | ---------------------------------------------------- |
-| `@yeti/parse`            | Lexer, CST parser, AST, comments, source locations   |
-| `@yeti/validate`         | Semantic checks on the AST                           |
-| `@yeti/generator`        | `BaseSQLGenerator`, `SQLDialect`, `TemplateProvider` |
-| `@yeti/pg-generator`     | PostgreSQL dialect and templates                     |
-| `@yeti/mysql-generator`  | MySQL dialect and templates                          |
-| `@yeti/sqlite-generator` | SQLite dialect and templates                         |
-| `@yeti/mssql-generator`  | SQL Server dialect and templates                     |
-| `@yeti/project`          | Multi-file import resolution                         |
-| `@yeti/format`           | Comment-preserving formatter                         |
-| `@yeti/introspect`       | Database catalogs to AST                             |
-| `@yeti/diff`             | PostgreSQL and SQLite schema diffing                 |
-| `@yeti/ts`               | TypeScript and Zod generation                        |
-| `@yeti/plugins`          | Plugin hooks and composition                         |
-| `@yeti/lsp`              | Language server                                      |
-| `@yeti/monaco`           | Monarch tokens and language configuration            |
-| `@yeti/cli`              | The `yeti` command                                   |
-| `yeti-vscode-plugin`     | VS Code extension                                    |
-| `apps/web`               | Marketing site and playground                        |
+| Package                      | Responsibility                                       |
+| ---------------------------- | ---------------------------------------------------- |
+| `@yeti-org/parse`            | Lexer, CST parser, AST, comments, source locations   |
+| `@yeti-org/validate`         | Semantic checks on the AST                           |
+| `@yeti-org/generator`        | `BaseSQLGenerator`, `SQLDialect`, `TemplateProvider` |
+| `@yeti-org/pg-generator`     | PostgreSQL dialect and templates                     |
+| `@yeti-org/mysql-generator`  | MySQL dialect and templates                          |
+| `@yeti-org/sqlite-generator` | SQLite dialect and templates                         |
+| `@yeti-org/mssql-generator`  | SQL Server dialect and templates                     |
+| `@yeti-org/project`          | Multi-file import resolution                         |
+| `@yeti-org/format`           | Comment-preserving formatter                         |
+| `@yeti-org/introspect`       | Database catalogs to AST                             |
+| `@yeti-org/diff`             | PostgreSQL and SQLite schema diffing                 |
+| `@yeti-org/ts`               | TypeScript and Zod generation                        |
+| `@yeti-org/plugins`          | Plugin hooks and composition                         |
+| `@yeti-org/lsp`              | Language server                                      |
+| `@yeti-org/monaco`           | Monarch tokens and language configuration            |
+| `@yeti-org/cli`              | The `yeti` command                                   |
+| `yeti-vscode-plugin`         | VS Code extension                                    |
+| `apps/web`                   | Marketing site and playground                        |
 
 `packages/typescript-config` holds the shared `tsconfig` base. It is internal.
 
@@ -54,18 +54,18 @@ The repo is a Bun workspace with `apps/*` and `packages/*`.
 entry file
    |
    v
-@yeti/project  ->  @yeti/parse  ->  AST
+@yeti-org/project  ->  @yeti-org/parse  ->  AST
                                       |
                                       v
-                              @yeti/validate
+                              @yeti-org/validate
                                       |
                                       v
-                              @yeti/plugins (transform + validate)
+                              @yeti-org/plugins (transform + validate)
                                       |
                      +----------------+----------------+
                      |                |                |
                      v                v                v
-                  generators        @yeti/diff      @yeti/ts
+                  generators        @yeti-org/diff      @yeti-org/ts
                      |                |                |
                      v                v                v
                     SQL          migration SQL    types / Zod
@@ -76,7 +76,7 @@ you can use any stage on its own.
 
 ## Parsing
 
-`@yeti/parse` uses [Chevrotain](https://chevrotain.io/). The lexer produces
+`@yeti-org/parse` uses [Chevrotain](https://chevrotain.io/). The lexer produces
 tokens with source locations. The CST parser uses error recovery so one syntax
 mistake does not hide the rest of the file. The visitor turns the CST into a
 typed AST:
@@ -118,7 +118,7 @@ using their line numbers.
 
 ## Validation
 
-`@yeti/validate` walks the AST and returns diagnostics with `code`, `severity`,
+`@yeti-org/validate` walks the AST and returns diagnostics with `code`, `severity`,
 `message`, and `loc`. It checks duplicates, types, attributes, foreign keys,
 referential actions, composite constraints, nullability conflicts, empty enums,
 and primary-key rules. Unknown types are warnings so native database types pass.
@@ -169,13 +169,13 @@ class SQLiteGenerator extends BaseSQLGenerator {
 
 ## Multi-file projects
 
-`@yeti/project` loads an entry file, resolves `use * from './base'` and
+`@yeti-org/project` loads an entry file, resolves `use * from './base'` and
 `import './base'`, merges namespaces, and reports missing files and cycles as
 `PROJECT.*` diagnostics. All CLI commands accept the entry file.
 
 ## Plugins
 
-`@yeti/plugins` exposes `definePlugin`, `applyAstPlugins`, and
+`@yeti-org/plugins` exposes `definePlugin`, `applyAstPlugins`, and
 `applyGeneratePlugins`. Plugins run in order. `applyAstPlugins` returns the
 transformed AST and any plugin diagnostics; `applyGeneratePlugins` returns the
 final SQL. The CLI loads plugin modules with dynamic `import`, resolving relative
@@ -186,7 +186,7 @@ one small object, named hooks, deterministic order.
 
 ## Introspection
 
-`@yeti/introspect` is driver-agnostic. Each introspector accepts a small
+`@yeti-org/introspect` is driver-agnostic. Each introspector accepts a small
 interface instead of a concrete client:
 
 | Introspector         | Accepts                              | Used by          |
@@ -201,7 +201,7 @@ share helpers in `build.ts` for keys, indexes, and notes.
 
 ## Diffing
 
-`@yeti/diff` has one differ per dialect:
+`@yeti-org/diff` has one differ per dialect:
 
 - `diffPostgres` emits in-place `ALTER` statements and diagnostics for enum
   changes that cannot be done in place.
@@ -214,9 +214,9 @@ The differ never applies SQL.
 
 ## Editor tooling
 
-`@yeti/lsp` wraps the parser, validator, formatter, and symbol index in a
+`@yeti-org/lsp` wraps the parser, validator, formatter, and symbol index in a
 `vscode-languageserver` connection. The VS Code extension starts a bundled
-server through `vscode-languageclient`. `@yeti/monaco` exports plain Monarch
+server through `vscode-languageclient`. `@yeti-org/monaco` exports plain Monarch
 tokens and language configuration; the playground registers them at runtime.
 
 ## Tests
@@ -249,8 +249,13 @@ files. `turbo` runs `build`, `test`, `check-types`, and `lint` across the
 workspace. The CLI bundles its entry point; the VS Code extension bundles both
 the client and the language server so the VSIX has no runtime `node_modules`.
 
-The packages are pre-1.0 and not on npm yet. The release script is
-`bun run release`, which uses `bumpp` to bump versions, commit, tag, and push.
+The packages publish from GitHub Actions when a release pull request is merged.
+Run `bun run release` to bump every workspace version, commit, push a
+`release/v<version>` branch, and open the pull request (`bump.config.ts` enables
+bumpp's pull-request flow). Merging it runs
+`.github/workflows/release.yml`, which builds the packages, publishes the public
+`@yeti-org/*` packages to npm, creates the `v<version>` tag, and opens the GitHub
+release. See `CONTRIBUTING.md` for the full flow.
 
 ## Adding a dialect
 

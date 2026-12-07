@@ -71,10 +71,10 @@
   },
   "icon": "images/logo.webp",
   "dependencies": {
-    "@yeti/generator": "workspace:*",
-    "@yeti/lsp": "workspace:*",
-    "@yeti/parse": "workspace:*",
-    "@yeti/pg-generator": "workspace:*",
+    "@yeti-org/generator": "workspace:*",
+    "@yeti-org/lsp": "workspace:*",
+    "@yeti-org/parse": "workspace:*",
+    "@yeti-org/pg-generator": "workspace:*",
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {

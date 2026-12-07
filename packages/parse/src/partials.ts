@@ -15,7 +15,7 @@ import type {
  * expanded AST.
  *
  * Returns a new AST. Diagnostics cover unknown partials and include cycles;
- * duplicate fields after expansion are reported by `@yeti/validate`.
+ * duplicate fields after expansion are reported by `@yeti-org/validate`.
  */
 export function expandPartials(ast: Namespace[]): {
   ast: Namespace[];

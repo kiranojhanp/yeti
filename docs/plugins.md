@@ -36,7 +36,7 @@ type checking:
 
 ```js
 // timestamps.mjs
-import { definePlugin } from "@yeti/plugins";
+import { definePlugin } from "@yeti-org/plugins";
 
 export default definePlugin({
   name: "timestamps",
@@ -208,13 +208,13 @@ the same composition model as DBML output plugins and Prisma extensions.
 ## Use plugins from code
 
 ```ts
-import { YetiParser } from "@yeti/parse";
+import { YetiParser } from "@yeti-org/parse";
 import {
   applyAstPlugins,
   applyGeneratePlugins,
   definePlugin,
-} from "@yeti/plugins";
-import { PostgresGenerator } from "@yeti/pg-generator";
+} from "@yeti-org/plugins";
+import { PostgresGenerator } from "@yeti-org/pg-generator";
 
 const plugin = definePlugin({
   name: "timestamps",

@@ -5,7 +5,7 @@ import type {
   Field,
   Namespace,
   RelationInfo,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import {
   analyzeRelations,
   expandManyToMany,
@@ -14,13 +14,13 @@ import {
   getEnumPhysicalValues,
   parseIndexColumns,
   splitAttributeParams,
-} from "@yeti/parse";
-import { indexOptions, type IndexColumn } from "@yeti/generator";
+} from "@yeti-org/parse";
+import { indexOptions, type IndexColumn } from "@yeti-org/generator";
 import {
   PostgresDialect,
   PostgresGenerator,
   PostgresTemplates,
-} from "@yeti/pg-generator";
+} from "@yeti-org/pg-generator";
 
 export interface DiffStatement {
   sql: string;

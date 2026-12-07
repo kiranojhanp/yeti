@@ -1,10 +1,10 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/ts.png" alt="@yeti/ts" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/ts.png" alt="@yeti-org/ts" width="100%" />
 
 Generate TypeScript types and Zod schemas from Yeti schemas.
 
 ```ts
-import { YetiParser } from "@yeti/parse";
-import { generateTypes, generateZod } from "@yeti/ts";
+import { YetiParser } from "@yeti-org/parse";
+import { generateTypes, generateZod } from "@yeti-org/ts";
 
 const { ast } = new YetiParser(source).parse();
 

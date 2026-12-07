@@ -1,9 +1,9 @@
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/format.png" alt="@yeti/format" width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/format.png" alt="@yeti-org/format" width="100%" />
 
 Canonical formatter for Yeti schemas.
 
 ```ts
-import { formatSource } from "@yeti/format";
+import { formatSource } from "@yeti-org/format";
 
 const { code, errors } = formatSource(source);
 ```

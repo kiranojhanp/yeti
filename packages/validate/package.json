@@ -1,5 +1,5 @@
 {
-  "name": "@yeti/validate",
+  "name": "@yeti-org/validate",
   "version": "0.0.4",
   "description": "Semantic validation for Yeti schemas.",
   "license": "MIT",
@@ -39,12 +39,15 @@
     "test": "vitest run",
     "check-types": "tsc --noEmit"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@yeti/parse": "*"
+    "@yeti-org/parse": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "@yeti/typescript-config": "*",
+    "@yeti-org/typescript-config": "workspace:*",
     "tsup": "^8.3.5",
     "typescript": "^5.5.4",
     "vitest": "^4.0.18"

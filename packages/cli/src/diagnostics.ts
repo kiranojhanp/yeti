@@ -1,5 +1,5 @@
-import type { Namespace, YetiError } from "@yeti/parse";
-import { validate } from "@yeti/validate";
+import type { Namespace, YetiError } from "@yeti-org/parse";
+import { validate } from "@yeti-org/validate";
 import { formatDiagnostic } from "./errors";
 
 export function collectDiagnostics(

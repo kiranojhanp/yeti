@@ -4,7 +4,7 @@ import type {
   CompositeFKParams,
   IndexColumn,
   IndexOptions,
-} from "@yeti/generator";
+} from "@yeti-org/generator";
 
 export class MSSQLTemplates implements TemplateProvider {
   schema(namespace: string): string {

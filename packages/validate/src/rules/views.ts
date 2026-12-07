@@ -1,4 +1,4 @@
-import type { Namespace } from "@yeti/parse";
+import type { Namespace } from "@yeti-org/parse";
 import { diagnostic, type Diagnostic } from "../utils";
 
 export function validateViews(ast: Namespace[]): Diagnostic[] {

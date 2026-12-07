@@ -1,4 +1,4 @@
-import type { Attribute, Entity, Field } from "@yeti/parse";
+import type { Attribute, Entity, Field } from "@yeti-org/parse";
 import {
   BASE64_PATTERN,
   EMAIL_PATTERN,
@@ -12,7 +12,7 @@ import {
   URL_PATTERN,
   UUID_PATTERN,
   WHITESPACE_PATTERN,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 import type { SQLDialect } from "./types";
 
 export interface ValidationCheck {

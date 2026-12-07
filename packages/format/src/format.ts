@@ -1,4 +1,4 @@
-import { getEnumMembers, YetiParser } from "@yeti/parse";
+import { getEnumMembers, YetiParser } from "@yeti-org/parse";
 import type {
   Attribute,
   AttributeParamKind,
@@ -12,7 +12,7 @@ import type {
   TypeDeclaration,
   View,
   YetiError,
-} from "@yeti/parse";
+} from "@yeti-org/parse";
 
 export interface FormatResult {
   code: string;
