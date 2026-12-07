@@ -666,10 +666,6 @@ export function Playground() {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
 
-  const activeExample =
-    EXAMPLES.find((example) => example.id === activeExampleId) ??
-    DEFAULT_EXAMPLE;
-
   const applyMarkers = useCallback(
     (monaco: Monaco, model: editor.ITextModel) => {
       monaco.editor.setModelMarkers(
