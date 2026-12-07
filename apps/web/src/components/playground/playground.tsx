@@ -1,14 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BeforeMount, Monaco, OnMount } from "@monaco-editor/react";
 import type { editor, Position } from "monaco-editor";
 import { formatSource } from "@yeti/format";
@@ -22,14 +15,12 @@ import {
 } from "@yeti/monaco";
 import type { YetiError } from "@yeti/parse";
 import {
-  BookOpen,
   Check,
   ChevronDown,
   CircleAlert,
   Copy,
   Download,
   FileCode2,
-  Github,
   Link2,
   RotateCcw,
   Sparkles,
@@ -38,7 +29,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { siteLinks } from "@/content/site-content";
 import { cn } from "@/lib/utils";
 import {
   analyze,
@@ -242,13 +232,14 @@ function CursorStatus({
 
 function EditorPane({
   activeExampleId,
-  activeExample,
   dirty,
   pending,
   source,
   setSource,
   format,
   reset,
+  onShare,
+  onSelectExample,
   showProblems,
   setShowProblems,
   result,
@@ -260,13 +251,14 @@ function EditorPane({
   onMount,
 }: {
   activeExampleId: string | null;
-  activeExample: (typeof EXAMPLES)[number];
   dirty: boolean;
   pending: boolean;
   source: string;
   setSource: (value: string) => void;
   format: () => void;
   reset: () => void;
+  onShare: () => void;
+  onSelectExample: (id: string) => void;
   showProblems: boolean;
   setShowProblems: React.Dispatch<React.SetStateAction<boolean>>;
   result: { diagnostics: YetiError[] };
@@ -278,13 +270,25 @@ function EditorPane({
   onMount: OnMount;
 }) {
   return (
-    <div className="flex h-[58vh] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-6 lg:h-auto lg:min-h-0 xl:col-span-7">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50">
       <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#f4a261]" />
-          <span className="truncate font-mono text-[11px] text-foreground">
-            {activeExampleId ? `${activeExample.id}.yeti` : "playground.yeti"}
-          </span>
+          <select
+            value={activeExampleId ?? ""}
+            onChange={(event) => {
+              if (event.target.value) onSelectExample(event.target.value);
+            }}
+            aria-label="Load example schema"
+            className="min-w-0 max-w-[11rem] cursor-pointer truncate bg-transparent font-mono text-[11px] text-foreground outline-none"
+          >
+            <option value="">playground.yeti</option>
+            {EXAMPLES.map((example) => (
+              <option key={example.id} value={example.id}>
+                {example.name}.yeti
+              </option>
+            ))}
+          </select>
           {dirty && (
             <span className="shrink-0 rounded-full bg-[#f4a261]/[0.12] px-1.5 py-0.5 text-[8px] font-medium uppercase tracking-[0.14em] text-[#f4a261]">
               edited
@@ -297,6 +301,12 @@ function EditorPane({
           )}
         </div>
         <div className="flex items-center gap-0.5">
+          <ToolbarButton
+            onClick={onShare}
+            icon={Link2}
+            label="Share"
+            hideLabel
+          />
           <ToolbarButton onClick={format} icon={Wand2} label="Format" />
           <ToolbarButton
             onClick={reset}
@@ -440,7 +450,7 @@ function OutputPane({
   download: () => void;
 }) {
   return (
-    <div className="flex h-[52vh] min-h-[360px] flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-4 lg:h-auto lg:min-h-0">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50">
       <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles
@@ -677,113 +687,6 @@ function usePlaygroundOutput(
   };
 }
 
-function PlaygroundHeader({
-  onShare,
-  onDownload,
-}: {
-  onShare: () => void;
-  onDownload: () => void;
-}) {
-  return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden rounded-full border border-line-soft bg-background/40 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-soft sm:inline">
-          Playground
-        </span>
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 font-serif text-2xl leading-none tracking-tight sm:text-3xl">
-            Schema studio
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 font-sans text-[9px] font-medium uppercase tracking-[0.16em] text-emerald-300">
-              <span className="h-1 w-1 rounded-full bg-emerald-300" />
-              live
-            </span>
-          </h1>
-          <p className="mt-1 truncate text-[11px] text-ink-soft sm:text-xs">
-            Edit one schema. Generate SQL for four dialects and typed clients.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1 rounded-lg border border-line-soft bg-background/30 p-1">
-        <HeaderLink href={`${siteLinks.github}/tree/main/docs`} icon={BookOpen}>
-          Docs
-        </HeaderLink>
-        <HeaderLink href={siteLinks.github} icon={Github}>
-          GitHub
-        </HeaderLink>
-        <span className="mx-0.5 hidden h-4 w-px bg-line-soft sm:block" />
-        <HeaderButton onClick={onShare} icon={Link2}>
-          Share
-        </HeaderButton>
-        <HeaderButton onClick={onDownload} icon={Download}>
-          Export
-        </HeaderButton>
-      </div>
-    </div>
-  );
-}
-
-function ExamplesSidebar({
-  activeExampleId,
-  onSelect,
-}: {
-  activeExampleId: string | null;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-2/50 lg:col-span-2 xl:col-span-1">
-      <div className="flex items-center justify-between border-b border-line-soft px-2.5 py-2">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">
-          Examples
-        </span>
-        <span className="rounded-full bg-background/60 px-1.5 py-0.5 font-mono text-[9px] text-ink-soft">
-          {EXAMPLES.length}
-        </span>
-      </div>
-      <div className="flex gap-1 overflow-x-auto p-1.5 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
-        {EXAMPLES.map((example, index) => {
-          const active = example.id === activeExampleId;
-
-          return (
-            <button
-              key={example.id}
-              type="button"
-              onClick={() => onSelect(example.id)}
-              title={example.blurb}
-              aria-pressed={active}
-              className={cn(
-                "group flex min-w-[8.5rem] items-start gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors lg:min-w-0",
-                active
-                  ? "border-[#f4a261]/[0.35] bg-[#f4a261]/10"
-                  : "border-transparent hover:bg-background/50"
-              )}
-            >
-              <span
-                className={cn(
-                  "mt-px font-mono text-[9px] leading-4",
-                  active ? "text-[#f4a261]" : "text-ink-soft/60"
-                )}
-              >
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span
-                className={cn(
-                  "block min-w-0 text-[11px] font-medium leading-4",
-                  active
-                    ? "text-foreground"
-                    : "text-ink-soft group-hover:text-foreground"
-                )}
-              >
-                {example.name}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </aside>
-  );
-}
-
 export function Playground() {
   const [activeExampleId, setActiveExampleId] = useState<string | null>(
     DEFAULT_EXAMPLE.id
@@ -951,24 +854,18 @@ export function Playground() {
   }, []);
 
   return (
-    <section className="mx-auto w-full max-w-[1800px] px-3 pb-10 pt-20 sm:px-4 md:px-6 lg:pt-24">
-      <PlaygroundHeader onShare={share} onDownload={download} />
-
-      <div className="grid grid-cols-1 gap-2.5 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[620px] lg:grid-cols-12">
-        <ExamplesSidebar
-          activeExampleId={activeExampleId}
-          onSelect={selectExample}
-        />
-
+    <section className="mx-auto flex h-full w-full max-w-[1800px] flex-col px-5 py-2 sm:px-6 sm:py-3 md:px-10 lg:px-12">
+      <div className="grid h-full min-h-0 grid-cols-1 grid-rows-2 gap-2.5 lg:grid-cols-2 lg:grid-rows-1">
         <EditorPane
           activeExampleId={activeExampleId}
-          activeExample={activeExample}
           dirty={dirty}
           pending={pending}
           source={source}
           setSource={setSource}
           format={format}
           reset={reset}
+          onShare={share}
+          onSelectExample={selectExample}
           showProblems={showProblems}
           setShowProblems={setShowProblems}
           result={result}
@@ -997,51 +894,6 @@ export function Playground() {
         />
       </div>
     </section>
-  );
-}
-
-function HeaderLink({
-  href,
-  icon: Icon,
-  children,
-}: {
-  href: string;
-  icon: LucideIcon;
-  children: ReactNode;
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={typeof children === "string" ? children : undefined}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium text-ink-soft transition-colors hover:bg-background/60 hover:text-foreground"
-    >
-      <Icon className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">{children}</span>
-    </a>
-  );
-}
-
-function HeaderButton({
-  onClick,
-  icon: Icon,
-  children,
-}: {
-  onClick: () => void;
-  icon: LucideIcon;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={typeof children === "string" ? children : undefined}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium text-ink-soft transition-colors hover:bg-background/60 hover:text-foreground"
-    >
-      <Icon className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">{children}</span>
-    </button>
   );
 }
 

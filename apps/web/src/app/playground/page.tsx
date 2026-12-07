@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { Playground } from "@/components/playground/playground";
 
@@ -11,10 +10,9 @@ export const metadata: Metadata = {
 
 export default function PlaygroundPage() {
   return (
-    <main className="min-h-screen bg-surface-1 font-sans text-foreground">
+    <main className="h-dvh overflow-hidden bg-surface-1 pt-[57px] font-sans text-foreground">
       <Navbar />
       <Playground />
-      <Footer />
     </main>
   );
 }
