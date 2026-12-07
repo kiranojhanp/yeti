@@ -13,13 +13,43 @@
     ["{", "}"],
     ["[", "]"],
     ["(", ")"],
+    ["'", "'"],
     ["\"", "\""]
   ],
-  // symbols that that can be used to surround a selection
+  // symbols that can be used to surround a selection
   "surroundingPairs": [
     ["{", "}"],
     ["[", "]"],
     ["(", ")"],
+    ["'", "'"],
     ["\"", "\""]
-  ]
+  ],
+  // identifiers can contain underscores and letters; operators stay separate
+  "wordPattern": "(-?\\d*\\.\\d\\w*)|([^\\`\\~!@#$%^&*()\\-=+\\[{\\]}\\\\|;:'\",.<>/?\\s]+)",
+  "indentationRules": {
+    // indent after a block header or an opening brace
+    "increaseIndentPattern": "^\\s*(?:namespace|entity|enum|view|partial|type|ref)\\b.*:\\s*$|^\\s*\\{\\s*$",
+    // outdent lines that close a brace
+    "decreaseIndentPattern": "^\\s*(?:\\}|\\]|\\))"
+  },
+  "onEnterRules": [
+    {
+      // pressing Enter after "entity users:" starts the body indented
+      "beforeText": "^\\s*(?:namespace|entity|enum|view|partial|type)\\b.*:\\s*$",
+      "action": {
+        "indent": "indent"
+      }
+    },
+    {
+      // pressing Enter in a doc comment continues the comment
+      "beforeText": "^\\s*///.*$",
+      "action": {
+        "appendText": "/// "
+      }
+    }
+  ],
+  // indentation-based folding for blocks
+  "folding": {
+    "offSide": true
+  }
 }

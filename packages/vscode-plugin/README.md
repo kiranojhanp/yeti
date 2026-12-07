@@ -1,7 +1,7 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/vscode-plugin.png" alt="Yeti for VS Code" width="100%" />
 
-The extension starts a bundled Yeti language server and adds a command for
-generating SQL.
+The extension starts a bundled Yeti language server and adds commands for
+generating SQL in any of the four dialects.
 
 ## Install
 
@@ -21,13 +21,27 @@ CLI on your `PATH`.
 - **Rename symbol**
 - **Document symbols**
 - **Formatting** with the canonical formatter
-- **Generate SQL** from the command palette or the editor title bar
+- **Snippets** for namespaces, entities, enums, partials, views, types, refs,
+  and fields
+- **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server, from the editor
+  title bar, the context menu, the command palette, or the status bar
+- **Multi-file schemas** — `use * from './base'` and `import './base'` resolve
+  when the active file is saved
+- **Dialect status bar** — click it to switch the SQL target; the choice is
+  remembered per workspace
 
 ## Commands
 
-| Command              | What it does                                                              |
-| -------------------- | ------------------------------------------------------------------------- |
-| `Yeti: Generate SQL` | Generate PostgreSQL DDL for the active schema and open it in a new editor |
+| Command                    | What it does                                                       |
+| -------------------------- | ------------------------------------------------------------------ |
+| `Yeti: Generate SQL`       | Generate DDL for the selected dialect and open it in a new editor  |
+| `Yeti: Select SQL Dialect` | Choose PostgreSQL, MySQL, SQLite, or SQL Server for this workspace |
+
+## Settings
+
+| Setting               | Default    | What it does                                        |
+| --------------------- | ---------- | --------------------------------------------------- |
+| `yeti.defaultDialect` | `postgres` | Dialect used until you pick one from the status bar |
 
 ## Example
 
@@ -61,12 +75,20 @@ From the repository root:
 
 ```bash
 bun install
-bun run build --filter=yeti-vscode-plugin
+bunx turbo run build --filter=yeti-vscode-plugin
+bunx turbo run test --filter=yeti-vscode-plugin
 ```
 
 Then open `packages/vscode-plugin` in VS Code and press `F5` to launch the
 Extension Development Host. The build produces `dist/extension.js` and
 `dist/server.js`; both are required.
+
+Build a VSIX locally with:
+
+```bash
+cd packages/vscode-plugin
+bun run package:vsix
+```
 
 See [`@yeti-org/lsp`](../lsp) for the server and [Editor setup](../../docs/editor.md)
 for the other editor integrations.

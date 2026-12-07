@@ -2,7 +2,10 @@ src/**
 tsup.config.ts
 tsconfig.json
 **/*.map
+**/*.vsix
 .vscode/**
 .vscode-test/**
+.turbo/**
+node_modules/**
 .gitignore
 vsc-extension-quickstart.md

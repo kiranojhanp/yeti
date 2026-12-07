@@ -2,158 +2,219 @@
   "name": "Yeti",
   "scopeName": "source.yeti",
   "patterns": [
-    {
-      "include": "#comments"
-    },
-    {
-      "include": "#namespace"
-    },
-    {
-      "include": "#entity"
-    },
-    {
-      "include": "#enum"
-    },
-    {
-      "include": "#fieldDefinition"
-    },
-    {
-      "include": "#decorators"
-    },
-    {
-      "include": "#datatypes"
-    },
-    {
-      "include": "#strings"
-    }
+    { "include": "#strings" },
+    { "include": "#comments" },
+    { "include": "#imports" },
+    { "include": "#declarations" },
+    { "include": "#partialRefs" },
+    { "include": "#fields" },
+    { "include": "#enumValues" },
+    { "include": "#decorators" },
+    { "include": "#references" },
+    { "include": "#operators" },
+    { "include": "#keywords" },
+    { "include": "#numbers" }
   ],
   "repository": {
     "comments": {
-      "match": "#.*$",
-      "name": "comment.line.number-sign.yeti"
-    },
-    "namespace": {
-      "match": "\\b(namespace)\\s+([a-zA-Z_][a-zA-Z0-9_]*):",
-      "captures": {
-        "1": {
-          "name": "keyword.control.yeti"
-        },
-        "2": {
-          "name": "entity.name.namespace.yeti"
-        }
-      }
-    },
-    "entity": {
-      "match": "\\b(entity)\\s+([a-zA-Z_][a-zA-Z0-9_]*):",
-      "captures": {
-        "1": {
-          "name": "keyword.control.yeti"
-        },
-        "2": {
-          "name": "entity.name.class.yeti"
-        }
-      }
-    },
-    "enum": {
-      "match": "\\b(enum)\\s+([a-zA-Z_][a-zA-Z0-9_]*):",
-      "captures": {
-        "1": {
-          "name": "keyword.control.yeti"
-        },
-        "2": {
-          "name": "entity.name.type.enum.yeti"
-        }
-      },
       "patterns": [
         {
-          "match": "^(\\s*)([a-zA-Z_][a-zA-Z0-9_]*)",
+          "match": "^\\s*///.*$",
+          "name": "comment.line.documentation.yeti"
+        },
+        {
+          "match": "#.*$",
+          "name": "comment.line.number-sign.yeti"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "begin": "'''",
+          "end": "'''",
+          "name": "string.quoted.multiline.yeti"
+        },
+        {
+          "match": "'(?:[^'\\\\]|\\\\.)*'",
+          "name": "string.quoted.single.yeti"
+        },
+        {
+          "match": "\"(?:[^\"]|\"\")*\"",
+          "name": "variable.other.quoted.yeti"
+        }
+      ]
+    },
+    "imports": {
+      "patterns": [
+        {
+          "match": "^\\s*(use)\\s+(\\*)\\s+(from)\\s+('(?:[^'\\\\]|\\\\.)*')",
           "captures": {
-            "2": {
-              "name": "constant.language.enum.yeti"
-            }
+            "1": { "name": "keyword.control.import.yeti" },
+            "2": { "name": "keyword.operator.wildcard.yeti" },
+            "3": { "name": "keyword.control.import.yeti" },
+            "4": { "name": "string.quoted.single.yeti" }
+          }
+        },
+        {
+          "match": "^\\s*(import)\\s+('(?:[^'\\\\]|\\\\.)*')",
+          "captures": {
+            "1": { "name": "keyword.control.import.yeti" },
+            "2": { "name": "string.quoted.single.yeti" }
           }
         }
       ]
     },
-    "fieldDefinition": {
-      "match": "(\\s+)([a-zA-Z_][a-zA-Z0-9_]*)\\s*:\\s*([a-zA-Z_][a-zA-Z0-9_]*)(\\s*(#.*)?)",
-      "captures": {
-        "2": {
-          "name": "entity.name.property.yeti"
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(namespace)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.namespace.yeti" }
+          }
         },
-        "3": {
+        {
+          "match": "\\b(entity)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.class.yeti" }
+          }
+        },
+        {
+          "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.type.enum.yeti" }
+          }
+        },
+        {
+          "match": "\\b(view)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.type.view.yeti" }
+          }
+        },
+        {
+          "match": "\\b(partial)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.type.partial.yeti" }
+          }
+        },
+        {
+          "match": "\\b(type)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")(?=\\s*[=:])",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.type.yeti" }
+          }
+        },
+        {
+          "match": "\\b(ref)\\s+([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")",
+          "captures": {
+            "1": { "name": "keyword.control.declaration.yeti" },
+            "2": { "name": "entity.name.type.ref.yeti" }
+          }
+        },
+        {
+          "match": "\\b(sql)\\s*(\\()",
+          "captures": {
+            "1": { "name": "keyword.control.yeti" },
+            "2": { "name": "punctuation.definition.arguments.begin.yeti" }
+          }
+        }
+      ]
+    },
+    "partialRefs": {
+      "match": "^\\s*(~)([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "punctuation.definition.partial.yeti" },
+        "2": { "name": "entity.name.type.partial.yeti" }
+      }
+    },
+    "fields": {
+      "begin": "^(\\s+)([A-Za-z_][A-Za-z0-9_]*|\"(?:[^\"]|\"\")*\")\\s*(:)(?=\\s*\\S)",
+      "beginCaptures": {
+        "2": { "name": "entity.name.property.yeti" },
+        "3": { "name": "punctuation.separator.key-value.yeti" }
+      },
+      "end": "$",
+      "patterns": [
+        { "include": "#decorators" },
+        { "include": "#strings" },
+        {
+          "match": "\\[\\]",
+          "name": "punctuation.definition.array.yeti"
+        },
+        {
+          "match": "!",
+          "name": "keyword.operator.nullability.yeti"
+        },
+        {
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b",
           "name": "storage.type.yeti"
         },
-        "4": {
-          "name": "comment.line.yeti"
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?\\b",
+          "name": "constant.numeric.yeti"
+        },
+        {
+          "match": "#.*$",
+          "name": "comment.line.number-sign.yeti"
         }
+      ]
+    },
+    "enumValues": {
+      "match": "^\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(#.*)?$",
+      "captures": {
+        "1": { "name": "constant.language.enum.yeti" },
+        "2": { "name": "comment.line.number-sign.yeti" }
       }
     },
     "decorators": {
       "patterns": [
         {
-          "match": "@([a-zA-Z_][a-zA-Z0-9_]*)",
-          "name": "support.function.decorator.yeti"
-        },
-        {
-          "match": "@([a-zA-Z_][a-zA-Z0-9_]*)\\s*(\\((.*)\\))?",
+          "match": "(@)([A-Za-z_][A-Za-z0-9_]*)(\\()([^)\\n]*)(\\))?",
           "captures": {
-            "0": {
-              "name": "punctuation.decorator.yeti"
-            },
-            "1": {
-              "name": "support.function.decorator.yeti"
-            },
-            "2": {
-              "name": "punctuation.definition.decorator-arguments.yeti"
-            },
-            "3": {
-              "name": "variable.other.yeti"
-            }
+            "1": { "name": "punctuation.definition.decorator.yeti" },
+            "2": { "name": "support.function.decorator.yeti" },
+            "3": { "name": "punctuation.definition.arguments.begin.yeti" },
+            "4": { "name": "variable.parameter.decorator.yeti" },
+            "5": { "name": "punctuation.definition.arguments.end.yeti" }
           }
         },
         {
-          "match": "\\b(true|false)\\b",
-          "name": "constant.language.boolean.yeti"
-        },
-        {
-          "include": "#decoratorArguments"
+          "match": "(@)([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "punctuation.definition.decorator.yeti" },
+            "2": { "name": "support.function.decorator.yeti" }
+          }
         }
       ]
     },
-    "decoratorArguments": {
+    "references": {
+      "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*\\b",
+      "name": "variable.other.relation.yeti"
+    },
+    "operators": {
+      "match": "<>|>|<|-",
+      "name": "keyword.operator.yeti"
+    },
+    "keywords": {
       "patterns": [
         {
-          "match": ">\\s*([a-zA-Z_][a-zA-Z0-9_]*)\\.([a-zA-Z_][a-zA-Z0-9_]*)",
-          "captures": {
-            "0": {
-              "name": "keyword.operator.yeti"
-            },
-            "1": {
-              "name": "entity.name.class.yeti"
-            },
-            "2": {
-              "name": "entity.name.property.yeti"
-            }
-          }
+          "match": "\\b(true|false|null)\\b",
+          "name": "constant.language.yeti"
         },
         {
-          "match": "\\b(true|false)\\b",
-          "name": "constant.language.boolean.yeti"
-        },
-        {
-          "match": "\\)",
-          "name": "punctuation.definition.decorator-arguments.end.yeti"
+          "match": "\\b(use|from|import|sql)\\b",
+          "name": "keyword.control.yeti"
         }
       ]
     },
-    "datatypes": {
-      "match": "\\b(serial|varchar|text|integer|timestamp|boolean)\\b",
-      "name": "storage.type.primitive.yeti"
-    },
-    "strings": {
-      "match": "'((?:[^'\\\\]|\\\\.)*)'",
-      "name": "string.quoted.single.yeti"
+    "numbers": {
+      "match": "\\b\\d+(?:\\.\\d+)?\\b",
+      "name": "constant.numeric.yeti"
     }
   }
 }

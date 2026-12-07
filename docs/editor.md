@@ -29,7 +29,17 @@ The extension activates when you open a `.yeti` file. It provides:
 - Rename symbol
 - Document symbols
 - Formatting
-- A **Generate SQL** command
+- Snippets for namespaces, entities, enums, partials, views, types, refs, and
+  fields
+- A **Generate SQL** command for PostgreSQL, MySQL, SQLite, or SQL Server
+
+The status bar shows the dialect that **Generate SQL** will use. Click it, or run
+**Yeti: Select SQL Dialect**, to switch dialects. The choice is remembered per
+workspace; set `yeti.defaultDialect` to change the initial value.
+
+The extension resolves `use * from` and `import` statements when the active file
+is saved. If a file with imports has unsaved changes, **Generate SQL** asks
+whether to save first or generate from the editor contents alone.
 
 The extension starts a bundled language server. It does not need the CLI on your
 `PATH`, and it does not run a separate process for each command.

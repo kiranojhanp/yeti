@@ -2,9 +2,7 @@
   "name": "yeti-vscode-plugin",
   "displayName": "Yeti Language",
   "version": "0.0.4",
-  "publisher": "kiranojhanp",
   "description": "A lightweight and expressive database markup language",
-  "license": "MIT",
   "categories": [
     "Programming Languages"
   ],
@@ -12,34 +10,55 @@
     "type": "git",
     "url": "https://github.com/kiranojhanp/yeti.git"
   },
+  "license": "MIT",
+  "publisher": "kiranojhanp",
   "main": "./dist/extension.js",
-  "activationEvents": [
-    "onLanguage:yeti"
-  ],
   "scripts": {
-    "vscode:prepublish": "npm run build",
     "build": "tsup",
-    "dev": "tsup --watch",
+    "check-types": "tsc -p ./ --noEmit",
     "compile": "tsup",
-    "watch": "tsup --watch",
-    "package": "tsup",
-    "check-types": "tsc -p ./ --noEmit"
+    "dev": "tsup --watch",
+    "package:vsix": "bun run build && vsce package --no-dependencies",
+    "test": "vitest run",
+    "vscode:prepublish": "bun run build",
+    "watch": "tsup --watch"
   },
   "contributes": {
     "commands": [
       {
         "command": "yeti.generateSql",
-        "title": "Generate SQL"
+        "title": "Generate SQL",
+        "category": "Yeti",
+        "icon": "$(database)"
+      },
+      {
+        "command": "yeti.selectDialect",
+        "title": "Select SQL Dialect",
+        "category": "Yeti",
+        "icon": "$(gear)"
       }
     ],
-    "menus": {
-      "editor/title": [
-        {
-          "command": "yeti.generateSql",
-          "group": "navigation",
-          "when": "resourceLangId == yeti"
+    "configuration": {
+      "title": "Yeti",
+      "properties": {
+        "yeti.defaultDialect": {
+          "type": "string",
+          "enum": [
+            "postgres",
+            "mysql",
+            "sqlite",
+            "mssql"
+          ],
+          "enumItemLabels": [
+            "PostgreSQL",
+            "MySQL",
+            "SQLite",
+            "SQL Server"
+          ],
+          "default": "postgres",
+          "description": "Default SQL dialect for `Yeti: Generate SQL`. Selecting a dialect from the status bar overrides this for the current workspace."
         }
-      ]
+      }
     },
     "grammars": [
       {
@@ -64,26 +83,69 @@
           "dark": "./images/logo.webp"
         }
       }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "yeti.generateSql",
+          "group": "navigation@1",
+          "when": "resourceLangId == yeti"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "yeti.generateSql",
+          "group": "yeti@1",
+          "when": "resourceLangId == yeti"
+        },
+        {
+          "command": "yeti.selectDialect",
+          "group": "yeti@2",
+          "when": "resourceLangId == yeti"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "yeti.generateSql",
+          "when": "editorLangId == yeti"
+        },
+        {
+          "command": "yeti.selectDialect",
+          "when": "editorLangId == yeti"
+        }
+      ]
+    },
+    "snippets": [
+      {
+        "language": "yeti",
+        "path": "./snippets/yeti.json"
+      }
     ]
   },
-  "engines": {
-    "vscode": "^1.96.0"
-  },
-  "icon": "images/logo.webp",
+  "activationEvents": [
+    "onLanguage:yeti"
+  ],
   "dependencies": {
     "@yeti-org/generator": "workspace:*",
     "@yeti-org/lsp": "workspace:*",
+    "@yeti-org/mssql-generator": "workspace:*",
+    "@yeti-org/mysql-generator": "workspace:*",
     "@yeti-org/parse": "workspace:*",
     "@yeti-org/pg-generator": "workspace:*",
+    "@yeti-org/project": "workspace:*",
+    "@yeti-org/sqlite-generator": "workspace:*",
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.96.0",
+    "@vscode/vsce": "^4.1.1",
     "tsup": "^8.3.6",
-    "typescript": "^5.5.4"
+    "typescript": "^5.5.4",
+    "vitest": "^4.0.18"
   },
-  "vsce": {
-    "dependencies": false
-  }
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "icon": "images/logo.webp"
 }
