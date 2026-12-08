@@ -561,22 +561,17 @@ const NODE_ACCENTS = [
   "var(--vscode-charts-yellow, #e5c07b)",
 ];
 
-function accentFor(node: DiagramNode): string {
-  const key = `${node.namespace}.${node.name}`;
-  let hash = 0;
-  for (let index = 0; index < key.length; index += 1) {
-    hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
-  }
-  return NODE_ACCENTS[hash % NODE_ACCENTS.length]!;
-}
-
 function fieldIcon(field: DiagramField): string {
   if (field.pk || field.fk) return "#";
 
   const name = field.name.toLowerCase();
-  if (name.includes("email")) return "@";
-
   const type = field.type.toLowerCase();
+  const relation = type.replace(/\[\]$/, "");
+
+  if (state.data?.nodes.some((node) => node.name.toLowerCase() === relation)) {
+    return "⇢";
+  }
+  if (name.includes("email")) return "@";
   if (type.includes("json")) return "{}";
   if (type.includes("bool")) return "B";
   if (/date|time|interval/.test(type)) return "D";
@@ -595,7 +590,7 @@ function renderNodes(): void {
   const data = state.data;
   if (!data) return;
 
-  for (const node of data.nodes) {
+  for (const [nodeIndex, node] of data.nodes.entries()) {
     const collapsed = state.collapsed.has(node.id);
     const element = document.createElement("article");
     element.className = "node";
@@ -609,7 +604,10 @@ function renderNodes(): void {
         collapsed ? "collapsed" : `${node.fields.length} fields`
       }`
     );
-    element.style.setProperty("--node-accent", accentFor(node));
+    element.style.setProperty(
+      "--node-accent",
+      NODE_ACCENTS[nodeIndex % NODE_ACCENTS.length]!
+    );
     element.style.left = `${state.positions[node.id]?.x ?? 0}px`;
     element.style.top = `${state.positions[node.id]?.y ?? 0}px`;
     element.style.width = `${nodeWidth()}px`;
