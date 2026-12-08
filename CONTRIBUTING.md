@@ -166,8 +166,8 @@ Merging triggers `.github/workflows/release.yml`, which:
 
 Publishing needs an `NPM_TOKEN` repository secret: an npm automation token with
 publish access to the `@yeti-org` scope. Marketplace publishing needs a
-`VSCE_PAT` repository secret with Marketplace publish access; if it is not set,
-the VS Code publish job logs a warning and skips. Packages declare
+`VSCE_PAT` repository secret with Marketplace publish access; the release job
+verifies the token and fails if it is missing or invalid. Packages declare
 `publishConfig.access: "public"`. `@yeti-org/typescript-config` and the VS Code
 extension are not published to npm; `@yeti-org/diagram` is currently consumed
 from source by the workspace and is not in the npm publish list yet. The

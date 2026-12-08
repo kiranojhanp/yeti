@@ -11,9 +11,8 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# Marketplace publishing uses the VSCE_PAT repository secret. If it is not set,
-# the VS Code publish job logs a warning and skips instead of failing the
-# release.
+# Marketplace publishing uses the VSCE_PAT repository secret. The publish job
+# verifies the token before packaging and fails if it is missing or invalid.
 
 permissions:
   contents: write
@@ -143,10 +142,11 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           if [ -z "${VSCE_PAT:-}" ]; then
-            echo "::warning::VSCE_PAT is not set; skipping VS Code Marketplace publish."
-            exit 0
+            echo "::error::VSCE_PAT is not set. Add a Marketplace publish token as a repository secret."
+            exit 1
           fi
           cd packages/vscode-plugin
+          bunx vsce verify-pat kiranojhanp
           vsix=$(ls -1 *.vsix | head -1)
           echo "Publishing $vsix"
           bunx vsce publish --packagePath "$vsix" --skip-duplicate
