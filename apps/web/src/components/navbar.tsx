@@ -19,9 +19,6 @@ export function Navbar() {
   const [navbarHeight, setNavbarHeight] = useState(0);
   const activeSection = useActiveSection(navbarHeight);
   const [menuOpen, setMenuOpen] = useState(false);
-  const pathname = usePathname();
-  const isPlayground = pathname === navbarContent.playgroundLink.href;
-
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
@@ -45,7 +42,7 @@ export function Navbar() {
       ref={navRef}
       className="fixed left-0 right-0 top-0 z-50 border-b border-line-soft bg-surface-1/80 backdrop-blur-lg"
     >
-      <div className="flex items-center justify-between px-5 py-3.5 sm:px-6 md:px-10 lg:px-12">
+      <div className="section-inner flex items-center justify-between px-5 py-3.5 sm:px-6 md:px-10 lg:px-12">
         <Link
           href="/"
           onClick={handleLogoClick}
@@ -81,15 +78,6 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link
-            href={navbarContent.playgroundLink.href}
-            className={cn(
-              "hidden text-sm transition-colors md:inline",
-              isPlayground ? "font-medium text-foreground" : "link-subtle"
-            )}
-          >
-            {navbarContent.playgroundLink.label}
-          </Link>
           <a
             href={siteLinks.github}
             target="_blank"
@@ -137,16 +125,6 @@ export function Navbar() {
         )}
       >
         <div className="flex flex-col gap-4 px-5 py-4 sm:px-6">
-          <Link
-            href={navbarContent.playgroundLink.href}
-            onClick={() => setMenuOpen(false)}
-            className={cn(
-              "text-sm transition-colors",
-              isPlayground ? "font-medium text-foreground" : "link-subtle"
-            )}
-          >
-            {navbarContent.playgroundLink.label}
-          </Link>
           {navbarContent.navLinks.map(({ label, href, id }) => {
             const isActive = activeSection === id;
             return (
