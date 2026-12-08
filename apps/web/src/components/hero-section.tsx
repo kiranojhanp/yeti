@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { SchemaSnippet } from "./schema-snippet";
 import { heroContent } from "@/content/site-content";
@@ -37,6 +37,15 @@ export function HeroSection() {
               {heroContent.ctas.secondary.label}
             </a>
           </div>
+          <a
+            href={heroContent.ctas.vscode.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-[#c2410c]"
+          >
+            {heroContent.ctas.vscode.label}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
           <p className="mt-6 text-xs text-ink-soft">{heroContent.fact}</p>
         </div>
 

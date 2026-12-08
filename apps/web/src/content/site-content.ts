@@ -2,7 +2,7 @@ export const siteLinks = {
   github: "https://github.com/kiranojhanp/yeti",
   packages: "https://github.com/kiranojhanp/yeti/tree/main/packages",
   vscode:
-    "https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin",
+    "https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti",
   buyMeCoffee: "https://buymeacoffee.com/kiranojhanp",
   email: "mailto:hello@yetiql.dev",
 } as const;
@@ -34,10 +34,11 @@ export const heroContent = {
   },
   description:
     "Define tables, keys, and relationships in plain text. Yeti generates production SQL for PostgreSQL, MySQL, SQLite, and SQL Server — no ORM, no runtime, no rewrite.",
-  fact: "Pre-1.0 · CLI, language server, and VS Code extension",
+  fact: "Pre-1.0 · CLI, language server, and VS Code extension on the Marketplace",
   ctas: {
     primary: { label: "Try the playground", href: "/playground" },
     secondary: { label: "Get started on GitHub", href: siteLinks.github },
+    vscode: { label: "Install the VS Code extension", href: siteLinks.vscode },
   },
 } as const;
 
@@ -68,6 +69,14 @@ export const howItWorksContent = {
 
 export type FeatureIconKey = "parser" | "postgres" | "vscode" | "extensible";
 
+export interface FeatureItem {
+  title: string;
+  description: string;
+  iconKey: FeatureIconKey;
+  href?: string;
+  linkLabel?: string;
+}
+
 export const featuresSectionContent = {
   label: "The toolchain",
   titlePrefix: "A schema file,",
@@ -88,8 +97,10 @@ export const featuresSectionContent = {
     {
       title: "Editor support that knows the schema",
       description:
-        "Completion, hover, go-to-definition, rename, diagnostics, and formatting in VS Code or any LSP client. Syntax recovery keeps the rest of the file usable.",
+        "Available now on the VS Code Marketplace. Completion, hover, go-to-definition, rename, diagnostics, formatting, and an interactive schema preview — or use any LSP client.",
       iconKey: "vscode",
+      href: siteLinks.vscode,
+      linkLabel: "Install the extension",
     },
     {
       title: "The whole lifecycle in one CLI",
@@ -97,7 +108,7 @@ export const featuresSectionContent = {
         "Generate, validate, format, parse, diff, pull, and generate TypeScript or Zod. No runtime to deploy and no migration framework to adopt.",
       iconKey: "extensible",
     },
-  ],
+  ] satisfies FeatureItem[],
 } as const;
 
 export type CellValue = "yes" | "no" | "partial" | "note";
@@ -342,7 +353,7 @@ export const pricingSectionContent = {
     features: [
       "Parser, validator, formatter, and four SQL generators",
       "CLI for generate, validate, format, diff, and pull",
-      "Language server and VS Code extension",
+      "Language server and VS Code extension on the Marketplace",
       "TypeScript interfaces and Zod schemas",
       "MIT licensed, with no runtime to deploy",
     ],
