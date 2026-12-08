@@ -31,7 +31,14 @@ The extension activates when you open a `.yeti` file. It provides:
 - Formatting
 - Snippets for namespaces, entities, enums, partials, views, types, refs, and
   fields
+- A **diagram panel** with entities, views, keys, and relationships
 - A **Generate SQL** command for PostgreSQL, MySQL, SQLite, or SQL Server
+
+Open the diagram with **Yeti: Open Diagram** in the editor title bar or the Yeti
+icon in the Activity Bar. It follows the active schema, resolves imports, and
+supports pan, zoom, fit, reset, draggable nodes, hover highlighting, and
+click-to-source. The dialect selector and **Generate SQL** action live in the
+panel.
 
 The status bar shows the dialect that **Generate SQL** will use. Click it, or run
 **Yeti: Select SQL Dialect**, to switch dialects. The choice is remembered per

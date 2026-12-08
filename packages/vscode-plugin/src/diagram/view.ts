@@ -1,0 +1,349 @@
+import { basename, resolve } from "node:path";
+import * as vscode from "vscode";
+import {
+  expandPartials,
+  YetiParser,
+  type Namespace,
+  type YetiError,
+} from "@yeti-org/parse";
+import { loadProject } from "@yeti-org/project";
+import { currentDialect, setDialect } from "../dialect-state";
+import { isDialect, type Dialect } from "../dialects";
+import { generateForDocument } from "../generate-action";
+import { buildDiagramData } from "./data";
+import { getDiagramHtml } from "./html";
+
+const POSITIONS_KEY = "yeti.diagram.positions";
+const UPDATE_DELAY_MS = 250;
+
+interface Position {
+  x: number;
+  y: number;
+}
+
+type Positions = Record<string, Position>;
+
+interface DiagramViewOptions {
+  onDialectChanged: (dialect: Dialect) => void;
+}
+
+export class DiagramView implements vscode.WebviewViewProvider {
+  private view: vscode.WebviewView | undefined;
+  private schemaUri: vscode.Uri | undefined;
+  private updateTimer: NodeJS.Timeout | undefined;
+  private busy = false;
+
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly options: DiagramViewOptions
+  ) {
+    const editor = vscode.window.activeTextEditor;
+    if (editor?.document.languageId === "yeti") {
+      this.schemaUri = editor.document.uri;
+    }
+
+    this.context.subscriptions.push(
+      vscode.window.onDidChangeActiveTextEditor((next) => {
+        if (next?.document.languageId === "yeti") {
+          this.schemaUri = next.document.uri;
+          this.scheduleUpdate();
+        }
+      }),
+      vscode.workspace.onDidChangeTextDocument((event) => {
+        if (event.document.languageId === "yeti") {
+          this.scheduleUpdate();
+        }
+      }),
+      vscode.workspace.onDidSaveTextDocument((document) => {
+        if (document.languageId === "yeti") {
+          this.scheduleUpdate();
+        }
+      })
+    );
+  }
+
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    view.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [
+        vscode.Uri.joinPath(this.context.extensionUri, "dist"),
+      ],
+    };
+
+    const scriptUri = view.webview.asWebviewUri(
+      vscode.Uri.joinPath(this.context.extensionUri, "dist", "diagram.js")
+    );
+
+    view.webview.html = getDiagramHtml({
+      cspSource: view.webview.cspSource,
+      scriptUri: scriptUri.toString(),
+    });
+
+    this.context.subscriptions.push(
+      view.webview.onDidReceiveMessage((message) => {
+        void this.handleMessage(message);
+      }),
+      view.onDidDispose(() => {
+        this.view = undefined;
+      })
+    );
+
+    void this.update();
+  }
+
+  async reveal(): Promise<void> {
+    await vscode.commands.executeCommand("workbench.view.extension.yeti");
+    this.view?.show(true);
+  }
+
+  setDialect(dialect: Dialect): void {
+    this.post({ type: "dialect", dialect });
+  }
+
+  private scheduleUpdate(): void {
+    if (this.updateTimer) clearTimeout(this.updateTimer);
+    this.updateTimer = setTimeout(() => {
+      this.updateTimer = undefined;
+      void this.update();
+    }, UPDATE_DELAY_MS);
+  }
+
+  private async update(): Promise<void> {
+    if (!this.view) return;
+
+    if (!this.schemaUri) {
+      this.post({
+        type: "data",
+        data: buildDiagramData([], {
+          hasSchema: false,
+          fileName: null,
+          filePath: null,
+          errorCount: 0,
+        }),
+        dialect: currentDialect(this.context),
+        positions: {},
+      });
+      return;
+    }
+
+    let document: vscode.TextDocument;
+    try {
+      document = await vscode.workspace.openTextDocument(this.schemaUri);
+    } catch {
+      this.post({
+        type: "data",
+        data: buildDiagramData([], {
+          hasSchema: false,
+          fileName: null,
+          filePath: null,
+          errorCount: 0,
+        }),
+        dialect: currentDialect(this.context),
+        positions: {},
+      });
+      return;
+    }
+
+    if (document.languageId !== "yeti") {
+      this.post({
+        type: "data",
+        data: buildDiagramData([], {
+          hasSchema: false,
+          fileName: null,
+          filePath: null,
+          errorCount: 0,
+        }),
+        dialect: currentDialect(this.context),
+        positions: {},
+      });
+      return;
+    }
+
+    const filePath =
+      document.uri.scheme === "file" ? document.uri.fsPath : null;
+    const openText = new Map<string, string>();
+    for (const open of vscode.workspace.textDocuments) {
+      if (open.uri.scheme === "file") {
+        openText.set(resolve(open.uri.fsPath), open.getText());
+      }
+    }
+
+    let ast: Namespace[];
+    let errors: YetiError[];
+
+    if (filePath) {
+      const project = loadProject(filePath, {
+        readFile: (file) => openText.get(resolve(file)),
+      });
+      ast = project.ast;
+      errors = project.errors;
+    } else {
+      const parsed = new YetiParser(document.getText()).parse();
+      ast = parsed.ast;
+      errors = parsed.errors;
+    }
+
+    const expanded = expandPartials(ast);
+    const data = buildDiagramData(expanded.ast, {
+      hasSchema: true,
+      fileName: basename(document.fileName) || "schema.yeti",
+      filePath,
+      errorCount: errors.length + expanded.errors.length,
+    });
+
+    this.post({
+      type: "data",
+      data,
+      dialect: currentDialect(this.context),
+      positions: this.positions(),
+    });
+  }
+
+  private positions(): Positions {
+    if (!this.schemaUri) return {};
+    return (
+      this.context.workspaceState.get<Positions>(
+        this.positionsKey(this.schemaUri)
+      ) ?? {}
+    );
+  }
+
+  private positionsKey(uri: vscode.Uri): string {
+    return `${POSITIONS_KEY}.${uri.toString()}`;
+  }
+
+  private async handleMessage(message: unknown): Promise<void> {
+    if (!message || typeof message !== "object") return;
+    const data = message as Record<string, unknown>;
+
+    try {
+      switch (data.type) {
+        case "ready":
+          await this.update();
+          break;
+
+        case "generate":
+          await this.generate(
+            isDialect(data.dialect) ? data.dialect : undefined
+          );
+          break;
+
+        case "selectDialect":
+          if (!isDialect(data.dialect)) return;
+          await setDialect(this.context, data.dialect);
+          this.options.onDialectChanged(data.dialect);
+          this.post({ type: "dialect", dialect: data.dialect });
+          break;
+
+        case "savePositions":
+          if (!this.schemaUri || !isPositions(data.positions)) return;
+          await this.context.workspaceState.update(
+            this.positionsKey(this.schemaUri),
+            data.positions
+          );
+          break;
+
+        case "resetLayout":
+          if (!this.schemaUri) return;
+          await this.context.workspaceState.update(
+            this.positionsKey(this.schemaUri),
+            undefined
+          );
+          await this.update();
+          break;
+
+        case "reveal":
+          await this.revealSymbol(data);
+          break;
+
+        case "showProblems":
+          await vscode.commands.executeCommand(
+            "workbench.actions.view.problems"
+          );
+          break;
+      }
+    } catch (error) {
+      this.post({
+        type: "status",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async generate(dialect: Dialect | undefined): Promise<void> {
+    if (this.busy || !this.schemaUri) return;
+
+    let document: vscode.TextDocument;
+    try {
+      document = await vscode.workspace.openTextDocument(this.schemaUri);
+    } catch {
+      return;
+    }
+
+    if (document.languageId !== "yeti") return;
+
+    const selected = dialect ?? currentDialect(this.context);
+    await setDialect(this.context, selected);
+    this.options.onDialectChanged(selected);
+    this.busy = true;
+    this.post({ type: "busy", value: true });
+
+    try {
+      const result = await generateForDocument(document, selected);
+      this.post({ type: "status", message: result.message });
+      await this.update();
+    } catch (error) {
+      this.post({
+        type: "status",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      this.busy = false;
+      this.post({ type: "busy", value: false });
+    }
+  }
+
+  private async revealSymbol(message: Record<string, unknown>): Promise<void> {
+    const line = typeof message.line === "number" ? message.line : undefined;
+    if (!line) return;
+
+    const column = typeof message.column === "number" ? message.column : 1;
+    const file =
+      typeof message.file === "string" && message.file
+        ? vscode.Uri.file(message.file)
+        : this.schemaUri;
+
+    if (!file) return;
+
+    const document = await vscode.workspace.openTextDocument(file);
+    const editor = await vscode.window.showTextDocument(document, {
+      preview: false,
+      preserveFocus: false,
+    });
+    const position = new vscode.Position(
+      Math.max(0, line - 1),
+      Math.max(0, column - 1)
+    );
+
+    editor.selection = new vscode.Selection(position, position);
+    editor.revealRange(
+      new vscode.Range(position, position),
+      vscode.TextEditorRevealType.InCenter
+    );
+  }
+
+  private post(message: unknown): void {
+    void this.view?.webview.postMessage(message);
+  }
+}
+
+function isPositions(value: unknown): value is Positions {
+  if (!value || typeof value !== "object") return false;
+
+  return Object.values(value as Record<string, unknown>).every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const position = item as Record<string, unknown>;
+    return typeof position.x === "number" && typeof position.y === "number";
+  });
+}

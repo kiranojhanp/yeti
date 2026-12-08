@@ -1,0 +1,106 @@
+import { expandPartials, YetiParser } from "@yeti-org/parse";
+import { describe, expect, it } from "vitest";
+import { buildDiagramData } from "../diagram/data";
+
+function diagramFor(source: string) {
+  const parsed = new YetiParser(source).parse();
+  const expanded = expandPartials(parsed.ast);
+
+  return buildDiagramData(expanded.ast, {
+    hasSchema: true,
+    fileName: "schema.yeti",
+    filePath: "/tmp/schema.yeti",
+    errorCount: parsed.errors.length + expanded.errors.length,
+  });
+}
+
+describe("buildDiagramData", () => {
+  it("builds entity nodes and marks key fields", () => {
+    const data = diagramFor(`namespace app:
+  partial timestamps:
+    created_at: timestamp! @default(now())
+
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+    ~timestamps
+`);
+
+    const users = data.nodes.find((node) => node.name === "users");
+
+    expect(users?.kind).toBe("entity");
+    expect(users?.fields.map((field) => field.name)).toContain("created_at");
+    expect(users?.fields.find((field) => field.name === "id")?.pk).toBe(true);
+    expect(users?.fields.find((field) => field.name === "email")?.unique).toBe(
+      true
+    );
+  });
+
+  it("adds a foreign key edge from @fk and dedupes a matching ref", () => {
+    const data = diagramFor(`namespace app:
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+
+  ref PostAuthor: posts.author_id > users.id
+`);
+
+    expect(data.edges).toHaveLength(1);
+    expect(data.edges[0]).toMatchObject({
+      fromField: "author_id",
+      toField: "id",
+      cardinality: "N:1",
+    });
+  });
+
+  it("adds relation edges for entity-typed fields", () => {
+    const data = diagramFor(`namespace app:
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    editor: users
+`);
+
+    expect(
+      data.edges.find(
+        (edge) => edge.fromField === "editor" && edge.cardinality === "N:1"
+      )
+    ).toBeDefined();
+  });
+
+  it("includes views and their fields", () => {
+    const data = diagramFor(`namespace app:
+  view active_users:
+    sql('SELECT 1')
+    id: integer!
+`);
+
+    expect(data.nodes).toHaveLength(1);
+    expect(data.nodes[0]).toMatchObject({
+      kind: "view",
+      name: "active_users",
+    });
+    expect(data.nodes[0]?.fields.map((field) => field.name)).toContain("id");
+  });
+
+  it("returns an empty, valid payload without a schema", () => {
+    const data = buildDiagramData([], {
+      hasSchema: false,
+      fileName: null,
+      filePath: null,
+      errorCount: 0,
+    });
+
+    expect(data).toMatchObject({
+      hasSchema: false,
+      nodes: [],
+      edges: [],
+      errorCount: 0,
+    });
+  });
+});

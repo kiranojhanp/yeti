@@ -1,7 +1,8 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/vscode-plugin.png" alt="Yeti for VS Code" width="100%" />
 
-The extension starts a bundled Yeti language server and adds commands for
-generating SQL in any of the four dialects.
+The extension starts a bundled Yeti language server, draws your schema as an
+entity relationship diagram, and generates SQL for all four dialects from the
+diagram panel.
 
 ## Install
 
@@ -23,12 +24,14 @@ CLI on your `PATH`.
 - **Formatting** with the canonical formatter
 - **Snippets** for namespaces, entities, enums, partials, views, types, refs,
   and fields
-- **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server in a native,
-  syntax-highlighted SQL editor
+- **Diagram panel** in the Activity Bar: entities and views as cards, foreign
+  keys and relations as edges, automatic layout, pan/zoom, and draggable nodes
+- **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server from inside the
+  diagram panel, opened in a native syntax-highlighted SQL editor
 - **Editor actions** in the generated SQL tab: Regenerate, Save SQL As…, and
   Select Dialect
 - **Multi-file schemas** — `use * from './base'` and `import './base'` resolve
-  in the language server and the generator
+  in the language server, diagram, and generator
 - **Dialect status bar** — click it to switch the SQL target; the choice is
   remembered per workspace
 
@@ -36,7 +39,8 @@ CLI on your `PATH`.
 
 | Command                    | What it does                                                       |
 | -------------------------- | ------------------------------------------------------------------ |
-| `Yeti: Generate SQL`       | Generate DDL and open it in a native SQL editor beside the schema  |
+| `Yeti: Open Diagram`       | Open the diagram panel in the Activity Bar                         |
+| `Yeti: Generate SQL`       | Generate DDL from the panel and open a native SQL editor           |
 | `Yeti: Regenerate SQL`     | Recompile the open generated SQL tab                               |
 | `Yeti: Save SQL As…`       | Write the generated SQL to a `.sql` file                           |
 | `Yeti: Select SQL Dialect` | Choose PostgreSQL, MySQL, SQLite, or SQL Server for this workspace |
@@ -47,9 +51,27 @@ CLI on your `PATH`.
 | --------------------- | ---------- | --------------------------------------------------- |
 | `yeti.defaultDialect` | `postgres` | Dialect used until you pick one from the status bar |
 
+## Diagram
+
+Open the diagram with **Yeti: Open Diagram** from the editor title bar, the
+command palette, or the Yeti icon in the Activity Bar. The panel follows the
+active `.yeti` file and resolves imports.
+
+- Entity and view cards show fields and `PK`, `FK`, `UQ` markers
+- Foreign keys, entity-typed relations, composite keys, and top-level refs draw
+  as edges with cardinality
+- Auto-layout on open; pan, zoom, fit, and reset; drag cards to arrange them and
+  the positions are remembered per schema
+- Hover a table to highlight its relationships and show their cardinality
+- Click a table or column to jump to its source
+
+The dialect selector and **Generate SQL** live in the panel. The generated SQL
+opens in a native editor beside the schema, so it keeps syntax highlighting,
+find, folding, and your theme.
+
 ## Generated SQL
 
-`Yeti: Generate SQL` opens a real VS Code editor beside the schema. The result
+`Yeti: Generate SQL` (or the panel button) opens a real VS Code editor beside the schema. The result
 uses SQL syntax highlighting, find, folding, and your current theme.
 
 - The generated document is read-only; use **Save SQL As…** to write a `.sql`

@@ -14,10 +14,11 @@
   "publisher": "kiranojhanp",
   "main": "./dist/extension.js",
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.webview.config.ts",
     "check-types": "tsc -p ./ --noEmit",
-    "compile": "tsup",
+    "compile": "bun run build",
     "dev": "tsup --watch",
+    "dev:webview": "tsup --config tsup.webview.config.ts --watch",
     "package:vsix": "bun run build && vsce package --no-dependencies",
     "test": "vitest run",
     "vscode:prepublish": "bun run build",
@@ -25,6 +26,12 @@
   },
   "contributes": {
     "commands": [
+      {
+        "command": "yeti.openDiagram",
+        "title": "Open Diagram",
+        "category": "Yeti",
+        "icon": "$(type-hierarchy-sub)"
+      },
       {
         "command": "yeti.generateSql",
         "title": "Generate SQL",
@@ -81,12 +88,6 @@
     ],
     "keybindings": [
       {
-        "command": "yeti.generateSql",
-        "key": "ctrl+enter",
-        "mac": "cmd+enter",
-        "when": "editorTextFocus && resourceLangId == yeti"
-      },
-      {
         "command": "yeti.regenerateSql",
         "key": "ctrl+enter",
         "mac": "cmd+enter",
@@ -113,7 +114,7 @@
     "menus": {
       "editor/title": [
         {
-          "command": "yeti.generateSql",
+          "command": "yeti.openDiagram",
           "group": "navigation@1",
           "when": "resourceLangId == yeti"
         },
@@ -130,7 +131,7 @@
       ],
       "editor/context": [
         {
-          "command": "yeti.generateSql",
+          "command": "yeti.openDiagram",
           "group": "yeti@1",
           "when": "resourceLangId == yeti"
         },
@@ -151,6 +152,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "yeti.openDiagram",
+          "when": "editorLangId == yeti"
+        },
         {
           "command": "yeti.generateSql",
           "when": "editorLangId == yeti"
@@ -174,16 +179,37 @@
         "language": "yeti",
         "path": "./snippets/yeti.json"
       }
-    ]
+    ],
+    "views": {
+      "yeti": [
+        {
+          "type": "webview",
+          "id": "yeti.diagram",
+          "name": "Diagram"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "yeti",
+          "title": "Yeti",
+          "icon": "images/yeti-activity.svg"
+        }
+      ]
+    }
   },
   "activationEvents": [
     "onLanguage:yeti",
+    "onView:yeti.diagram",
+    "onCommand:yeti.openDiagram",
     "onCommand:yeti.generateSql",
     "onCommand:yeti.regenerateSql",
     "onCommand:yeti.saveGeneratedSql",
     "onCommand:yeti.selectDialect"
   ],
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
     "@yeti-org/generator": "workspace:*",
     "@yeti-org/lsp": "workspace:*",
     "@yeti-org/mssql-generator": "workspace:*",

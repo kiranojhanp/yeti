@@ -1,5 +1,6 @@
 src/**
 tsup.config.ts
+tsup.webview.config.ts
 tsconfig.json
 **/*.map
 **/*.vsix

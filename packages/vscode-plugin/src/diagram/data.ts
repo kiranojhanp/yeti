@@ -1,0 +1,333 @@
+import {
+  analyzeRelations,
+  getCompositeForeignKeys,
+  type Entity,
+  type Field,
+  type Namespace,
+  type RefOperator,
+} from "@yeti-org/parse";
+
+export type DiagramNodeKind = "entity" | "view";
+
+export interface DiagramField {
+  name: string;
+  type: string;
+  pk: boolean;
+  fk: boolean;
+  unique: boolean;
+  file?: string;
+  line?: number;
+  column?: number;
+}
+
+export interface DiagramNode {
+  id: string;
+  kind: DiagramNodeKind;
+  namespace: string;
+  name: string;
+  fields: DiagramField[];
+  file?: string;
+  line?: number;
+  column?: number;
+}
+
+export type DiagramCardinality = "1:1" | "1:N" | "N:1" | "N:N";
+
+export interface DiagramEdge {
+  id: string;
+  from: string;
+  to: string;
+  fromField?: string;
+  toField?: string;
+  cardinality: DiagramCardinality;
+}
+
+export interface DiagramData {
+  hasSchema: boolean;
+  fileName: string | null;
+  filePath: string | null;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+  errorCount: number;
+}
+
+export interface BuildDiagramOptions {
+  hasSchema: boolean;
+  fileName: string | null;
+  filePath: string | null;
+  errorCount: number;
+}
+
+const PRIMARY_KEY = new Set(["pk", "primarykey"]);
+const UNIQUE = new Set(["unique"]);
+const FOREIGN_KEY = new Set(["fk"]);
+
+/**
+ * Turn a parsed (and partial-expanded) project into a compact graph. Entities
+ * and views become nodes; field FKs, entity-typed relations, composite FKs,
+ * and top-level refs become edges.
+ */
+export function buildDiagramData(
+  ast: Namespace[],
+  options: BuildDiagramOptions
+): DiagramData {
+  const nodes: DiagramNode[] = [];
+  const entityIds = new Map<string, string>();
+  const qualifiedEntityIds = new Map<string, string>();
+  const entityByNode = new Map<string, Entity>();
+
+  for (const namespace of ast) {
+    for (const entity of namespace.entities) {
+      const id = `entity:${namespace.name}.${entity.name}`;
+      entityIds.set(entity.name.toLowerCase(), id);
+      qualifiedEntityIds.set(
+        `${namespace.name}.${entity.name}`.toLowerCase(),
+        id
+      );
+      entityByNode.set(id, entity);
+
+      nodes.push({
+        id,
+        kind: "entity",
+        namespace: namespace.name,
+        name: entity.name,
+        fields: entity.fields.map((field) => toDiagramField(field, entity.loc)),
+        file: entity.loc?.file,
+        line: entity.loc?.startLine,
+        column: entity.loc?.startColumn,
+      });
+    }
+
+    for (const view of namespace.views ?? []) {
+      nodes.push({
+        id: `view:${namespace.name}.${view.name}`,
+        kind: "view",
+        namespace: namespace.name,
+        name: view.name,
+        fields: view.fields.map((field) => toDiagramField(field)),
+        file: view.loc?.file,
+        line: view.loc?.startLine,
+        column: view.loc?.startColumn,
+      });
+    }
+  }
+
+  const edgeMap = new Map<string, DiagramEdge>();
+  const relationPairs = new Set<string>();
+
+  const addEdge = (edge: DiagramEdge) => {
+    const key = `${edge.from}|${edge.fromField ?? ""}|${edge.to}|${edge.toField ?? ""}`;
+    if (!edgeMap.has(key)) edgeMap.set(key, edge);
+  };
+
+  const resolveEntity = (
+    table: string,
+    namespace?: string
+  ): string | undefined => {
+    const key = table.toLowerCase();
+    if (namespace) {
+      const qualified = qualifiedEntityIds.get(
+        `${namespace.toLowerCase()}.${key}`
+      );
+      if (qualified) return qualified;
+    }
+    return entityIds.get(key);
+  };
+
+  const resolveEndpoint = (
+    namespace: string,
+    endpoint: { namespace?: string; table: string }
+  ): string | undefined =>
+    resolveEntity(endpoint.table, endpoint.namespace ?? namespace);
+
+  // Field-level foreign keys: @fk(> users.id)
+  for (const namespace of ast) {
+    for (const entity of namespace.entities) {
+      const from = entityIds.get(entity.name.toLowerCase());
+      if (!from) continue;
+
+      for (const field of entity.fields) {
+        const fk = field.attributes.find(
+          (attribute) => attribute.name.toLowerCase() === "fk"
+        );
+        if (!fk) continue;
+
+        const target = parseFkTarget(fk.params);
+        if (!target) continue;
+
+        const to = resolveEntity(target.table, target.namespace);
+        if (!to || to === from) continue;
+
+        addEdge({
+          id: `fk:${from}.${field.name}->${to}.${target.column}`,
+          from,
+          to,
+          fromField: field.name,
+          toField: target.column,
+          cardinality: cardinalityForOperator(target.operator),
+        });
+      }
+
+      // Composite FKs declared on the entity.
+      for (const composite of getCompositeForeignKeys(entity)) {
+        const to = resolveEntity(
+          composite.targetTable,
+          composite.targetNamespace
+        );
+        if (!to || to === from) continue;
+
+        addEdge({
+          id: `fk:${from}.${composite.localColumns.join(",")}->${to}.${composite.targetColumns.join(",")}`,
+          from,
+          to,
+          fromField: composite.localColumns.join(", "),
+          toField: composite.targetColumns.join(", "),
+          cardinality: "N:1",
+        });
+      }
+    }
+
+    // Entity-typed fields, including inferred many-to-many pairs.
+    const relations = analyzeRelations(namespace);
+    for (const entity of namespace.entities) {
+      const from = entityIds.get(entity.name.toLowerCase());
+      if (!from) continue;
+
+      for (const field of entity.fields) {
+        const relation = relations.get(field);
+        if (!relation) continue;
+
+        const to = resolveEntity(relation.target);
+        if (!to || to === from) continue;
+
+        const pair = `relation:${[from, to].sort().join("|")}`;
+        if (relationPairs.has(pair)) continue;
+
+        relationPairs.add(pair);
+        addEdge({
+          id: pair,
+          from,
+          to,
+          fromField: field.name,
+          cardinality: cardinalityForRelation(
+            field,
+            relation.kind,
+            relation.operator
+          ),
+        });
+      }
+    }
+
+    // Top-level refs.
+    for (const ref of namespace.refs ?? []) {
+      const from = resolveEndpoint(namespace.name, ref.left);
+      const to = resolveEndpoint(namespace.name, ref.right);
+      if (!from || !to || from === to) continue;
+
+      addEdge({
+        id: `ref:${from}.${ref.left.columns.join(",")}->${to}.${ref.right.columns.join(",")}`,
+        from,
+        to,
+        fromField: ref.left.columns.join(", "),
+        toField: ref.right.columns.join(", "),
+        cardinality: cardinalityForOperator(ref.operator),
+      });
+    }
+  }
+
+  return {
+    hasSchema: options.hasSchema,
+    fileName: options.fileName,
+    filePath: options.filePath,
+    nodes: nodes.sort(compareNodes),
+    edges: [...edgeMap.values()].sort(compareEdges),
+    errorCount: options.errorCount,
+  };
+}
+
+function toDiagramField(
+  field: Field,
+  fallback?: { file?: string; startLine: number; startColumn: number }
+): DiagramField {
+  const loc = field.loc ?? fallback;
+  const attributes = new Set(
+    field.attributes.map((attribute) =>
+      attribute.name.toLowerCase().replace(/_/g, "")
+    )
+  );
+
+  return {
+    name: field.name,
+    type: fieldType(field),
+    pk: [...PRIMARY_KEY].some((name) => attributes.has(name)),
+    fk: [...FOREIGN_KEY].some((name) => attributes.has(name)),
+    unique: [...UNIQUE].some((name) => attributes.has(name)),
+    file: loc?.file,
+    line: loc?.startLine,
+    column: loc?.startColumn,
+  };
+}
+
+function fieldType(field: Field): string {
+  const args = field.typeArgs?.length ? `(${field.typeArgs.join(", ")})` : "";
+  return `${field.type}${args}${field.isArray ? "[]" : ""}`;
+}
+
+function parseFkTarget(
+  params: string[]
+):
+  | { namespace?: string; table: string; column: string; operator: RefOperator }
+  | undefined {
+  for (const param of params) {
+    const match = param
+      .trim()
+      .match(/^(<>|>|<|-)?\s*([A-Za-z_][\w.]*)\.([A-Za-z_]\w*)\s*$/);
+    if (!match) continue;
+
+    const operator = (match[1] ?? ">") as RefOperator;
+    const parts = match[2]!.split(".");
+    const table = parts.pop()!;
+    const namespace = parts.pop();
+
+    return { table, namespace, column: match[3]!, operator };
+  }
+
+  return undefined;
+}
+
+function cardinalityForOperator(operator: RefOperator): DiagramCardinality {
+  switch (operator) {
+    case "<>":
+      return "N:N";
+    case "<":
+      return "1:N";
+    case "-":
+      return "1:1";
+    default:
+      return "N:1";
+  }
+}
+
+function cardinalityForRelation(
+  field: Field,
+  kind: "relation" | "manyToMany",
+  operator?: "<" | ">" | "<>"
+): DiagramCardinality {
+  if (kind === "manyToMany") return "N:N";
+  if (operator === "<") return "1:N";
+  if (operator === ">") return "N:1";
+  if (operator === "<>") return "N:N";
+  return field.isArray ? "1:N" : "N:1";
+}
+
+function compareNodes(a: DiagramNode, b: DiagramNode): number {
+  return (
+    a.namespace.localeCompare(b.namespace) ||
+    a.kind.localeCompare(b.kind) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+function compareEdges(a: DiagramEdge, b: DiagramEdge): number {
+  return a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
+}
