@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import {
   featuresSectionContent,
   type FeatureIconKey,
@@ -100,6 +101,17 @@ export function FeaturesSection() {
               <p className="text-sm leading-relaxed text-ink-soft transition-colors duration-300 group-hover:text-muted-foreground">
                 {feature.description}
               </p>
+              {feature.href ? (
+                <a
+                  href={feature.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-[#c2410c]"
+                >
+                  {feature.linkLabel ?? "Learn more"}
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              ) : null}
             </div>
           ))}
         </div>
