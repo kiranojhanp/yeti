@@ -12,6 +12,11 @@ All notable changes to the Yeti VS Code extension are documented here.
   actions, and an open-schema action in the empty state.
 - Views are grouped after entities, and edges use offset lanes when several
   relationships share a side.
+- The diagram scales with the editor font size, fits with a readable minimum
+  (pan for larger schemas), and refits when the panel is resized.
+- Added a collapsible **Tools** row so the dialect, Generate, and filter controls
+  can be hidden; the current dialect stays visible. Removed the redundant
+  brand/file header.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command
   palette. The diagram follows the active schema and resolves imports.
 - The diagram panel owns the dialect selector and **Generate SQL** action. The

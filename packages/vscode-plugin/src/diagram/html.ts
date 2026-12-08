@@ -19,6 +19,7 @@ export function getDiagramHtml({
   <title>Yeti Diagram</title>
   <style>
     :root {
+      --ui-scale: 1;
       --bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff));
       --fg: var(--vscode-sideBar-foreground, var(--vscode-editor-foreground, #111111));
       --muted: var(--vscode-descriptionForeground, #6b6b6b);
@@ -49,7 +50,7 @@ export function getDiagramHtml({
       background: var(--bg);
       color: var(--fg);
       font-family: var(--ui);
-      font-size: 12px;
+      font-size: calc(12px * var(--ui-scale));
       -webkit-font-smoothing: antialiased;
       overflow: hidden;
     }
@@ -85,37 +86,51 @@ export function getDiagramHtml({
       overflow: hidden;
     }
 
-    .bar {
+    .tools {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      height: 36px;
-      flex: 0 0 36px;
+      height: calc(28px * var(--ui-scale));
+      flex: 0 0 calc(28px * var(--ui-scale));
       padding: 0 12px;
       border-bottom: 1px solid var(--line);
     }
 
-    .brand {
+    .tools-toggle {
+      color: var(--muted);
       font-family: var(--mono);
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: 0.22em;
+      font-size: calc(10px * var(--ui-scale));
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
 
-    .divider {
-      width: 1px;
-      height: 12px;
-      background: var(--line);
+    .tools-toggle:hover {
+      color: var(--fg);
     }
 
-    .file {
-      min-width: 0;
+    .tools-toggle[data-filtered="true"]::after {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 4px;
+      margin-left: 5px;
+      border-radius: 50%;
+      background: var(--fg);
+      vertical-align: middle;
+    }
+
+    .tools-dialect {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-family: var(--mono);
-      font-size: 10px;
       color: var(--muted);
+      font-family: var(--mono);
+      font-size: calc(10px * var(--ui-scale));
+    }
+
+    .toolbar {
+      border-bottom: 1px solid var(--line);
     }
 
     .controls {
@@ -127,17 +142,16 @@ export function getDiagramHtml({
 
     .filter {
       padding: 0 12px 8px;
-      border-bottom: 1px solid var(--line);
     }
 
     .filter input {
       width: 100%;
-      padding: 4px 6px;
+      padding: calc(4px * var(--ui-scale)) calc(6px * var(--ui-scale));
       border: 1px solid var(--line);
       background: transparent;
       color: var(--fg);
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: calc(11px * var(--ui-scale));
     }
 
     .filter input::placeholder {
@@ -158,30 +172,30 @@ export function getDiagramHtml({
 
     .select span {
       font-family: var(--mono);
-      font-size: 8px;
+      font-size: calc(9px * var(--ui-scale));
       letter-spacing: 0.16em;
       color: var(--muted);
     }
 
     .select select {
       width: 100%;
-      padding: 4px 6px;
+      padding: calc(4px * var(--ui-scale)) calc(6px * var(--ui-scale));
       border: 1px solid var(--line);
       background: transparent;
       color: var(--fg);
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: calc(11px * var(--ui-scale));
       cursor: pointer;
     }
 
     .primary {
-      height: 26px;
-      padding: 0 10px;
+      height: calc(28px * var(--ui-scale));
+      padding: 0 calc(10px * var(--ui-scale));
       border: 1px solid var(--fg);
       background: var(--fg);
       color: var(--bg);
       font-family: var(--mono);
-      font-size: 9px;
+      font-size: calc(10px * var(--ui-scale));
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -233,7 +247,6 @@ export function getDiagramHtml({
 
     .node {
       position: absolute;
-      width: 236px;
       border: 1px solid var(--line);
       background: var(--node-bg);
       color: var(--fg);
@@ -258,20 +271,21 @@ export function getDiagramHtml({
     .node header {
       display: flex;
       align-items: center;
-      gap: 5px;
-      padding: 7px 8px 7px 6px;
+      gap: calc(5px * var(--ui-scale));
+      height: calc(34px * var(--ui-scale));
+      padding: 0 calc(9px * var(--ui-scale)) 0 calc(7px * var(--ui-scale));
       border-bottom: 1px solid var(--line);
     }
 
     .node-toggle,
     .node-open {
-      width: 14px;
-      height: 16px;
-      flex: 0 0 14px;
+      width: calc(16px * var(--ui-scale));
+      height: calc(18px * var(--ui-scale));
+      flex: 0 0 calc(16px * var(--ui-scale));
       padding: 0;
       color: var(--muted);
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: calc(11px * var(--ui-scale));
       line-height: 1;
     }
 
@@ -298,7 +312,7 @@ export function getDiagramHtml({
       text-overflow: ellipsis;
       white-space: nowrap;
       font-family: var(--mono);
-      font-size: 8px;
+      font-size: calc(9.5px * var(--ui-scale));
       letter-spacing: 0.08em;
       color: var(--muted);
     }
@@ -310,33 +324,35 @@ export function getDiagramHtml({
       text-overflow: ellipsis;
       white-space: nowrap;
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: calc(13px * var(--ui-scale));
       font-weight: 600;
       letter-spacing: 0.01em;
     }
 
     .node .kind {
       font-family: var(--mono);
-      font-size: 8px;
+      font-size: calc(9px * var(--ui-scale));
       letter-spacing: 0.12em;
       color: var(--muted);
     }
 
     .fields {
       margin: 0;
-      padding: 3px 0;
+      padding: calc(4px * var(--ui-scale)) 0;
       list-style: none;
     }
 
     .field {
       display: grid;
-      grid-template-columns: 34px minmax(0, 1fr) auto;
-      gap: 6px;
-      align-items: baseline;
-      padding: 2px 9px;
+      grid-template-columns:
+        calc(38px * var(--ui-scale)) minmax(0, 1fr) auto;
+      gap: calc(7px * var(--ui-scale));
+      align-items: center;
+      height: calc(22px * var(--ui-scale));
+      padding: 0 calc(10px * var(--ui-scale));
       font-family: var(--mono);
-      font-size: 9.5px;
-      line-height: 15px;
+      font-size: calc(11px * var(--ui-scale));
+      line-height: calc(17px * var(--ui-scale));
       cursor: pointer;
     }
 
@@ -351,8 +367,8 @@ export function getDiagramHtml({
 
     .badges {
       display: flex;
-      gap: 3px;
-      font-size: 7px;
+      gap: calc(3px * var(--ui-scale));
+      font-size: calc(8px * var(--ui-scale));
       letter-spacing: 0.06em;
       color: var(--muted);
     }
@@ -374,7 +390,7 @@ export function getDiagramHtml({
     }
 
     .field .ftype {
-      max-width: 92px;
+      max-width: calc(104px * var(--ui-scale));
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -401,12 +417,12 @@ export function getDiagramHtml({
     .edge .label {
       fill: var(--muted);
       font-family: var(--mono);
-      font-size: 8px;
+      font-size: calc(9px * var(--ui-scale));
       text-anchor: middle;
       opacity: 0;
       paint-order: stroke;
       stroke: var(--bg);
-      stroke-width: 3px;
+      stroke-width: calc(3px * var(--ui-scale));
     }
 
     .edge.is-active path {
@@ -450,7 +466,7 @@ export function getDiagramHtml({
     .eyebrow {
       margin: 0;
       font-family: var(--mono);
-      font-size: 9px;
+      font-size: calc(10px * var(--ui-scale));
       letter-spacing: 0.18em;
       text-transform: uppercase;
       color: var(--muted);
@@ -459,17 +475,17 @@ export function getDiagramHtml({
     .hint {
       margin: 0;
       max-width: 30ch;
-      font-size: 11px;
+      font-size: calc(12px * var(--ui-scale));
       line-height: 1.6;
       color: var(--muted);
     }
 
     .empty-action {
-      margin-top: 6px;
-      padding: 4px 9px;
+      margin-top: calc(6px * var(--ui-scale));
+      padding: calc(4px * var(--ui-scale)) calc(9px * var(--ui-scale));
       border: 1px solid var(--fg);
       font-family: var(--mono);
-      font-size: 9px;
+      font-size: calc(10px * var(--ui-scale));
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
@@ -482,13 +498,13 @@ export function getDiagramHtml({
     .foot {
       display: flex;
       align-items: center;
-      gap: 8px;
-      height: 30px;
-      flex: 0 0 30px;
+      gap: calc(8px * var(--ui-scale));
+      height: calc(32px * var(--ui-scale));
+      flex: 0 0 calc(32px * var(--ui-scale));
       padding: 0 12px;
       border-top: 1px solid var(--line);
       font-family: var(--mono);
-      font-size: 9px;
+      font-size: calc(10px * var(--ui-scale));
       color: var(--muted);
       overflow-x: auto;
       scrollbar-width: none;
@@ -507,10 +523,10 @@ export function getDiagramHtml({
     }
 
     .quiet {
-      padding: 2px 0;
+      padding: calc(2px * var(--ui-scale)) 0;
       color: var(--muted);
       font-family: var(--mono);
-      font-size: 9px;
+      font-size: calc(10px * var(--ui-scale));
       letter-spacing: 0.06em;
     }
 
@@ -535,27 +551,28 @@ export function getDiagramHtml({
 </head>
 <body>
   <div class="app">
-    <header class="bar">
-      <span class="brand">YETI</span>
-      <span class="divider" aria-hidden="true"></span>
-      <span class="file" id="file">No schema</span>
-    </header>
-
-    <div class="controls">
-      <label class="select" for="dialect">
-        <span>DIALECT</span>
-        <select id="dialect">
-          <option value="postgres">PostgreSQL</option>
-          <option value="mysql">MySQL</option>
-          <option value="sqlite">SQLite</option>
-          <option value="mssql">SQL Server</option>
-        </select>
-      </label>
-      <button class="primary" id="generate" type="button" title="Generate SQL (Ctrl/Cmd+Enter)" disabled>Generate SQL</button>
+    <div class="tools">
+      <button class="tools-toggle" id="toolbarToggle" type="button" title="Diagram tools" aria-expanded="false" aria-controls="toolbar">⚙ Tools ▸</button>
+      <span class="tools-dialect" id="dialectMeta">PostgreSQL</span>
     </div>
 
-    <div class="filter">
-      <input id="filter" type="search" placeholder="Filter tables  /" aria-label="Filter tables" autocomplete="off" spellcheck="false" disabled />
+    <div class="toolbar" id="toolbar" hidden>
+      <div class="controls">
+        <label class="select" for="dialect">
+          <span>DIALECT</span>
+          <select id="dialect">
+            <option value="postgres">PostgreSQL</option>
+            <option value="mysql">MySQL</option>
+            <option value="sqlite">SQLite</option>
+            <option value="mssql">SQL Server</option>
+          </select>
+        </label>
+        <button class="primary" id="generate" type="button" title="Generate SQL (Ctrl/Cmd+Enter)" disabled>Generate SQL</button>
+      </div>
+
+      <div class="filter">
+        <input id="filter" type="search" placeholder="Filter tables  /" aria-label="Filter tables" autocomplete="off" spellcheck="false" disabled />
+      </div>
     </div>
 
     <main class="canvas" id="canvas" title="Drag to pan · scroll to zoom · click a table to focus">

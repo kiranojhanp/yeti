@@ -38,7 +38,9 @@ Open the diagram with **Yeti: Open Diagram** in the editor title bar or the Yeti
 icon in the Activity Bar. It follows the active schema, resolves imports, and
 supports pan, zoom, fit, reset, draggable nodes with saved positions, collapse
 and search/filter, pinned relationship highlighting, and click-to-source. The
-dialect selector and **Generate SQL** action live in the panel.
+diagram scales with your editor font size; a collapsible **Tools** row holds the
+dialect selector, **Generate SQL**, and the filter. The panel refits when it is
+resized.
 
 The status bar shows the dialect that **Generate SQL** will use. Click it, or run
 **Yeti: Select SQL Dialect**, to switch dialects. The choice is remembered per

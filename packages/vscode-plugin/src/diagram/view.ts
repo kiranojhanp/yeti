@@ -59,6 +59,14 @@ export class DiagramView implements vscode.WebviewViewProvider {
         if (document.languageId === "yeti") {
           this.scheduleUpdate();
         }
+      }),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (
+          event.affectsConfiguration("editor.fontSize") ||
+          event.affectsConfiguration("window.zoomLevel")
+        ) {
+          this.scheduleUpdate();
+        }
       })
     );
   }
@@ -125,6 +133,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        uiScale: this.uiScale(),
       });
       return;
     }
@@ -144,6 +153,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        uiScale: this.uiScale(),
       });
       return;
     }
@@ -160,6 +170,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        uiScale: this.uiScale(),
       });
       return;
     }
@@ -202,7 +213,16 @@ export class DiagramView implements vscode.WebviewViewProvider {
       dialect: currentDialect(this.context),
       positions: this.positions(),
       collapsed: this.collapsed(),
+      uiScale: this.uiScale(),
     });
+  }
+
+  private uiScale(): number {
+    const fontSize = vscode.workspace
+      .getConfiguration("editor")
+      .get<number>("fontSize", 14);
+
+    return Math.min(1.6, Math.max(0.9, fontSize / 14));
   }
 
   private positions(): Positions {

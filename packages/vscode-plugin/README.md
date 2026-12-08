@@ -70,10 +70,14 @@ active `.yeti` file and resolves imports.
 - Filter tables and fields with the search box (`/` focuses it)
 - `Ctrl+Enter` / `Cmd+Enter` generates from the panel
 - With no schema open, the panel offers an **Open a .yeti file…** action
+- The **Tools** row collapses the dialect, Generate, and filter controls so the
+  diagram gets the full panel height. The current dialect stays visible
+- The diagram scales with your editor font size. Fit keeps a readable minimum;
+  drag to pan or use the zoom controls for schemas larger than the panel
 
-The dialect selector and **Generate SQL** live in the panel. The generated SQL
-opens in a native editor beside the schema, so it keeps syntax highlighting,
-find, folding, and your theme.
+The dialect selector and **Generate SQL** live in the panel's **Tools** row. The
+generated SQL opens in a native editor beside the schema, so it keeps syntax
+highlighting, find, folding, and your theme.
 
 ## Generated SQL
 

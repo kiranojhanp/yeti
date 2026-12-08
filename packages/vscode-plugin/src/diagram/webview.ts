@@ -16,6 +16,7 @@ interface DataMessage {
   dialect: Dialect;
   positions: Positions;
   collapsed: string[];
+  uiScale: number;
 }
 
 interface State {
@@ -33,6 +34,7 @@ interface State {
   renderedFile: string | null;
   hasRendered: boolean;
   columns: number;
+  uiScale: number;
 }
 
 declare function acquireVsCodeApi(): {
@@ -43,10 +45,16 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-const NODE_WIDTH = 236;
-const HEADER_HEIGHT = 30;
-const FIELD_HEIGHT = 19;
-const NODE_PADDING = 6;
+const BASE_NODE_WIDTH = 260;
+const BASE_HEADER_HEIGHT = 34;
+const BASE_FIELD_HEIGHT = 22;
+const BASE_NODE_PADDING = 8;
+const BASE_MARGIN = 48;
+const BASE_GUTTER_LEFT = 14;
+const BASE_GUTTER_GAP = 36;
+const BASE_WORLD_PADDING = 52;
+const BASE_FIT_PADDING = 24;
+const MIN_FIT_SCALE = 0.9;
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 2.5;
 
@@ -65,6 +73,7 @@ const state: State = {
   renderedFile: null,
   hasRendered: false,
   columns: 1,
+  uiScale: 1,
 };
 
 const canvas = document.getElementById("canvas") as HTMLElement;
@@ -73,7 +82,6 @@ const nodesEl = document.getElementById("nodes") as HTMLElement;
 const edgesEl = document.getElementById("edges") as unknown as SVGSVGElement;
 const empty = document.getElementById("empty") as HTMLElement;
 const emptyHint = document.getElementById("emptyHint") as HTMLElement;
-const fileLabel = document.getElementById("file") as HTMLElement;
 const meta = document.getElementById("meta") as HTMLElement;
 const problems = document.getElementById("problems") as HTMLButtonElement;
 const status = document.getElementById("status") as HTMLElement;
@@ -86,6 +94,11 @@ const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const fitButton = document.getElementById("fit") as HTMLButtonElement;
 const resetButton = document.getElementById("reset") as HTMLButtonElement;
+const toolbar = document.getElementById("toolbar") as HTMLElement;
+const toolbarToggle = document.getElementById(
+  "toolbarToggle"
+) as HTMLButtonElement;
+const dialectMeta = document.getElementById("dialectMeta") as HTMLElement;
 
 const nodeEls = new Map<string, HTMLElement>();
 const edgeEls = new Map<string, SVGGElement>();
@@ -105,14 +118,23 @@ window.addEventListener("message", (event: MessageEvent) => {
         state.data?.fileName !== payload.data.fileName ||
         state.data?.filePath !== payload.data.filePath;
 
+      const nextScale =
+        typeof payload.uiScale === "number" ? payload.uiScale : state.uiScale;
+      const scaleChanged = nextScale !== state.uiScale;
+
       state.data = payload.data;
       state.dialect = payload.dialect;
-      state.positions = payload.positions ?? {};
+      state.uiScale = nextScale;
+      applyUiScale();
+      state.positions = scalePositions(payload.positions ?? {}, nextScale);
       state.collapsed = new Set(payload.collapsed ?? []);
       state.hoveredNode = null;
       dialectSelect.value = state.dialect;
-      if (fileChanged) {
+      updateDialectLabel();
+      if (fileChanged || scaleChanged) {
         state.hasRendered = false;
+      }
+      if (fileChanged) {
         state.selectedNode = null;
         state.filter = "";
         filterInput.value = "";
@@ -124,6 +146,7 @@ window.addEventListener("message", (event: MessageEvent) => {
     case "dialect":
       state.dialect = message.dialect as Dialect;
       dialectSelect.value = state.dialect;
+      updateDialectLabel();
       break;
 
     case "busy":
@@ -144,10 +167,18 @@ generate.addEventListener("click", () => {
 
 dialectSelect.addEventListener("change", () => {
   state.dialect = dialectSelect.value as Dialect;
+  updateDialectLabel();
   vscode.postMessage({
     type: "selectDialect",
     dialect: state.dialect,
   });
+});
+
+toolbarToggle.addEventListener("click", () => {
+  const open = toolbar.hidden;
+  toolbar.hidden = !open;
+  toolbarToggle.setAttribute("aria-expanded", String(open));
+  toolbarToggle.textContent = open ? "⚙ Tools ▾" : "⚙ Tools ▸";
 });
 
 problems.addEventListener("click", () => {
@@ -172,6 +203,25 @@ filterInput.addEventListener("input", () => {
   state.filter = filterInput.value;
   applyFilter();
 });
+
+let resizeTimer: number | undefined;
+const resizeObserver = new ResizeObserver(() => {
+  if (resizeTimer) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    if (!state.data || state.data.nodes.length === 0) return;
+
+    const columns = canvas.clientWidth >= 620 ? 2 : 1;
+    if (columns !== state.columns) {
+      state.positions = {};
+      layoutNodes();
+      render();
+      return;
+    }
+
+    fit();
+  }, 150);
+});
+resizeObserver.observe(canvas);
 
 openSchema.addEventListener("click", () => {
   vscode.postMessage({ type: "openSchema" });
@@ -252,6 +302,69 @@ canvas.addEventListener("pointerdown", (event: PointerEvent) => {
 
 canvas.addEventListener("pointerleave", () => setHoveredNode(null));
 
+function scaleUnits(value: number): number {
+  return Math.round(value * state.uiScale);
+}
+
+function nodeWidth(): number {
+  return scaleUnits(BASE_NODE_WIDTH);
+}
+
+function headerHeight(): number {
+  return scaleUnits(BASE_HEADER_HEIGHT);
+}
+
+function fieldHeight(): number {
+  return scaleUnits(BASE_FIELD_HEIGHT);
+}
+
+function nodePadding(): number {
+  return scaleUnits(BASE_NODE_PADDING);
+}
+
+function margin(): number {
+  return scaleUnits(BASE_MARGIN);
+}
+
+function gutterRight(): number {
+  return margin() + nodeWidth() + scaleUnits(BASE_GUTTER_GAP);
+}
+
+function worldPadding(): number {
+  return scaleUnits(BASE_WORLD_PADDING);
+}
+
+function applyUiScale(): void {
+  document.documentElement.style.setProperty(
+    "--ui-scale",
+    String(state.uiScale)
+  );
+}
+
+function updateDialectLabel(): void {
+  dialectMeta.textContent =
+    dialectSelect.selectedOptions[0]?.text ?? "PostgreSQL";
+}
+
+function scalePositions(positions: Positions, scale: number): Positions {
+  const scaled: Positions = {};
+  for (const [id, position] of Object.entries(positions)) {
+    scaled[id] = { x: position.x * scale, y: position.y * scale };
+  }
+  return scaled;
+}
+
+function persistPositions(): void {
+  const base: Positions = {};
+  for (const [id, position] of Object.entries(state.positions)) {
+    base[id] = {
+      x: position.x / state.uiScale,
+      y: position.y / state.uiScale,
+    };
+  }
+  vscode.postMessage({ type: "savePositions", positions: base });
+}
+
 function render(): void {
   const data = state.data;
 
@@ -264,16 +377,12 @@ function render(): void {
     state.selectedNode = null;
     state.hoveredNode = null;
     world.hidden = true;
-    fileLabel.textContent = "No schema";
-    fileLabel.title = "";
     meta.textContent = "—";
     problems.hidden = true;
     generate.disabled = true;
     return;
   }
 
-  fileLabel.textContent = data.fileName ?? "schema.yeti";
-  fileLabel.title = data.filePath ?? "";
   generate.disabled = state.busy;
 
   if (data.nodes.length === 0) {
@@ -366,6 +475,7 @@ function renderNodes(): void {
     );
     element.style.left = `${state.positions[node.id]?.x ?? 0}px`;
     element.style.top = `${state.positions[node.id]?.y ?? 0}px`;
+    element.style.width = `${nodeWidth()}px`;
     element.style.height = `${heightFor(node)}px`;
 
     const header = document.createElement("header");
@@ -565,10 +675,7 @@ function makeDraggable(node: DiagramNode, element: HTMLElement): void {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       if (element.dataset.moved === "true") {
-        vscode.postMessage({
-          type: "savePositions",
-          positions: state.positions,
-        });
+        persistPositions();
       }
     };
 
@@ -599,19 +706,22 @@ function renderEdges(): void {
     const fromRect = {
       x: fromPosition.x,
       y: fromPosition.y,
-      width: NODE_WIDTH,
+      width: nodeWidth(),
       height: heightFor(from),
     };
     const toRect = {
       x: toPosition.x,
       y: toPosition.y,
-      width: NODE_WIDTH,
+      width: nodeWidth(),
       height: heightFor(to),
     };
 
     const side = laneIndex % 2 === 0 ? "left" : "right";
     const lane = Math.min(Math.floor(laneIndex / 2), 2);
-    const gutter = side === "left" ? 14 + lane * 10 : 314 - lane * 10;
+    const gutter =
+      side === "left"
+        ? scaleUnits(BASE_GUTTER_LEFT) + lane * scaleUnits(10)
+        : gutterRight() - lane * scaleUnits(10);
     laneIndex += 1;
 
     const geometry =
@@ -784,7 +894,7 @@ function fieldRow(node: DiagramNode, fieldName: string | undefined): number {
   if (index < 0) return position.y + heightFor(node) / 2;
 
   return (
-    position.y + HEADER_HEIGHT + 3 + index * FIELD_HEIGHT + FIELD_HEIGHT / 2
+    position.y + headerHeight() + 3 + index * fieldHeight() + fieldHeight() / 2
   );
 }
 
@@ -819,6 +929,8 @@ function applyActiveClasses(): void {
 function applyFilter(): void {
   const query = state.filter.trim().toLowerCase();
   const matches = new Map<string, boolean>();
+
+  toolbarToggle.dataset.filtered = String(Boolean(query));
 
   for (const node of state.data?.nodes ?? []) {
     const match =
@@ -872,10 +984,7 @@ function toggleCollapse(node: DiagramNode): void {
     collapsed: [...state.collapsed],
   });
   if (position) {
-    vscode.postMessage({
-      type: "savePositions",
-      positions: state.positions,
-    });
+    persistPositions();
   }
 
   render();
@@ -898,7 +1007,7 @@ function layoutNodes(): void {
   const ids = new Set(data.nodes.map((node) => node.id));
   for (const node of data.nodes) {
     graph.setNode(node.id, {
-      width: NODE_WIDTH,
+      width: nodeWidth(),
       height: heightFor(node),
     });
   }
@@ -940,7 +1049,7 @@ function layoutNodes(): void {
   if (views.length > 0) groups.push(views);
 
   const next: Positions = {};
-  let y = 24;
+  let y = scaleUnits(24);
 
   for (const group of groups) {
     for (let index = 0; index < group.length; index += columns) {
@@ -949,12 +1058,15 @@ function layoutNodes(): void {
 
       row.forEach((node, column) => {
         next[node.id] = {
-          x: columns === 1 ? 44 : 24 + column * (NODE_WIDTH + 24),
+          x:
+            columns === 1
+              ? margin()
+              : scaleUnits(24) + column * (nodeWidth() + scaleUnits(24)),
           y,
         };
       });
 
-      y += rowHeight + 40;
+      y += rowHeight + scaleUnits(40);
     }
   }
 
@@ -962,11 +1074,11 @@ function layoutNodes(): void {
 }
 
 function heightFor(node: DiagramNode): number {
-  if (state.collapsed.has(node.id)) return HEADER_HEIGHT;
+  if (state.collapsed.has(node.id)) return headerHeight();
   return (
-    HEADER_HEIGHT +
-    Math.max(node.fields.length, 1) * FIELD_HEIGHT +
-    NODE_PADDING
+    headerHeight() +
+    Math.max(node.fields.length, 1) * fieldHeight() +
+    nodePadding()
   );
 }
 
@@ -989,7 +1101,7 @@ function contentBounds(): {
     if (!position) continue;
     minX = Math.min(minX, position.x);
     minY = Math.min(minY, position.y);
-    maxX = Math.max(maxX, position.x + NODE_WIDTH);
+    maxX = Math.max(maxX, position.x + nodeWidth());
     maxY = Math.max(maxY, position.y + heightFor(node));
   }
 
@@ -1005,8 +1117,8 @@ function contentBounds(): {
 
 function updateWorldSize(): void {
   const bounds = contentBounds();
-  const width = (bounds?.x ?? 0) + (bounds?.width ?? 0) + 48;
-  const height = (bounds?.y ?? 0) + (bounds?.height ?? 0) + 48;
+  const width = (bounds?.x ?? 0) + (bounds?.width ?? 0) + worldPadding();
+  const height = (bounds?.y ?? 0) + (bounds?.height ?? 0) + worldPadding();
 
   world.style.width = `${width}px`;
   world.style.height = `${height}px`;
@@ -1023,26 +1135,38 @@ function fit(): void {
   const worldWidth = Number.parseFloat(world.style.width) || content.width;
   const bounds = {
     x: 0,
-    y: content.y - 12,
+    y: content.y - scaleUnits(12),
     width: worldWidth,
-    height: content.height + 24,
+    height: content.height + scaleUnits(24),
   };
 
   const rect = canvas.getBoundingClientRect();
-  const padding = 24;
-  const scale = clamp(
-    Math.min(
-      (rect.width - padding * 2) / Math.max(bounds.width, 1),
-      (rect.height - padding * 2) / Math.max(bounds.height, 1),
-      1.1
-    ),
-    MIN_SCALE,
+  const padding = scaleUnits(BASE_FIT_PADDING);
+  const computed = Math.min(
+    (rect.width - padding * 2) / Math.max(bounds.width, 1),
+    (rect.height - padding * 2) / Math.max(bounds.height, 1),
     1.1
   );
+  const scale = clamp(Math.max(computed, MIN_FIT_SCALE), MIN_SCALE, 1.1);
 
   state.scale = scale;
-  state.tx = (rect.width - bounds.width * scale) / 2 - bounds.x * scale;
-  state.ty = (rect.height - bounds.height * scale) / 2 - bounds.y * scale;
+
+  const contentWidth = bounds.width * scale;
+  const contentHeight = bounds.height * scale;
+  const availableWidth = rect.width - padding * 2;
+  const availableHeight = rect.height - padding * 2;
+
+  state.tx =
+    (contentWidth <= availableWidth
+      ? (rect.width - contentWidth) / 2
+      : padding) -
+    bounds.x * scale;
+  state.ty =
+    (contentHeight <= availableHeight
+      ? (rect.height - contentHeight) / 2
+      : padding) -
+    bounds.y * scale;
+
   applyTransform();
 }
 
@@ -1104,5 +1228,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+applyUiScale();
+updateDialectLabel();
 render();
 vscode.postMessage({ type: "ready" });
