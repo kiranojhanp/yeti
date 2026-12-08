@@ -76,6 +76,33 @@
           ],
           "default": "postgres",
           "description": "Default SQL dialect for `Yeti: Generate SQL`. Selecting a dialect from the status bar overrides this for the current workspace."
+        },
+        "yeti.diagram.fontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Font size for diagram table text in pixels. Set to 0 to follow the editor font size. Workspace settings override user settings."
+        },
+        "yeti.diagram.layout": {
+          "type": "string",
+          "enum": [
+            "top-down",
+            "left-right",
+            "manual"
+          ],
+          "enumItemLabels": [
+            "Top down",
+            "Left to right",
+            "Manual"
+          ],
+          "enumDescriptions": [
+            "Place parent tables above the tables they reference.",
+            "Place parent tables to the left of the tables they reference.",
+            "Keep cards where you drag them and arrange new cards at the bottom."
+          ],
+          "default": "top-down",
+          "description": "Automatic layout for the Yeti diagram. Manual keeps your dragged positions. Workspace settings override user settings."
         }
       }
     },

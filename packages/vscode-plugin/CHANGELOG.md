@@ -14,9 +14,15 @@ All notable changes to the Yeti VS Code extension are documented here.
   relationships share a side.
 - The diagram scales with the editor font size, fits with a readable minimum
   (pan for larger schemas), and refits when the panel is resized.
-- Added a collapsible **Tools** row so the dialect, Generate, and filter controls
-  can be hidden; the current dialect stays visible. Removed the redundant
-  brand/file header.
+- Added a collapsible **Tools** row so the dialect, layout, Generate, and filter
+  controls can be hidden; the current dialect and layout stay visible. Removed
+  the redundant brand/file header.
+- Added `yeti.diagram.fontSize` and larger default table text. Set it to `0` to
+  follow the editor font size, or to a pixel size for a fixed, larger diagram.
+  Workspace settings override user settings.
+- Added `yeti.diagram.layout` and a layout selector: **Top down**,
+  **Left to right**, or **Manual**. Manual keeps your dragged card positions and
+  places new tables at the bottom.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command
   palette. The diagram follows the active schema and resolves imports.
 - The diagram panel owns the dialect selector and **Generate SQL** action. The
@@ -34,7 +40,9 @@ All notable changes to the Yeti VS Code extension are documented here.
 - Multi-file schemas resolve `use * from` and `import` when the active file is
   saved; unsaved imports prompt to save before generating. The language server
   now loads the merged project, so imports do not produce false errors and
-  completion, hover, and go-to-definition include imported symbols.
+  completion, hover, and go-to-definition include imported symbols. An
+  unqualified foreign key can target a unique entity from an imported
+  namespace; ambiguous names report the qualified candidates.
 - Added command palette, editor context menu, and editor title entries.
 - Added snippets for namespaces, entities, enums, partials, views, composite
   types, refs, fields, doc comments, and imports.

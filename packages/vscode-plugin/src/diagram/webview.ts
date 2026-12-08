@@ -1,5 +1,10 @@
 import dagre from "@dagrejs/dagre";
-import type { DiagramData, DiagramEdge, DiagramNode } from "./data";
+import type {
+  DiagramData,
+  DiagramEdge,
+  DiagramLayout,
+  DiagramNode,
+} from "./data";
 
 type Dialect = "postgres" | "mysql" | "sqlite" | "mssql";
 
@@ -16,6 +21,7 @@ interface DataMessage {
   dialect: Dialect;
   positions: Positions;
   collapsed: string[];
+  layout: DiagramLayout;
   uiScale: number;
 }
 
@@ -34,6 +40,7 @@ interface State {
   renderedFile: string | null;
   hasRendered: boolean;
   columns: number;
+  layout: DiagramLayout;
   uiScale: number;
 }
 
@@ -45,10 +52,10 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-const BASE_NODE_WIDTH = 260;
-const BASE_HEADER_HEIGHT = 34;
-const BASE_FIELD_HEIGHT = 22;
-const BASE_NODE_PADDING = 8;
+const BASE_NODE_WIDTH = 272;
+const BASE_HEADER_HEIGHT = 36;
+const BASE_FIELD_HEIGHT = 24;
+const BASE_NODE_PADDING = 10;
 const BASE_MARGIN = 48;
 const BASE_GUTTER_LEFT = 14;
 const BASE_GUTTER_GAP = 36;
@@ -73,6 +80,7 @@ const state: State = {
   renderedFile: null,
   hasRendered: false,
   columns: 1,
+  layout: "top-down",
   uiScale: 1,
 };
 
@@ -88,6 +96,7 @@ const status = document.getElementById("status") as HTMLElement;
 const zoomLabel = document.getElementById("zoom") as HTMLElement;
 const generate = document.getElementById("generate") as HTMLButtonElement;
 const dialectSelect = document.getElementById("dialect") as HTMLSelectElement;
+const layoutSelect = document.getElementById("layout") as HTMLSelectElement;
 const filterInput = document.getElementById("filter") as HTMLInputElement;
 const openSchema = document.getElementById("openSchema") as HTMLButtonElement;
 const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
@@ -121,17 +130,38 @@ window.addEventListener("message", (event: MessageEvent) => {
       const nextScale =
         typeof payload.uiScale === "number" ? payload.uiScale : state.uiScale;
       const scaleChanged = nextScale !== state.uiScale;
+      const nextLayout = payload.layout ?? state.layout;
+      const layoutChanged = nextLayout !== state.layout;
+
+      const incomingPositions = scalePositions(
+        payload.positions ?? {},
+        nextScale
+      );
+      const keepManualPositions =
+        layoutChanged &&
+        nextLayout === "manual" &&
+        !fileChanged &&
+        Object.keys(incomingPositions).length === 0;
 
       state.data = payload.data;
       state.dialect = payload.dialect;
+      state.layout = nextLayout;
+      if (keepManualPositions && scaleChanged) {
+        state.positions = scalePositions(
+          state.positions,
+          nextScale / state.uiScale
+        );
+      } else if (!keepManualPositions) {
+        state.positions = incomingPositions;
+      }
       state.uiScale = nextScale;
       applyUiScale();
-      state.positions = scalePositions(payload.positions ?? {}, nextScale);
       state.collapsed = new Set(payload.collapsed ?? []);
       state.hoveredNode = null;
       dialectSelect.value = state.dialect;
-      updateDialectLabel();
-      if (fileChanged || scaleChanged) {
+      layoutSelect.value = state.layout;
+      updateToolbarLabels();
+      if (fileChanged || scaleChanged || layoutChanged) {
         state.hasRendered = false;
       }
       if (fileChanged) {
@@ -146,7 +176,7 @@ window.addEventListener("message", (event: MessageEvent) => {
     case "dialect":
       state.dialect = message.dialect as Dialect;
       dialectSelect.value = state.dialect;
-      updateDialectLabel();
+      updateToolbarLabels();
       break;
 
     case "busy":
@@ -167,10 +197,20 @@ generate.addEventListener("click", () => {
 
 dialectSelect.addEventListener("change", () => {
   state.dialect = dialectSelect.value as Dialect;
-  updateDialectLabel();
+  updateToolbarLabels();
   vscode.postMessage({
     type: "selectDialect",
     dialect: state.dialect,
+  });
+});
+
+layoutSelect.addEventListener("change", () => {
+  state.layout = layoutSelect.value as DiagramLayout;
+  updateToolbarLabels();
+  vscode.postMessage({
+    type: "setLayout",
+    layout: state.layout,
+    positions: basePositions(),
   });
 });
 
@@ -212,6 +252,11 @@ const resizeObserver = new ResizeObserver(() => {
   if (resizeTimer) window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
     if (!state.data || state.data.nodes.length === 0) return;
+
+    if (state.layout !== "top-down") {
+      fit();
+      return;
+    }
 
     const columns = preferredColumns();
     if (columns !== state.columns) {
@@ -351,9 +396,11 @@ function applyUiScale(): void {
   );
 }
 
-function updateDialectLabel(): void {
-  dialectMeta.textContent =
-    dialectSelect.selectedOptions[0]?.text ?? "PostgreSQL";
+function updateToolbarLabels(): void {
+  const dialect = dialectSelect.selectedOptions[0]?.text ?? "PostgreSQL";
+  const layout = layoutSelect.selectedOptions[0]?.text ?? "Top down";
+  dialectMeta.textContent = `${dialect} · ${layout}`;
+  dialectMeta.title = `${dialect} · ${layout}`;
 }
 
 function scalePositions(positions: Positions, scale: number): Positions {
@@ -364,7 +411,7 @@ function scalePositions(positions: Positions, scale: number): Positions {
   return scaled;
 }
 
-function persistPositions(): void {
+function basePositions(): Positions {
   const base: Positions = {};
   for (const [id, position] of Object.entries(state.positions)) {
     base[id] = {
@@ -372,7 +419,14 @@ function persistPositions(): void {
       y: position.y / state.uiScale,
     };
   }
-  vscode.postMessage({ type: "savePositions", positions: base });
+  return base;
+}
+
+function persistPositions(): void {
+  vscode.postMessage({
+    type: "savePositions",
+    positions: basePositions(),
+  });
 }
 
 function render(): void {
@@ -735,7 +789,7 @@ function renderEdges(): void {
     laneIndex += 1;
 
     const geometry =
-      state.columns === 1
+      state.layout === "top-down" && state.columns === 1
         ? orthogonalGeometry(fromRect, toRect, from, to, edge, side, gutter)
         : edgeGeometry(fromRect, toRect);
 
@@ -1004,9 +1058,34 @@ function layoutNodes(): void {
   const data = state.data;
   if (!data) return;
 
+  if (state.layout === "manual") {
+    const next: Positions = {};
+    let bottom = 0;
+
+    for (const node of data.nodes) {
+      const position = state.positions[node.id];
+      if (!position) continue;
+      next[node.id] = position;
+      bottom = Math.max(bottom, position.y + heightFor(node));
+    }
+
+    let y = bottom > 0 ? bottom + scaleUnits(BASE_MARGIN) : scaleUnits(24);
+
+    for (const node of data.nodes) {
+      if (next[node.id]) continue;
+      next[node.id] = { x: margin(), y };
+      y += heightFor(node) + scaleUnits(24);
+    }
+
+    state.positions = next;
+    state.columns = 1;
+    return;
+  }
+
+  const leftToRight = state.layout === "left-right";
   const graph = new dagre.graphlib.Graph();
   graph.setGraph({
-    rankdir: "TB",
+    rankdir: leftToRight ? "LR" : "TB",
     nodesep: 28,
     ranksep: 54,
     marginx: 24,
@@ -1030,8 +1109,7 @@ function layoutNodes(): void {
   dagre.layout(graph);
 
   // Dagre gives us dependency ranks. A sidebar is narrow, so turn each rank
-  // into one or two readable rows instead of letting disconnected nodes widen
-  // the whole canvas.
+  // into readable rows (top-down) or columns (left-to-right).
   const ranks = new Map<number, DiagramNode[]>();
   const views: DiagramNode[] = [];
 
@@ -1041,14 +1119,14 @@ function layoutNodes(): void {
       continue;
     }
 
-    const placed = graph.node(node.id) as { y: number } | undefined;
-    const rank = Math.round((placed?.y ?? 0) / 10);
+    const placed = graph.node(node.id) as { x: number; y: number } | undefined;
+    const rank = Math.round(((leftToRight ? placed?.x : placed?.y) ?? 0) / 10);
     const group = ranks.get(rank);
     if (group) group.push(node);
     else ranks.set(rank, [node]);
   }
 
-  const columns = preferredColumns();
+  const columns = leftToRight ? 1 : preferredColumns();
   state.columns = columns;
 
   const groups = [...ranks.entries()]
@@ -1059,24 +1137,36 @@ function layoutNodes(): void {
   if (views.length > 0) groups.push(views);
 
   const next: Positions = {};
-  let y = scaleUnits(24);
 
-  for (const group of groups) {
-    for (let index = 0; index < group.length; index += columns) {
-      const row = group.slice(index, index + columns);
-      const rowHeight = Math.max(...row.map(heightFor));
+  if (leftToRight) {
+    let x = margin();
+    for (const group of groups) {
+      let y = scaleUnits(24);
+      for (const node of group) {
+        next[node.id] = { x, y };
+        y += heightFor(node) + scaleUnits(24);
+      }
+      x += nodeWidth() + scaleUnits(48);
+    }
+  } else {
+    let y = scaleUnits(24);
+    for (const group of groups) {
+      for (let index = 0; index < group.length; index += columns) {
+        const row = group.slice(index, index + columns);
+        const rowHeight = Math.max(...row.map(heightFor));
 
-      row.forEach((node, column) => {
-        next[node.id] = {
-          x:
-            columns === 1
-              ? margin()
-              : scaleUnits(24) + column * (nodeWidth() + scaleUnits(24)),
-          y,
-        };
-      });
+        row.forEach((node, column) => {
+          next[node.id] = {
+            x:
+              columns === 1
+                ? margin()
+                : scaleUnits(24) + column * (nodeWidth() + scaleUnits(24)),
+            y,
+          };
+        });
 
-      y += rowHeight + scaleUnits(40);
+        y += rowHeight + scaleUnits(40);
+      }
     }
   }
 
@@ -1239,6 +1329,6 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 applyUiScale();
-updateDialectLabel();
+updateToolbarLabels();
 render();
 vscode.postMessage({ type: "ready" });

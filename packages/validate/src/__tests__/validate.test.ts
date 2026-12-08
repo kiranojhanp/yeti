@@ -52,6 +52,62 @@ namespace auth:
 
     expect(diagnostics).toEqual([]);
   });
+
+  it("resolves an unqualified foreign key to a unique imported entity", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("keeps the local entity when an unqualified name exists locally", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("reports ambiguous unqualified foreign keys", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+
+namespace billing:
+  entity users:
+    id: serial @pk
+`);
+
+    const ambiguous = diagnostics.find(
+      (diagnostic) => diagnostic.code === "VALIDATE.UNKNOWN_FK_TARGET"
+    );
+    expect(ambiguous?.message).toContain("ambiguous");
+    expect(ambiguous?.message).toContain("auth.users");
+    expect(ambiguous?.message).toContain("billing.users");
+  });
 });
 
 describe("duplicate names", () => {

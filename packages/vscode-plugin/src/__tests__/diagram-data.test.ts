@@ -56,6 +56,45 @@ describe("buildDiagramData", () => {
     });
   });
 
+  it("resolves an unqualified FK to a unique imported entity", () => {
+    const data = diagramFor(`namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer! @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    expect(data.edges).toHaveLength(1);
+    expect(data.edges[0]).toMatchObject({
+      from: "entity:app.posts",
+      to: "entity:auth.users",
+      fromField: "user_id",
+      toField: "id",
+    });
+  });
+
+  it("prefers a local entity when short names collide", () => {
+    const data = diagramFor(`namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer! @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    const edge = data.edges.find(
+      (candidate) => candidate.fromField === "user_id"
+    );
+    expect(edge?.to).toBe("entity:app.users");
+  });
+
   it("adds relation edges for entity-typed fields", () => {
     const data = diagramFor(`namespace app:
   entity users:

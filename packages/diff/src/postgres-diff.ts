@@ -437,7 +437,13 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
         const parsed = parseReference(reference);
         if (!parsed) continue;
 
-        const targetNamespaceName = parsed.namespace ?? namespace.name;
+        const targetNamespaceName = resolveTargetNamespace(
+          entityIndex,
+          namespace.name,
+          parsed.namespace,
+          parsed.table
+        );
+        if (!targetNamespaceName) continue;
         const targetNamespace = namespaces.get(targetNamespaceName);
         if (!targetNamespace) continue;
 
@@ -480,7 +486,13 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
       }
 
       for (const composite of getCompositeForeignKeys(entity)) {
-        const targetNamespaceName = composite.targetNamespace ?? namespace.name;
+        const targetNamespaceName = resolveTargetNamespace(
+          entityIndex,
+          namespace.name,
+          composite.targetNamespace,
+          composite.targetTable
+        );
+        if (!targetNamespaceName) continue;
         const targetNamespace = namespaces.get(targetNamespaceName);
         if (!targetNamespace) continue;
 
@@ -524,6 +536,26 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
   }
 
   return definitions;
+}
+
+function resolveTargetNamespace(
+  entityIndex: Map<string, Map<string, Entity>>,
+  currentNamespace: string,
+  requestedNamespace: string | undefined,
+  table: string
+): string | undefined {
+  if (requestedNamespace) {
+    return entityIndex.get(requestedNamespace)?.has(table)
+      ? requestedNamespace
+      : undefined;
+  }
+
+  if (entityIndex.get(currentNamespace)?.has(table)) return currentNamespace;
+
+  const matches = [...entityIndex.entries()].filter(([, entities]) =>
+    entities.has(table)
+  );
+  return matches.length === 1 ? matches[0]![0] : undefined;
 }
 
 function fkSignature(definition: FkDefinition): string {

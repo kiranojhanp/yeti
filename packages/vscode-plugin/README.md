@@ -31,7 +31,8 @@ CLI on your `PATH`.
 - **Editor actions** in the generated SQL tab: Regenerate, Save SQL As…, and
   Select Dialect
 - **Multi-file schemas** — `use * from './base'` and `import './base'` resolve
-  in the language server, diagram, and generator
+  in the language server, diagram, and generator. Unqualified foreign keys can
+  target a unique entity from an imported namespace
 - **Dialect status bar** — click it to switch the SQL target; the choice is
   remembered per workspace
 
@@ -47,9 +48,11 @@ CLI on your `PATH`.
 
 ## Settings
 
-| Setting               | Default    | What it does                                        |
-| --------------------- | ---------- | --------------------------------------------------- |
-| `yeti.defaultDialect` | `postgres` | Dialect used until you pick one from the status bar |
+| Setting                 | Default    | What it does                                                        |
+| ----------------------- | ---------- | ------------------------------------------------------------------- |
+| `yeti.defaultDialect`   | `postgres` | Dialect used until you pick one from the status bar                 |
+| `yeti.diagram.fontSize` | `0` (auto) | Diagram table text size in pixels. `0` follows the editor font size |
+| `yeti.diagram.layout`   | `top-down` | Automatic diagram layout: `top-down`, `left-right`, or `manual`     |
 
 ## Diagram
 
@@ -60,8 +63,10 @@ active `.yeti` file and resolves imports.
 - Entity and view cards show fields and `PK`, `FK`, `UQ` markers
 - Foreign keys, entity-typed relations, composite keys, and top-level refs draw
   as edges with cardinality
-- Auto-layout on open; views are grouped after entities; pan, zoom, fit, and
-  reset; drag cards to arrange them and the positions are remembered per schema
+- Auto-layout on open; choose **Top down**, **Left to right**, or **Manual** in
+  the Tools row; views are grouped after entities; pan, zoom, fit, and reset;
+  drag cards to fine-tune them and the positions are remembered per schema
+- **Manual** keeps your arranged cards and puts newly added tables at the bottom
 - Click a card to pin its relationships; press Escape or click the canvas to
   clear. Hover also highlights relationships and shows cardinality
 - Double-click a card header, click its `↗` action, or activate a column to jump
@@ -70,10 +75,13 @@ active `.yeti` file and resolves imports.
 - Filter tables and fields with the search box (`/` focuses it)
 - `Ctrl+Enter` / `Cmd+Enter` generates from the panel
 - With no schema open, the panel offers an **Open a .yeti file…** action
-- The **Tools** row collapses the dialect, Generate, and filter controls so the
-  diagram gets the full panel height. The current dialect stays visible
-- The diagram scales with your editor font size. Fit keeps a readable minimum;
-  drag to pan or use the zoom controls for schemas larger than the panel
+- The **Tools** row collapses the dialect, layout, Generate, and filter controls
+  so the diagram gets the full panel height. The current dialect and layout stay
+  visible
+- The diagram scales with your editor font size, or set `yeti.diagram.fontSize`
+  to a fixed pixel size. Fit keeps a readable minimum; drag to pan or use the
+  zoom controls for schemas larger than the panel. Workspace settings override
+  user settings, so each project can choose its own size and layout
 
 The dialect selector and **Generate SQL** live in the panel's **Tools** row. The
 generated SQL opens in a native editor beside the schema, so it keeps syntax

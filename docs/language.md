@@ -893,9 +893,12 @@ namespace app:
 ```
 
 `import './base'` is also accepted. Paths are relative to the importing file and
-may omit the `.yeti` extension. Imported namespaces are merged. Missing files
-and cycles produce `PROJECT.IMPORT_NOT_FOUND` and `PROJECT.IMPORT_CYCLE`
-diagnostics. All CLI commands accept the entry file.
+may omit the `.yeti` extension. Imported namespaces are merged. An unqualified
+foreign key refers to the local namespace first, then to a unique entity in any
+imported namespace; if the name exists in more than one other namespace, qualify
+it as `> namespace.table.column`. Missing files and cycles produce
+`PROJECT.IMPORT_NOT_FOUND` and `PROJECT.IMPORT_CYCLE` diagnostics. All CLI
+commands accept the entry file.
 
 ## Quoted identifiers and strings
 

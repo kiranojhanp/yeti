@@ -235,7 +235,10 @@ export abstract class BaseSQLGenerator {
       );
     }
 
-    const targetNamespace = foreignKey.targetNamespace ?? this.namespace;
+    const targetNamespace = this.resolveReferenceNamespace(
+      foreignKey.targetNamespace,
+      foreignKey.targetTable
+    );
     const targetEntity = this.entityIndex
       .get(targetNamespace)
       ?.get(foreignKey.targetTable);
@@ -691,6 +694,24 @@ export abstract class BaseSQLGenerator {
     });
   }
 
+  protected resolveReferenceNamespace(
+    targetNamespace: string | undefined,
+    targetTable: string
+  ): string {
+    if (targetNamespace) return targetNamespace;
+
+    if (this.entityIndex.get(this.namespace)?.has(targetTable)) {
+      return this.namespace;
+    }
+
+    // Unqualified references can point at an imported entity when the name is
+    // unique across the project.
+    const matches = [...this.entityIndex.entries()].filter(([, entities]) =>
+      entities.has(targetTable)
+    );
+    return matches.length === 1 ? matches[0]![0] : this.namespace;
+  }
+
   protected parseForeignKeyReference(
     reference: string,
     context?: string
@@ -710,10 +731,14 @@ export abstract class BaseSQLGenerator {
     }
 
     const parts = match[1].split(".");
+    const targetTable = parts.length === 3 ? parts[1]! : parts[0]!;
     return {
-      targetNamespace: parts.length === 3 ? parts[0] : this.namespace,
-      targetTable: parts.length === 3 ? parts[1] : parts[0],
-      targetColumn: parts.length === 3 ? parts[2] : parts[1],
+      targetNamespace:
+        parts.length === 3
+          ? parts[0]!
+          : this.resolveReferenceNamespace(undefined, targetTable),
+      targetTable,
+      targetColumn: parts.length === 3 ? parts[2]! : parts[1]!,
     };
   }
 

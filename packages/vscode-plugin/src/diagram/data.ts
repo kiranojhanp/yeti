@@ -33,6 +33,8 @@ export interface DiagramNode {
 
 export type DiagramCardinality = "1:1" | "1:N" | "N:1" | "N:N";
 
+export type DiagramLayout = "top-down" | "left-right" | "manual";
+
 export interface DiagramEdge {
   id: string;
   from: string;
@@ -72,14 +74,17 @@ export function buildDiagramData(
   options: BuildDiagramOptions
 ): DiagramData {
   const nodes: DiagramNode[] = [];
-  const entityIds = new Map<string, string>();
+  const entityIdsByShortName = new Map<string, string[]>();
   const qualifiedEntityIds = new Map<string, string>();
   const entityByNode = new Map<string, Entity>();
 
   for (const namespace of ast) {
     for (const entity of namespace.entities) {
       const id = `entity:${namespace.name}.${entity.name}`;
-      entityIds.set(entity.name.toLowerCase(), id);
+      const shortName = entity.name.toLowerCase();
+      const existing = entityIdsByShortName.get(shortName);
+      if (existing) existing.push(id);
+      else entityIdsByShortName.set(shortName, [id]);
       qualifiedEntityIds.set(
         `${namespace.name}.${entity.name}`.toLowerCase(),
         id
@@ -122,28 +127,35 @@ export function buildDiagramData(
 
   const resolveEntity = (
     table: string,
-    namespace?: string
+    namespace?: string,
+    currentNamespace?: string
   ): string | undefined => {
     const key = table.toLowerCase();
     if (namespace) {
-      const qualified = qualifiedEntityIds.get(
-        `${namespace.toLowerCase()}.${key}`
-      );
-      if (qualified) return qualified;
+      return qualifiedEntityIds.get(`${namespace.toLowerCase()}.${key}`);
     }
-    return entityIds.get(key);
+    if (currentNamespace) {
+      const local = qualifiedEntityIds.get(
+        `${currentNamespace.toLowerCase()}.${key}`
+      );
+      if (local) return local;
+    }
+    const matches = entityIdsByShortName.get(key);
+    return matches?.length === 1 ? matches[0] : undefined;
   };
 
   const resolveEndpoint = (
     namespace: string,
     endpoint: { namespace?: string; table: string }
   ): string | undefined =>
-    resolveEntity(endpoint.table, endpoint.namespace ?? namespace);
+    resolveEntity(endpoint.table, endpoint.namespace, namespace);
 
   // Field-level foreign keys: @fk(> users.id)
   for (const namespace of ast) {
     for (const entity of namespace.entities) {
-      const from = entityIds.get(entity.name.toLowerCase());
+      const from = qualifiedEntityIds.get(
+        `${namespace.name}.${entity.name}`.toLowerCase()
+      );
       if (!from) continue;
 
       for (const field of entity.fields) {
@@ -155,7 +167,11 @@ export function buildDiagramData(
         const target = parseFkTarget(fk.params);
         if (!target) continue;
 
-        const to = resolveEntity(target.table, target.namespace);
+        const to = resolveEntity(
+          target.table,
+          target.namespace,
+          namespace.name
+        );
         if (!to || to === from) continue;
 
         addEdge({
@@ -172,7 +188,8 @@ export function buildDiagramData(
       for (const composite of getCompositeForeignKeys(entity)) {
         const to = resolveEntity(
           composite.targetTable,
-          composite.targetNamespace
+          composite.targetNamespace,
+          namespace.name
         );
         if (!to || to === from) continue;
 
@@ -190,14 +207,16 @@ export function buildDiagramData(
     // Entity-typed fields, including inferred many-to-many pairs.
     const relations = analyzeRelations(namespace);
     for (const entity of namespace.entities) {
-      const from = entityIds.get(entity.name.toLowerCase());
+      const from = qualifiedEntityIds.get(
+        `${namespace.name}.${entity.name}`.toLowerCase()
+      );
       if (!from) continue;
 
       for (const field of entity.fields) {
         const relation = relations.get(field);
         if (!relation) continue;
 
-        const to = resolveEntity(relation.target);
+        const to = resolveEntity(relation.target, undefined, namespace.name);
         if (!to || to === from) continue;
 
         const pair = `relation:${[from, to].sort().join("|")}`;

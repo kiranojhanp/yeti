@@ -10,7 +10,7 @@ import { loadProject } from "@yeti-org/project";
 import { currentDialect, setDialect } from "../dialect-state";
 import { isDialect, type Dialect } from "../dialects";
 import { generateForDocument } from "../generate-action";
-import { buildDiagramData } from "./data";
+import { buildDiagramData, type DiagramLayout } from "./data";
 import { getDiagramHtml } from "./html";
 
 const POSITIONS_KEY = "yeti.diagram.positions";
@@ -61,14 +61,32 @@ export class DiagramView implements vscode.WebviewViewProvider {
         }
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (
-          event.affectsConfiguration("editor.fontSize") ||
-          event.affectsConfiguration("window.zoomLevel")
-        ) {
-          this.scheduleUpdate();
-        }
+        void this.handleConfigurationChange(event);
       })
     );
+  }
+
+  private async handleConfigurationChange(
+    event: vscode.ConfigurationChangeEvent
+  ): Promise<void> {
+    if (
+      event.affectsConfiguration("yeti.diagram.layout") &&
+      this.layout() !== "manual" &&
+      this.schemaUri
+    ) {
+      await this.context.workspaceState.update(
+        this.positionsKey(this.schemaUri),
+        undefined
+      );
+    }
+
+    if (
+      event.affectsConfiguration("editor.fontSize") ||
+      event.affectsConfiguration("window.zoomLevel") ||
+      event.affectsConfiguration("yeti.diagram")
+    ) {
+      this.scheduleUpdate();
+    }
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -133,6 +151,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        layout: this.layout(),
         uiScale: this.uiScale(),
       });
       return;
@@ -153,6 +172,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        layout: this.layout(),
         uiScale: this.uiScale(),
       });
       return;
@@ -170,6 +190,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        layout: this.layout(),
         uiScale: this.uiScale(),
       });
       return;
@@ -213,16 +234,29 @@ export class DiagramView implements vscode.WebviewViewProvider {
       dialect: currentDialect(this.context),
       positions: this.positions(),
       collapsed: this.collapsed(),
+      layout: this.layout(),
       uiScale: this.uiScale(),
     });
   }
 
+  private layout(): DiagramLayout {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<string>("diagram.layout", "top-down");
+
+    return value === "left-right" || value === "manual" ? value : "top-down";
+  }
+
   private uiScale(): number {
-    const fontSize = vscode.workspace
+    const configured = vscode.workspace
+      .getConfiguration("yeti")
+      .get<number>("diagram.fontSize", 0);
+    const editorFontSize = vscode.workspace
       .getConfiguration("editor")
       .get<number>("fontSize", 14);
 
-    return Math.min(1.6, Math.max(0.9, fontSize / 14));
+    const scale = configured > 0 ? configured / 12 : editorFontSize / 14;
+    return Math.min(2.5, Math.max(0.75, scale));
   }
 
   private positions(): Positions {
@@ -274,6 +308,14 @@ export class DiagramView implements vscode.WebviewViewProvider {
           this.post({ type: "dialect", dialect: data.dialect });
           break;
 
+        case "setLayout":
+          if (!isLayout(data.layout)) return;
+          await this.setLayout(
+            data.layout,
+            isPositions(data.positions) ? data.positions : undefined
+          );
+          break;
+
         case "savePositions":
           if (!this.schemaUri || !isPositions(data.positions)) return;
           await this.context.workspaceState.update(
@@ -323,6 +365,35 @@ export class DiagramView implements vscode.WebviewViewProvider {
         message: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  private async setLayout(
+    layout: DiagramLayout,
+    positions?: Positions
+  ): Promise<void> {
+    const target = vscode.workspace.workspaceFolders?.length
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+
+    await vscode.workspace
+      .getConfiguration("yeti")
+      .update("diagram.layout", layout, target);
+
+    if (this.schemaUri) {
+      if (layout === "manual" && positions) {
+        await this.context.workspaceState.update(
+          this.positionsKey(this.schemaUri),
+          positions
+        );
+      } else if (layout !== "manual") {
+        await this.context.workspaceState.update(
+          this.positionsKey(this.schemaUri),
+          undefined
+        );
+      }
+    }
+
+    await this.update();
   }
 
   private async generate(dialect: Dialect | undefined): Promise<void> {
@@ -406,6 +477,10 @@ export class DiagramView implements vscode.WebviewViewProvider {
   private post(message: unknown): void {
     void this.view?.webview.postMessage(message);
   }
+}
+
+function isLayout(value: unknown): value is DiagramLayout {
+  return value === "top-down" || value === "left-right" || value === "manual";
 }
 
 function isStringArray(value: unknown): value is string[] {

@@ -136,6 +136,7 @@ export function getDiagramHtml({
     .controls {
       display: flex;
       align-items: flex-end;
+      flex-wrap: wrap;
       gap: 8px;
       padding: 8px 12px 6px;
     }
@@ -167,7 +168,7 @@ export function getDiagramHtml({
       flex-direction: column;
       gap: 3px;
       min-width: 0;
-      flex: 1;
+      flex: 1 1 110px;
     }
 
     .select span {
@@ -272,8 +273,8 @@ export function getDiagramHtml({
       display: flex;
       align-items: center;
       gap: calc(5px * var(--ui-scale));
-      height: calc(34px * var(--ui-scale));
-      padding: 0 calc(9px * var(--ui-scale)) 0 calc(7px * var(--ui-scale));
+      height: calc(36px * var(--ui-scale));
+      padding: 0 calc(10px * var(--ui-scale)) 0 calc(8px * var(--ui-scale));
       border-bottom: 1px solid var(--line);
     }
 
@@ -312,7 +313,7 @@ export function getDiagramHtml({
       text-overflow: ellipsis;
       white-space: nowrap;
       font-family: var(--mono);
-      font-size: calc(9.5px * var(--ui-scale));
+      font-size: calc(10px * var(--ui-scale));
       letter-spacing: 0.08em;
       color: var(--muted);
     }
@@ -324,14 +325,14 @@ export function getDiagramHtml({
       text-overflow: ellipsis;
       white-space: nowrap;
       font-family: var(--mono);
-      font-size: calc(13px * var(--ui-scale));
+      font-size: calc(14px * var(--ui-scale));
       font-weight: 600;
       letter-spacing: 0.01em;
     }
 
     .node .kind {
       font-family: var(--mono);
-      font-size: calc(9px * var(--ui-scale));
+      font-size: calc(9.5px * var(--ui-scale));
       letter-spacing: 0.12em;
       color: var(--muted);
     }
@@ -345,14 +346,14 @@ export function getDiagramHtml({
     .field {
       display: grid;
       grid-template-columns:
-        calc(38px * var(--ui-scale)) minmax(0, 1fr) auto;
+        calc(40px * var(--ui-scale)) minmax(0, 1fr) auto;
       gap: calc(7px * var(--ui-scale));
       align-items: center;
-      height: calc(22px * var(--ui-scale));
+      height: calc(24px * var(--ui-scale));
       padding: 0 calc(10px * var(--ui-scale));
       font-family: var(--mono);
-      font-size: calc(11px * var(--ui-scale));
-      line-height: calc(17px * var(--ui-scale));
+      font-size: calc(12px * var(--ui-scale));
+      line-height: calc(18px * var(--ui-scale));
       cursor: pointer;
     }
 
@@ -368,7 +369,7 @@ export function getDiagramHtml({
     .badges {
       display: flex;
       gap: calc(3px * var(--ui-scale));
-      font-size: calc(8px * var(--ui-scale));
+      font-size: calc(8.5px * var(--ui-scale));
       letter-spacing: 0.06em;
       color: var(--muted);
     }
@@ -390,7 +391,7 @@ export function getDiagramHtml({
     }
 
     .field .ftype {
-      max-width: calc(104px * var(--ui-scale));
+      max-width: calc(112px * var(--ui-scale));
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -565,6 +566,14 @@ export function getDiagramHtml({
             <option value="mysql">MySQL</option>
             <option value="sqlite">SQLite</option>
             <option value="mssql">SQL Server</option>
+          </select>
+        </label>
+        <label class="select" for="layout">
+          <span>LAYOUT</span>
+          <select id="layout">
+            <option value="top-down">Top down</option>
+            <option value="left-right">Left to right</option>
+            <option value="manual">Manual</option>
           </select>
         </label>
         <button class="primary" id="generate" type="button" title="Generate SQL (Ctrl/Cmd+Enter)" disabled>Generate SQL</button>
