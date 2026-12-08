@@ -49,38 +49,89 @@ export function startServer(
   const VALIDATION_DEBOUNCE_MS = 150;
   let revision = 0;
 
+  const internalError = (context: string, error: unknown): void => {
+    const detail =
+      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    try {
+      connection.console.error(`[yeti] ${context}: ${detail}`);
+    } catch {
+      console.error(`[yeti] ${context}: ${detail}`);
+    }
+  };
+
+  const internalDiagnostic = (error: unknown, file?: string): YetiError => ({
+    message: `Yeti language server error: ${
+      error instanceof Error ? error.message : String(error)
+    }`,
+    severity: "error",
+    code: "LSP.INTERNAL_ERROR",
+    loc: file
+      ? {
+          startLine: 1,
+          endLine: 1,
+          startColumn: 1,
+          endColumn: 1,
+          file,
+        }
+      : undefined,
+  });
+
+  const guard = <Args extends unknown[], Result>(
+    name: string,
+    handler: (...args: Args) => Result
+  ): ((...args: Args) => Result | null) => {
+    return (...args) => {
+      try {
+        return handler(...args);
+      } catch (error) {
+        internalError(name, error);
+        return null;
+      }
+    };
+  };
+
   const buildDocumentState = (
     document: TextDocument
   ): Omit<DocumentState, "version" | "revision"> => {
     const entryFile = filePathOf(document.uri);
 
-    if (!entryFile) {
-      const parsed = new YetiParser(stripImports(document.getText())).parse();
+    try {
+      if (!entryFile) {
+        const parsed = new YetiParser(stripImports(document.getText())).parse();
+        return {
+          ast: parsed.ast,
+          errors: parsed.errors,
+          symbols: collectSymbols(parsed.ast),
+        };
+      }
+
+      // Use the in-memory text of every open file, including imported ones.
+      // Closed files fall back to the project loader's disk reads.
+      const openText = new Map<string, string>();
+      for (const open of documents.all()) {
+        const path = filePathOf(open.uri);
+        if (path) openText.set(resolve(path), open.getText());
+      }
+
+      const project = loadProject(entryFile, {
+        readFile: (file) => openText.get(resolve(file)),
+      });
+
       return {
-        ast: parsed.ast,
-        errors: parsed.errors,
-        symbols: collectSymbols(parsed.ast),
+        ast: project.ast,
+        errors: project.errors,
+        symbols: collectSymbols(project.ast),
+        entryFile,
+      };
+    } catch (error) {
+      internalError("Failed to build the project state", error);
+      return {
+        ast: [],
+        errors: [internalDiagnostic(error, entryFile)],
+        symbols: [],
+        entryFile,
       };
     }
-
-    // Use the in-memory text of every open file, including imported ones.
-    // Closed files fall back to the project loader's disk reads.
-    const openText = new Map<string, string>();
-    for (const open of documents.all()) {
-      const path = filePathOf(open.uri);
-      if (path) openText.set(resolve(path), open.getText());
-    }
-
-    const project = loadProject(entryFile, {
-      readFile: (file) => openText.get(resolve(file)),
-    });
-
-    return {
-      ast: project.ast,
-      errors: project.errors,
-      symbols: collectSymbols(project.ast),
-      entryFile,
-    };
   };
 
   const parsedDocument = (document: TextDocument): DocumentState => {
@@ -103,14 +154,24 @@ export function startServer(
   };
 
   const validateDocument = (document: TextDocument): void => {
-    const state = parsedDocument(document);
-    const diagnostics = [...state.errors, ...validate(state.ast)].filter(
-      (error) => isForEntryFile(error.loc, state.entryFile)
-    );
-    connection.sendDiagnostics({
-      uri: document.uri,
-      diagnostics: toLspDiagnostics(diagnostics),
-    });
+    try {
+      const state = parsedDocument(document);
+      const diagnostics = [...state.errors, ...validate(state.ast)].filter(
+        (error) => isForEntryFile(error.loc, state.entryFile)
+      );
+      connection.sendDiagnostics({
+        uri: document.uri,
+        diagnostics: toLspDiagnostics(diagnostics),
+      });
+    } catch (error) {
+      internalError("Validation failed", error);
+      connection.sendDiagnostics({
+        uri: document.uri,
+        diagnostics: toLspDiagnostics([
+          internalDiagnostic(error, filePathOf(document.uri)),
+        ]),
+      });
+    }
   };
 
   const scheduleValidation = (document: TextDocument): void => {
@@ -179,173 +240,189 @@ export function startServer(
     }
   });
 
-  connection.onDocumentFormatting((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
+  connection.onDocumentFormatting(
+    guard("formatting", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
 
-    const { code, errors } = formatSource(document.getText());
-    if (errors.length > 0) return null;
+      const { code, errors } = formatSource(document.getText());
+      if (errors.length > 0) return null;
 
-    return [
-      {
-        range: {
-          start: { line: 0, character: 0 },
-          end: document.positionAt(document.getText().length),
-        },
-        newText: code,
-      },
-    ];
-  });
-
-  connection.onCompletion((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
-
-    return getCompletions(
-      document.getText(),
-      params.position.line,
-      params.position.character,
-      parsedDocument(document).ast
-    );
-  });
-
-  connection.onHover((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
-
-    const text = document.getText();
-    const word = wordAt(text, document.offsetAt(params.position));
-    if (!word) return null;
-
-    const state = parsedDocument(document);
-    const localSymbols = state.symbols.filter((symbol) =>
-      isForEntryFile(symbol.loc, state.entryFile)
-    );
-    const symbol =
-      findSymbolByName(state.symbols, word.word) ??
-      findSymbolAt(
-        localSymbols,
-        params.position.line + 1,
-        params.position.character + 1
-      );
-
-    if (!symbol) return null;
-
-    return {
-      contents: {
-        kind: "markdown",
-        value: hoverMarkdown(symbol),
-      },
-    };
-  });
-
-  connection.onDefinition((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
-
-    const text = document.getText();
-    const word = wordAt(text, document.offsetAt(params.position));
-    if (!word) return null;
-
-    const state = parsedDocument(document);
-    const symbol = findSymbolByName(state.symbols, word.word);
-
-    if (!symbol?.loc) return null;
-
-    const targetUri =
-      symbol.loc.file && !isForEntryFile(symbol.loc, state.entryFile)
-        ? pathToFileURL(symbol.loc.file).toString()
-        : document.uri;
-
-    return {
-      uri: targetUri,
-      range: toLspRange(symbol.loc),
-    };
-  });
-
-  connection.onPrepareRename((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
-
-    const text = document.getText();
-    const word = wordAt(text, document.offsetAt(params.position));
-    if (!word) return null;
-
-    const state = parsedDocument(document);
-    const localSymbol = state.symbols.find(
-      (symbol) =>
-        symbol.name === word.word && isForEntryFile(symbol.loc, state.entryFile)
-    );
-
-    if (!localSymbol) return null;
-
-    return {
-      range: {
-        start: document.positionAt(word.start),
-        end: document.positionAt(word.end),
-      },
-      placeholder: word.word,
-    };
-  });
-
-  connection.onRenameRequest((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
-
-    const text = document.getText();
-    const word = wordAt(text, document.offsetAt(params.position));
-    if (!word) return null;
-
-    const state = parsedDocument(document);
-    const localSymbol = state.symbols.find(
-      (symbol) =>
-        symbol.name === word.word && isForEntryFile(symbol.loc, state.entryFile)
-    );
-
-    if (!localSymbol) return null;
-
-    const pattern = new RegExp(`\\b${escapeRegExp(word.word)}\\b`, "g");
-    const edits = [];
-
-    for (const match of text.matchAll(pattern)) {
-      const start = match.index ?? 0;
-      edits.push({
-        range: {
-          start: document.positionAt(start),
-          end: document.positionAt(start + word.word.length),
-        },
-        newText: params.newName,
-      });
-    }
-
-    const edit: WorkspaceEdit = {
-      changes: { [document.uri]: edits },
-    };
-
-    return edit;
-  });
-
-  connection.onDocumentSymbol((params) => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) return null;
-
-    const state = parsedDocument(document);
-    return state.symbols
-      .filter(
-        (symbol) => symbol.loc && isForEntryFile(symbol.loc, state.entryFile)
-      )
-      .map(
-        (symbol): SymbolInformation => ({
-          name: symbol.name,
-          kind: symbolKind(symbol.kind),
-          location: {
-            uri: document.uri,
-            range: toLspRange(symbol.loc!),
+      return [
+        {
+          range: {
+            start: { line: 0, character: 0 },
+            end: document.positionAt(document.getText().length),
           },
-          containerName: symbol.entity ?? symbol.enumName ?? symbol.namespace,
-        })
+          newText: code,
+        },
+      ];
+    })
+  );
+
+  connection.onCompletion(
+    guard("completion", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
+
+      return getCompletions(
+        document.getText(),
+        params.position.line,
+        params.position.character,
+        parsedDocument(document).ast
       );
-  });
+    })
+  );
+
+  connection.onHover(
+    guard("hover", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
+
+      const text = document.getText();
+      const word = wordAt(text, document.offsetAt(params.position));
+      if (!word) return null;
+
+      const state = parsedDocument(document);
+      const localSymbols = state.symbols.filter((symbol) =>
+        isForEntryFile(symbol.loc, state.entryFile)
+      );
+      const symbol =
+        findSymbolByName(state.symbols, word.word) ??
+        findSymbolAt(
+          localSymbols,
+          params.position.line + 1,
+          params.position.character + 1
+        );
+
+      if (!symbol) return null;
+
+      return {
+        contents: {
+          kind: "markdown",
+          value: hoverMarkdown(symbol),
+        },
+      };
+    })
+  );
+
+  connection.onDefinition(
+    guard("definition", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
+
+      const text = document.getText();
+      const word = wordAt(text, document.offsetAt(params.position));
+      if (!word) return null;
+
+      const state = parsedDocument(document);
+      const symbol = findSymbolByName(state.symbols, word.word);
+
+      if (!symbol?.loc) return null;
+
+      const targetUri =
+        symbol.loc.file && !isForEntryFile(symbol.loc, state.entryFile)
+          ? pathToFileURL(symbol.loc.file).toString()
+          : document.uri;
+
+      return {
+        uri: targetUri,
+        range: toLspRange(symbol.loc),
+      };
+    })
+  );
+
+  connection.onPrepareRename(
+    guard("prepareRename", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
+
+      const text = document.getText();
+      const word = wordAt(text, document.offsetAt(params.position));
+      if (!word) return null;
+
+      const state = parsedDocument(document);
+      const localSymbol = state.symbols.find(
+        (symbol) =>
+          symbol.name === word.word &&
+          isForEntryFile(symbol.loc, state.entryFile)
+      );
+
+      if (!localSymbol) return null;
+
+      return {
+        range: {
+          start: document.positionAt(word.start),
+          end: document.positionAt(word.end),
+        },
+        placeholder: word.word,
+      };
+    })
+  );
+
+  connection.onRenameRequest(
+    guard("rename", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
+
+      const text = document.getText();
+      const word = wordAt(text, document.offsetAt(params.position));
+      if (!word) return null;
+
+      const state = parsedDocument(document);
+      const localSymbol = state.symbols.find(
+        (symbol) =>
+          symbol.name === word.word &&
+          isForEntryFile(symbol.loc, state.entryFile)
+      );
+
+      if (!localSymbol) return null;
+
+      const pattern = new RegExp(`\\b${escapeRegExp(word.word)}\\b`, "g");
+      const edits = [];
+
+      for (const match of text.matchAll(pattern)) {
+        const start = match.index ?? 0;
+        edits.push({
+          range: {
+            start: document.positionAt(start),
+            end: document.positionAt(start + word.word.length),
+          },
+          newText: params.newName,
+        });
+      }
+
+      const edit: WorkspaceEdit = {
+        changes: { [document.uri]: edits },
+      };
+
+      return edit;
+    })
+  );
+
+  connection.onDocumentSymbol(
+    guard("documentSymbol", (params) => {
+      const document = documents.get(params.textDocument.uri);
+      if (!document) return null;
+
+      const state = parsedDocument(document);
+      return state.symbols
+        .filter(
+          (symbol) => symbol.loc && isForEntryFile(symbol.loc, state.entryFile)
+        )
+        .map(
+          (symbol): SymbolInformation => ({
+            name: symbol.name,
+            kind: symbolKind(symbol.kind),
+            location: {
+              uri: document.uri,
+              range: toLspRange(symbol.loc!),
+            },
+            containerName: symbol.entity ?? symbol.enumName ?? symbol.namespace,
+          })
+        );
+    })
+  );
 
   documents.listen(connection);
   connection.listen();

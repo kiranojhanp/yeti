@@ -70,6 +70,17 @@ describe("symbols", () => {
   });
 });
 
+describe("incomplete code", () => {
+  it("ignores incomplete refs when collecting symbols", () => {
+    const { ast } = new YetiParser("namespace app:\n  ref x:\n").parse();
+
+    expect(() => collectSymbols(ast)).not.toThrow();
+    expect(collectSymbols(ast).some((symbol) => symbol.kind === "ref")).toBe(
+      false
+    );
+  });
+});
+
 describe("diagnostics", () => {
   it("maps parser errors to LSP diagnostics", () => {
     const { errors } = new YetiParser(

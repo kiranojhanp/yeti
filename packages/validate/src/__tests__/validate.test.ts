@@ -251,6 +251,32 @@ namespace app:
   });
 });
 
+describe("incomplete documents", () => {
+  it("reports incomplete refs instead of throwing", () => {
+    const result = codes(`
+namespace app:
+  ref x:
+`);
+    expect(result).toContain("VALIDATE.INCOMPLETE_REF");
+  });
+
+  it("survives every prefix of a schema with refs", () => {
+    const source = `
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+  ref PostAuthor: posts.user_id > users.id
+`;
+
+    for (let index = 0; index <= source.length; index += 1) {
+      expect(() => run(source.slice(0, index))).not.toThrow();
+    }
+  });
+});
+
 describe("foreign key rules", () => {
   it("detects unknown tables", () => {
     const result = codes(`

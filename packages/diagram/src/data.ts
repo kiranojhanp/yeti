@@ -270,16 +270,25 @@ export function buildDiagramData(
 
     // Top-level refs.
     for (const ref of namespace.refs ?? []) {
+      if (!ref.left?.table || !ref.right?.table) continue;
+
+      const leftColumns = Array.isArray(ref.left.columns)
+        ? ref.left.columns.filter((column) => typeof column === "string")
+        : [];
+      const rightColumns = Array.isArray(ref.right.columns)
+        ? ref.right.columns.filter((column) => typeof column === "string")
+        : [];
+
       const from = resolveEndpoint(namespace.name, ref.left);
       const to = resolveEndpoint(namespace.name, ref.right);
       if (!from || !to || from === to) continue;
 
       addEdge({
-        id: `ref:${from}.${ref.left.columns.join(",")}->${to}.${ref.right.columns.join(",")}`,
+        id: `ref:${from}.${leftColumns.join(",")}->${to}.${rightColumns.join(",")}`,
         from,
         to,
-        fromField: ref.left.columns.join(", "),
-        toField: ref.right.columns.join(", "),
+        fromField: leftColumns.join(", "),
+        toField: rightColumns.join(", "),
         cardinality: cardinalityForOperator(ref.operator),
       });
     }

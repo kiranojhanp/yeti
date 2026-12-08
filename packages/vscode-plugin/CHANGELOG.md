@@ -53,6 +53,10 @@ All notable changes to the Yeti VS Code extension are documented here.
   completion, hover, and go-to-definition include imported symbols. An
   unqualified foreign key can target a unique entity from an imported
   namespace; ambiguous names report the qualified candidates.
+- Incomplete, half-typed documents no longer crash the language server. Incomplete
+  `ref` declarations become diagnostics, symbol collection skips incomplete
+  declarations, and request handlers report internal errors without terminating
+  the server process.
 - Added command palette, editor context menu, and editor title entries.
 - Added snippets for namespaces, entities, enums, partials, views, composite
   types, refs, fields, doc comments, and imports.

@@ -89,10 +89,19 @@ export function collectSymbols(ast: Namespace[]): YetiSymbol[] {
     }
 
     for (const ref of namespace.refs ?? []) {
+      if (!ref.left?.table || !ref.right?.table) continue;
+
+      const leftColumns = Array.isArray(ref.left.columns)
+        ? ref.left.columns.filter((column) => typeof column === "string")
+        : [];
+      const rightColumns = Array.isArray(ref.right.columns)
+        ? ref.right.columns.filter((column) => typeof column === "string")
+        : [];
+
       symbols.push({
         kind: "ref",
         name: ref.name ?? `${ref.left.table}_${ref.right.table}`,
-        detail: `${ref.left.table}.${ref.left.columns.join(",")} ${ref.operator} ${ref.right.table}.${ref.right.columns.join(",")}`,
+        detail: `${ref.left.table}.${leftColumns.join(",")} ${ref.operator} ${ref.right.table}.${rightColumns.join(",")}`,
         loc: ref.loc,
         namespace: namespace.name,
       });
