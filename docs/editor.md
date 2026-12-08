@@ -16,7 +16,7 @@ and generators in the browser.
 ## VS Code
 
 Install the extension from the
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin).
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti).
 
 The extension activates when you open a `.yeti` file. It provides:
 

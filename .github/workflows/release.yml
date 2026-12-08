@@ -137,7 +137,7 @@ jobs:
 
       - name: Build and package extension
         run: |
-          bunx turbo run build --filter=yeti-vscode-plugin
+          bunx turbo run build --filter=./packages/vscode-plugin
           cd packages/vscode-plugin
           bun run package:vsix
 

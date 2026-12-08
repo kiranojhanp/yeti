@@ -249,7 +249,7 @@ so the differ emits a rename instead of a drop and create. See
 
 - [Playground](https://kiranojhanp.github.io/yeti/playground/) — edit a schema
   and see SQL for all four dialects in the browser.
-- [VS Code extension](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin)
+- [VS Code extension](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti)
   — diagnostics, completion, hover, go-to-definition, rename, and formatting.
 - `yeti lsp` — start the language server for another editor.
 
