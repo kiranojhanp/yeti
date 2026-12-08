@@ -165,9 +165,20 @@ Merging triggers `.github/workflows/release.yml`, which:
 - opens a GitHub release with generated notes.
 
 Publishing needs an `NPM_TOKEN` repository secret: an npm automation token with
-publish access to the `@yeti-org` scope. Marketplace publishing needs a
-`VSCE_PAT` repository secret with Marketplace publish access; the release job
-verifies the token and fails if it is missing or invalid. Packages declare
+publish access to the `@yeti-org` scope. Marketplace publishing uses GitHub OIDC
+Trusted Publishing, so no PAT is stored. Create a policy on the publisher's
+**Trusted Publishing** page in the Marketplace for:
+
+- Repository owner: `kiranojhanp`
+- Repository: `yeti`
+- Workflow: `release.yml`
+- Environment: leave empty
+
+The publish job has `id-token: write`; the first successful publish activates the
+policy. The old `VSCE_PAT` secret can be removed after the OIDC publish succeeds.
+`bun run deploy` in `packages/vscode-plugin` uses OIDC, so it is intended for
+GitHub Actions; use `bunx vsce publish` with your own credentials for a local
+publish. Packages declare
 `publishConfig.access: "public"`. `@yeti-org/typescript-config` and the VS Code
 extension are not published to npm; `@yeti-org/diagram` is currently consumed
 from source by the workspace and is not in the npm publish list yet. The
