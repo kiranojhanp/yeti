@@ -51,6 +51,7 @@
   --color-surface-3: var(--surface-3);
   --color-line-soft: var(--line-soft);
   --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
 }
 
 :root {
@@ -90,7 +91,8 @@
   --surface-2: oklch(0.955 0.006 95);
   --surface-3: oklch(0.925 0.009 95);
   --line-soft: oklch(0.84 0.008 95);
-  --ink-soft: oklch(0.4 0.01 255);
+  --ink-soft: #3a3733;
+  --ink-faint: #6a655e;
 }
 
 .dark {
@@ -129,7 +131,8 @@
   --surface-2: oklch(0.24 0.012 255);
   --surface-3: oklch(0.3 0.014 255);
   --line-soft: oklch(0.38 0.016 255);
-  --ink-soft: oklch(0.74 0.01 255);
+  --ink-soft: #cfcbc3;
+  --ink-faint: #9a958d;
 }
 
 @layer base {
@@ -164,7 +167,7 @@
   }
 
   .section-label-text {
-    @apply text-xs font-medium uppercase tracking-[0.22em] text-ink-soft;
+    @apply text-xs font-medium uppercase tracking-[0.22em] text-ink-faint;
   }
 
   .status-pill {
@@ -201,6 +204,7 @@
     padding: 0.875rem 1.5rem;
     font-size: 0.875rem;
     font-weight: 500;
+    white-space: nowrap;
     color: var(--color-background);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     transition:
@@ -227,6 +231,7 @@
     padding: 0.875rem 1.5rem;
     font-size: 0.875rem;
     font-weight: 500;
+    white-space: nowrap;
     color: var(--color-foreground);
     transition:
       border-color 300ms,

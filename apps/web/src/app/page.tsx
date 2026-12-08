@@ -14,7 +14,7 @@ export default function Page() {
     <main className="min-h-screen bg-surface-1 text-foreground font-sans">
       <Navbar />
 
-      <section id="hero">
+      <section id="hero" className="pt-[57px]">
         <HeroSection />
       </section>
 

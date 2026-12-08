@@ -20,25 +20,24 @@ export const navbarContent = {
     { label: "Pricing", href: "#pricing", id: "pricing" },
     { label: "FAQ", href: "#faq", id: "faq" },
   ],
-  playgroundLink: {
-    label: "Playground",
-    href: "/playground",
-  },
 } as const;
 
 export const heroContent = {
-  status: "Open source · MIT",
+  status: "Open source · MIT · Pre-1.0",
   title: {
     prefix: "One schema file.",
     emphasis: "Four databases.",
   },
   description:
     "Define tables, keys, and relationships in plain text. Yeti generates production SQL for PostgreSQL, MySQL, SQLite, and SQL Server — no ORM, no runtime, no rewrite.",
-  fact: "Pre-1.0 · CLI, language server, and VS Code extension on the Marketplace",
+  fact: {
+    prefix: "CLI, language server, and ",
+    linkLabel: "VS Code extension",
+    href: siteLinks.vscode,
+  },
   ctas: {
     primary: { label: "Try the playground", href: "/playground" },
-    secondary: { label: "Get started on GitHub", href: siteLinks.github },
-    vscode: { label: "Install the VS Code extension", href: siteLinks.vscode },
+    secondary: { label: "View on GitHub", href: siteLinks.github },
   },
 } as const;
 

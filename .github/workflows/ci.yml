@@ -50,10 +50,14 @@ jobs:
       - name: Verify package contents
         run: |
           for pkg in parse generator pg-generator sqlite-generator mysql-generator mssql-generator validate diff ts introspect project format lsp plugins monaco cli; do
-            (cd "packages/$pkg" && npm pack --dry-run 2>&1 | grep -q "dist/index") || {
+            # --ignore-scripts keeps this check read-only. Without it prepack
+            # reruns each package build, and an early pipe close can kill that
+            # build midway, leaving the next extension build with missing dist.
+            output=$(cd "packages/$pkg" && npm pack --dry-run --ignore-scripts 2>&1)
+            if ! grep -q "dist/index" <<<"$output"; then
               echo "::error::packages/$pkg is missing dist/ in its npm tarball"
               exit 1
-            }
+            fi
           done
 
       - name: Package VS Code extension
