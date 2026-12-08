@@ -220,6 +220,7 @@
     "onCommand:yeti.selectDialect"
   ],
   "dependencies": {
+    "@yeti-org/diagram": "workspace:*",
     "@yeti-org/generator": "workspace:*",
     "@yeti-org/lsp": "workspace:*",
     "@yeti-org/mssql-generator": "workspace:*",
@@ -228,7 +229,6 @@
     "@yeti-org/pg-generator": "workspace:*",
     "@yeti-org/project": "workspace:*",
     "@yeti-org/sqlite-generator": "workspace:*",
-    "elkjs": "^0.12.2",
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {

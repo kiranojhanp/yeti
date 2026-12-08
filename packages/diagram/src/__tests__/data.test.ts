@@ -1,6 +1,6 @@
 import { expandPartials, YetiParser } from "@yeti-org/parse";
 import { describe, expect, it } from "vitest";
-import { buildDiagramData } from "../diagram/data";
+import { buildDiagramData } from "../data";
 
 function diagramFor(source: string) {
   const parsed = new YetiParser(source).parse();

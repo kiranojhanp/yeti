@@ -7,7 +7,7 @@ export default defineConfig({
   platform: "browser",
   target: "es2020",
   bundle: true,
-  noExternal: ["elkjs"],
+  noExternal: ["@yeti-org/diagram", "@yeti-org/parse", "elkjs"],
   outExtension: () => ({ js: ".js" }),
   minify: true,
   sourcemap: false,

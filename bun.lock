@@ -88,6 +88,19 @@
         "vitest": "^4.0.18",
       },
     },
+    "packages/diagram": {
+      "name": "@yeti-org/diagram",
+      "version": "0.0.4",
+      "dependencies": {
+        "@yeti-org/parse": "workspace:*",
+        "elkjs": "^0.12.2",
+      },
+      "devDependencies": {
+        "@yeti-org/typescript-config": "workspace:*",
+        "typescript": "^5.5.4",
+        "vitest": "^4.0.18",
+      },
+    },
     "packages/diff": {
       "name": "@yeti-org/diff",
       "version": "0.0.4",
@@ -339,6 +352,7 @@
       "name": "yeti-vscode-plugin",
       "version": "0.0.4",
       "dependencies": {
+        "@yeti-org/diagram": "workspace:*",
         "@yeti-org/generator": "workspace:*",
         "@yeti-org/lsp": "workspace:*",
         "@yeti-org/mssql-generator": "workspace:*",
@@ -347,7 +361,6 @@
         "@yeti-org/pg-generator": "workspace:*",
         "@yeti-org/project": "workspace:*",
         "@yeti-org/sqlite-generator": "workspace:*",
-        "elkjs": "^0.12.2",
         "vscode-languageclient": "^9.0.1",
       },
       "devDependencies": {
@@ -1082,6 +1095,8 @@
     "@vscode/vsce-sign-win32-x64": ["@vscode/vsce-sign-win32-x64@2.0.8", "", { "os": "win32", "cpu": "x64" }, "sha512-93c+KXIvOsLlNLMEPtQBgJJgn2eaypv3G3+4O9RailUQTh9zL3ul/Fhnqf0O+NKOGKky9d/v+GYWhBwsAjZaww=="],
 
     "@yeti-org/cli": ["@yeti-org/cli@workspace:packages/cli"],
+
+    "@yeti-org/diagram": ["@yeti-org/diagram@workspace:packages/diagram"],
 
     "@yeti-org/diff": ["@yeti-org/diff@workspace:packages/diff"],
 

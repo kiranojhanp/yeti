@@ -23,6 +23,11 @@ All notable changes to the Yeti VS Code extension are documented here.
   footer offers **Snowflake**, **Vertical**, **Horizontal**, and **Manual**, plus
   **Re-arrange cards**. Manual keeps your dragged card positions. ELK layouts use
   `elkjs` under EPL-2.0.
+- Extracted the diagram into the reusable `@yeti-org/diagram` package. It uses
+  Phosphor icons, infers the host font family and editor font size, and reuses
+  DOM nodes and edge paths between renders for smoother updates.
+- The diagram opens in an editor preview tab beside the schema instead of the
+  Activity Bar, and the Activity Bar view contribution is removed.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command
   palette. The diagram follows the active schema and resolves imports.
 - The diagram preview owns the dialect selector and **Generate SQL** action. The

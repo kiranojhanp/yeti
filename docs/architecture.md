@@ -25,26 +25,27 @@ tool, start with [Getting started](getting-started.md) or the
 
 The repo is a Bun workspace with `apps/*` and `packages/*`.
 
-| Package                      | Responsibility                                       |
-| ---------------------------- | ---------------------------------------------------- |
-| `@yeti-org/parse`            | Lexer, CST parser, AST, comments, source locations   |
-| `@yeti-org/validate`         | Semantic checks on the AST                           |
-| `@yeti-org/generator`        | `BaseSQLGenerator`, `SQLDialect`, `TemplateProvider` |
-| `@yeti-org/pg-generator`     | PostgreSQL dialect and templates                     |
-| `@yeti-org/mysql-generator`  | MySQL dialect and templates                          |
-| `@yeti-org/sqlite-generator` | SQLite dialect and templates                         |
-| `@yeti-org/mssql-generator`  | SQL Server dialect and templates                     |
-| `@yeti-org/project`          | Multi-file import resolution                         |
-| `@yeti-org/format`           | Comment-preserving formatter                         |
-| `@yeti-org/introspect`       | Database catalogs to AST                             |
-| `@yeti-org/diff`             | PostgreSQL and SQLite schema diffing                 |
-| `@yeti-org/ts`               | TypeScript and Zod generation                        |
-| `@yeti-org/plugins`          | Plugin hooks and composition                         |
-| `@yeti-org/lsp`              | Language server                                      |
-| `@yeti-org/monaco`           | Monarch tokens and language configuration            |
-| `@yeti-org/cli`              | The `yeti` command                                   |
-| `yeti-vscode-plugin`         | VS Code extension                                    |
-| `apps/web`                   | Marketing site and playground                        |
+| Package                      | Responsibility                                         |
+| ---------------------------- | ------------------------------------------------------ |
+| `@yeti-org/parse`            | Lexer, CST parser, AST, comments, source locations     |
+| `@yeti-org/validate`         | Semantic checks on the AST                             |
+| `@yeti-org/generator`        | `BaseSQLGenerator`, `SQLDialect`, `TemplateProvider`   |
+| `@yeti-org/pg-generator`     | PostgreSQL dialect and templates                       |
+| `@yeti-org/mysql-generator`  | MySQL dialect and templates                            |
+| `@yeti-org/sqlite-generator` | SQLite dialect and templates                           |
+| `@yeti-org/mssql-generator`  | SQL Server dialect and templates                       |
+| `@yeti-org/project`          | Multi-file import resolution                           |
+| `@yeti-org/format`           | Comment-preserving formatter                           |
+| `@yeti-org/introspect`       | Database catalogs to AST                               |
+| `@yeti-org/diff`             | PostgreSQL and SQLite schema diffing                   |
+| `@yeti-org/ts`               | TypeScript and Zod generation                          |
+| `@yeti-org/plugins`          | Plugin hooks and composition                           |
+| `@yeti-org/lsp`              | Language server                                        |
+| `@yeti-org/monaco`           | Monarch tokens and language configuration              |
+| `@yeti-org/diagram`          | Reusable ER diagram UI for the VS Code preview and web |
+| `@yeti-org/cli`              | The `yeti` command                                     |
+| `yeti-vscode-plugin`         | VS Code extension                                      |
+| `apps/web`                   | Marketing site and playground                          |
 
 `packages/typescript-config` holds the shared `tsconfig` base. It is internal.
 
@@ -218,6 +219,11 @@ The differ never applies SQL.
 `vscode-languageserver` connection. The VS Code extension starts a bundled
 server through `vscode-languageclient`. `@yeti-org/monaco` exports plain Monarch
 tokens and language configuration; the playground registers them at runtime.
+
+`@yeti-org/diagram` is the framework-free ER diagram UI. It owns the scoped
+markup and styles, inline Phosphor icons, ELK layouts, host font/size inference,
+and the `mountDiagram` API. The VS Code extension feeds it schema data and
+persists positions; a web app can mount the same package in any container.
 
 ## Tests
 

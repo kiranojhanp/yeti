@@ -10,7 +10,8 @@ import { loadProject } from "@yeti-org/project";
 import { currentDialect, setDialect } from "../dialect-state";
 import { isDialect, type Dialect } from "../dialects";
 import { generateForDocument } from "../generate-action";
-import { buildDiagramData, type DiagramLayout } from "./data";
+import { buildDiagramData } from "@yeti-org/diagram/data";
+import type { DiagramLayout } from "@yeti-org/diagram";
 import { getDiagramHtml } from "./html";
 
 const POSITIONS_KEY = "yeti.diagram.positions";
@@ -172,7 +173,8 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         layout: this.layout(),
-        uiScale: this.uiScale(),
+        fontSize: this.fontSize(),
+        editorFontSize: this.editorFontSize(),
       });
       return;
     }
@@ -193,7 +195,8 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         layout: this.layout(),
-        uiScale: this.uiScale(),
+        fontSize: this.fontSize(),
+        editorFontSize: this.editorFontSize(),
       });
       return;
     }
@@ -211,7 +214,8 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         layout: this.layout(),
-        uiScale: this.uiScale(),
+        fontSize: this.fontSize(),
+        editorFontSize: this.editorFontSize(),
       });
       return;
     }
@@ -255,7 +259,8 @@ export class DiagramPanel implements vscode.Disposable {
       positions: this.positions(),
       collapsed: this.collapsed(),
       layout: this.layout(),
-      uiScale: this.uiScale(),
+      fontSize: this.fontSize(),
+      editorFontSize: this.editorFontSize(),
     });
   }
 
@@ -281,16 +286,16 @@ export class DiagramPanel implements vscode.Disposable {
     }
   }
 
-  private uiScale(): number {
-    const configured = vscode.workspace
+  private fontSize(): number {
+    return vscode.workspace
       .getConfiguration("yeti")
       .get<number>("diagram.fontSize", 0);
-    const editorFontSize = vscode.workspace
+  }
+
+  private editorFontSize(): number {
+    return vscode.workspace
       .getConfiguration("editor")
       .get<number>("fontSize", 14);
-
-    const scale = configured > 0 ? configured / 12 : editorFontSize / 14;
-    return Math.min(2.5, Math.max(0.75, scale));
   }
 
   private positions(): Positions {
