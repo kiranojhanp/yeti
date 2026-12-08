@@ -174,11 +174,14 @@ dialectSelect.addEventListener("change", () => {
   });
 });
 
-toolbarToggle.addEventListener("click", () => {
-  const open = toolbar.hidden;
+function setToolbarOpen(open: boolean): void {
   toolbar.hidden = !open;
   toolbarToggle.setAttribute("aria-expanded", String(open));
   toolbarToggle.textContent = open ? "⚙ Tools ▾" : "⚙ Tools ▸";
+}
+
+toolbarToggle.addEventListener("click", () => {
+  setToolbarOpen(toolbar.hidden);
 });
 
 problems.addEventListener("click", () => {
@@ -252,6 +255,7 @@ window.addEventListener("keydown", (event: KeyboardEvent) => {
     !(document.activeElement instanceof HTMLInputElement)
   ) {
     event.preventDefault();
+    setToolbarOpen(true);
     filterInput.focus();
   }
 });
