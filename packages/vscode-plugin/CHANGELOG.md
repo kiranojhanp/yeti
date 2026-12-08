@@ -14,15 +14,17 @@ All notable changes to the Yeti VS Code extension are documented here.
   relationships share a side.
 - The diagram scales with the editor font size, fits with a readable minimum
   (pan for larger schemas), and refits when the panel is resized.
-- Added a collapsible **Tools** row so the dialect, layout, Generate, and filter
-  controls can be hidden; the current dialect and layout stay visible. Removed
-  the redundant brand/file header.
+- Added a collapsible **Tools** row so the dialect, Generate, and filter controls
+  can be hidden; the current dialect and layout stay visible. Removed the
+  redundant brand/file header.
 - Added `yeti.diagram.fontSize` and larger default table text. Set it to `0` to
   follow the editor font size, or to a pixel size for a fixed, larger diagram.
   Workspace settings override user settings.
-- Added `yeti.diagram.layout` and a layout selector: **Top down**,
-  **Left to right**, or **Manual**. Manual keeps your dragged card positions and
-  places new tables at the bottom.
+- Added `yeti.diagram.layout` and a **Layout** button in the footer:
+  **ELK layered** (Snowflake-style, powered by `elkjs` under EPL-2.0),
+  **Top down**, **Left to right**, or **Manual**. **Re-arrange cards** resets the
+  current layout. Manual keeps your dragged card positions and places new tables
+  at the bottom.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command
   palette. The diagram follows the active schema and resolves imports.
 - The diagram panel owns the dialect selector and **Generate SQL** action. The

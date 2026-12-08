@@ -535,6 +535,55 @@ export function getDiagramHtml({
       color: var(--fg);
     }
 
+    .layout-menu {
+      position: fixed;
+      right: 8px;
+      bottom: calc(32px * var(--ui-scale) + 8px);
+      z-index: 30;
+      min-width: calc(174px * var(--ui-scale));
+      padding: calc(4px * var(--ui-scale));
+      border: 1px solid var(--line);
+      background: var(--bg);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    }
+
+    .layout-title {
+      margin: 0;
+      padding: calc(3px * var(--ui-scale)) calc(8px * var(--ui-scale))
+        calc(5px * var(--ui-scale));
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: calc(8px * var(--ui-scale));
+      letter-spacing: 0.16em;
+    }
+
+    .layout-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: calc(5px * var(--ui-scale)) calc(8px * var(--ui-scale));
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: calc(10px * var(--ui-scale));
+      text-align: left;
+    }
+
+    .layout-option:hover {
+      background: var(--hover);
+    }
+
+    .layout-option[aria-checked="true"]::after {
+      content: "✓";
+      color: var(--fg);
+    }
+
+    .layout-sep {
+      height: 1px;
+      margin: calc(4px * var(--ui-scale)) 0;
+      background: var(--line);
+    }
+
     .status {
       color: var(--fg);
       opacity: 0;
@@ -568,14 +617,6 @@ export function getDiagramHtml({
             <option value="mssql">SQL Server</option>
           </select>
         </label>
-        <label class="select" for="layout">
-          <span>LAYOUT</span>
-          <select id="layout">
-            <option value="top-down">Top down</option>
-            <option value="left-right">Left to right</option>
-            <option value="manual">Manual</option>
-          </select>
-        </label>
         <button class="primary" id="generate" type="button" title="Generate SQL (Ctrl/Cmd+Enter)" disabled>Generate SQL</button>
       </div>
 
@@ -605,8 +646,18 @@ export function getDiagramHtml({
       <span id="zoom">100%</span>
       <button class="quiet" id="zoom-in" type="button" aria-label="Zoom in">+</button>
       <button class="quiet" id="fit" type="button">Fit</button>
-      <button class="quiet" id="reset" type="button">Reset</button>
+      <button class="quiet" id="layoutButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="layoutMenu" title="Diagram layout">Layout</button>
     </footer>
+
+    <div class="layout-menu" id="layoutMenu" role="menu" aria-label="Diagram layout" hidden>
+      <p class="layout-title">LAYOUT</p>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="elk-layered">ELK layered</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="top-down">Top down</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="left-right">Left to right</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="manual">Manual</button>
+      <div class="layout-sep" role="separator"></div>
+      <button class="layout-option" type="button" role="menuitem" data-action="reset">Re-arrange cards</button>
+    </div>
   </div>
   <script type="module" src="${scriptUri}"></script>
 </body>

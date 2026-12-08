@@ -80,7 +80,7 @@ const state: State = {
   renderedFile: null,
   hasRendered: false,
   columns: 1,
-  layout: "top-down",
+  layout: "elk-layered",
   uiScale: 1,
 };
 
@@ -96,13 +96,18 @@ const status = document.getElementById("status") as HTMLElement;
 const zoomLabel = document.getElementById("zoom") as HTMLElement;
 const generate = document.getElementById("generate") as HTMLButtonElement;
 const dialectSelect = document.getElementById("dialect") as HTMLSelectElement;
-const layoutSelect = document.getElementById("layout") as HTMLSelectElement;
+const layoutButton = document.getElementById(
+  "layoutButton"
+) as HTMLButtonElement;
+const layoutMenu = document.getElementById("layoutMenu") as HTMLElement;
+const layoutOptions = Array.from(
+  layoutMenu.querySelectorAll<HTMLButtonElement>("[data-layout]")
+);
 const filterInput = document.getElementById("filter") as HTMLInputElement;
 const openSchema = document.getElementById("openSchema") as HTMLButtonElement;
 const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const fitButton = document.getElementById("fit") as HTMLButtonElement;
-const resetButton = document.getElementById("reset") as HTMLButtonElement;
 const toolbar = document.getElementById("toolbar") as HTMLElement;
 const toolbarToggle = document.getElementById(
   "toolbarToggle"
@@ -159,8 +164,8 @@ window.addEventListener("message", (event: MessageEvent) => {
       state.collapsed = new Set(payload.collapsed ?? []);
       state.hoveredNode = null;
       dialectSelect.value = state.dialect;
-      layoutSelect.value = state.layout;
       updateToolbarLabels();
+      updateLayoutMenu();
       if (fileChanged || scaleChanged || layoutChanged) {
         state.hasRendered = false;
       }
@@ -169,7 +174,7 @@ window.addEventListener("message", (event: MessageEvent) => {
         state.filter = "";
         filterInput.value = "";
       }
-      render();
+      void render();
       break;
     }
 
@@ -204,14 +209,47 @@ dialectSelect.addEventListener("change", () => {
   });
 });
 
-layoutSelect.addEventListener("change", () => {
-  state.layout = layoutSelect.value as DiagramLayout;
-  updateToolbarLabels();
-  vscode.postMessage({
-    type: "setLayout",
-    layout: state.layout,
-    positions: basePositions(),
+function setLayoutMenuOpen(open: boolean): void {
+  layoutMenu.hidden = !open;
+  layoutButton.setAttribute("aria-expanded", String(open));
+  if (open) updateLayoutMenu();
+}
+
+layoutButton.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setLayoutMenuOpen(layoutMenu.hidden);
+});
+
+layoutMenu.addEventListener("click", (event) => {
+  event.stopPropagation();
+});
+
+for (const option of layoutOptions) {
+  option.addEventListener("click", () => {
+    const layout = option.dataset.layout as DiagramLayout;
+    setLayoutMenuOpen(false);
+    if (layout === state.layout) return;
+
+    state.layout = layout;
+    updateToolbarLabels();
+    updateLayoutMenu();
+    vscode.postMessage({
+      type: "setLayout",
+      layout: state.layout,
+      positions: basePositions(),
+    });
   });
+}
+
+layoutMenu
+  .querySelector<HTMLButtonElement>('[data-action="reset"]')
+  ?.addEventListener("click", () => {
+    setLayoutMenuOpen(false);
+    resetDiagram();
+  });
+
+document.addEventListener("click", () => {
+  if (!layoutMenu.hidden) setLayoutMenuOpen(false);
 });
 
 function setToolbarOpen(open: boolean): void {
@@ -231,16 +269,15 @@ problems.addEventListener("click", () => {
 zoomIn.addEventListener("click", () => zoomBy(1.2));
 zoomOut.addEventListener("click", () => zoomBy(1 / 1.2));
 fitButton.addEventListener("click", () => fit());
-resetButton.addEventListener("click", () => {
+
+function resetDiagram(): void {
   state.positions = {};
   state.collapsed.clear();
   state.selectedNode = null;
   vscode.postMessage({ type: "resetLayout" });
   vscode.postMessage({ type: "saveCollapsed", collapsed: [] });
-  layoutNodes();
-  render();
-  fit();
-});
+  void render();
+}
 
 filterInput.addEventListener("input", () => {
   state.filter = filterInput.value;
@@ -261,8 +298,7 @@ const resizeObserver = new ResizeObserver(() => {
     const columns = preferredColumns();
     if (columns !== state.columns) {
       state.positions = {};
-      layoutNodes();
-      render();
+      void render();
       return;
     }
 
@@ -283,6 +319,10 @@ window.addEventListener("keydown", (event: KeyboardEvent) => {
   }
 
   if (event.key === "Escape") {
+    if (!layoutMenu.hidden) {
+      setLayoutMenuOpen(false);
+      return;
+    }
     if (document.activeElement === filterInput && filterInput.value) {
       filterInput.value = "";
       state.filter = "";
@@ -396,11 +436,28 @@ function applyUiScale(): void {
   );
 }
 
+const LAYOUT_LABELS: Record<DiagramLayout, string> = {
+  "elk-layered": "ELK layered",
+  "top-down": "Top down",
+  "left-right": "Left to right",
+  manual: "Manual",
+};
+
 function updateToolbarLabels(): void {
   const dialect = dialectSelect.selectedOptions[0]?.text ?? "PostgreSQL";
-  const layout = layoutSelect.selectedOptions[0]?.text ?? "Top down";
+  const layout = LAYOUT_LABELS[state.layout];
   dialectMeta.textContent = `${dialect} · ${layout}`;
   dialectMeta.title = `${dialect} · ${layout}`;
+  layoutButton.title = `Diagram layout: ${layout}`;
+}
+
+function updateLayoutMenu(): void {
+  for (const option of layoutOptions) {
+    option.setAttribute(
+      "aria-checked",
+      String(option.dataset.layout === state.layout)
+    );
+  }
 }
 
 function scalePositions(positions: Positions, scale: number): Positions {
@@ -429,7 +486,10 @@ function persistPositions(): void {
   });
 }
 
-function render(): void {
+let renderToken = 0;
+
+async function render(): Promise<void> {
+  const token = ++renderToken;
   const data = state.data;
 
   if (!data || !data.hasSchema) {
@@ -484,7 +544,10 @@ function render(): void {
 
   const needsLayout = !data.nodes.every((node) => state.positions[node.id]);
   if (needsLayout) {
-    layoutNodes();
+    const layout = await layoutNodes();
+    if (token !== renderToken) return;
+    state.positions = layout.positions;
+    state.columns = layout.columns;
   }
 
   renderNodes();
@@ -1051,38 +1114,60 @@ function toggleCollapse(node: DiagramNode): void {
     persistPositions();
   }
 
-  render();
+  void render();
 }
 
-function layoutNodes(): void {
-  const data = state.data;
-  if (!data) return;
+interface LayoutResult {
+  positions: Positions;
+  columns: number;
+}
 
+async function layoutNodes(): Promise<LayoutResult> {
   if (state.layout === "manual") {
-    const next: Positions = {};
-    let bottom = 0;
-
-    for (const node of data.nodes) {
-      const position = state.positions[node.id];
-      if (!position) continue;
-      next[node.id] = position;
-      bottom = Math.max(bottom, position.y + heightFor(node));
-    }
-
-    let y = bottom > 0 ? bottom + scaleUnits(BASE_MARGIN) : scaleUnits(24);
-
-    for (const node of data.nodes) {
-      if (next[node.id]) continue;
-      next[node.id] = { x: margin(), y };
-      y += heightFor(node) + scaleUnits(24);
-    }
-
-    state.positions = next;
-    state.columns = 1;
-    return;
+    return manualLayout();
   }
 
-  const leftToRight = state.layout === "left-right";
+  if (state.layout === "elk-layered") {
+    try {
+      return await elkLayoutNodes();
+    } catch (error) {
+      console.error("ELK layout failed, falling back to top-down", error);
+      flash("ELK layout failed; using top-down");
+    }
+  }
+
+  return layeredLayout(state.layout === "left-right");
+}
+
+function manualLayout(): LayoutResult {
+  const data = state.data;
+  if (!data) return { positions: {}, columns: 1 };
+
+  const next: Positions = {};
+  let bottom = 0;
+
+  for (const node of data.nodes) {
+    const position = state.positions[node.id];
+    if (!position) continue;
+    next[node.id] = position;
+    bottom = Math.max(bottom, position.y + heightFor(node));
+  }
+
+  let y = bottom > 0 ? bottom + scaleUnits(BASE_MARGIN) : scaleUnits(24);
+
+  for (const node of data.nodes) {
+    if (next[node.id]) continue;
+    next[node.id] = { x: margin(), y };
+    y += heightFor(node) + scaleUnits(24);
+  }
+
+  return { positions: next, columns: 1 };
+}
+
+function layeredLayout(leftToRight: boolean): LayoutResult {
+  const data = state.data;
+  if (!data) return { positions: {}, columns: 1 };
+
   const graph = new dagre.graphlib.Graph();
   graph.setGraph({
     rankdir: leftToRight ? "LR" : "TB",
@@ -1127,7 +1212,6 @@ function layoutNodes(): void {
   }
 
   const columns = leftToRight ? 1 : preferredColumns();
-  state.columns = columns;
 
   const groups = [...ranks.entries()]
     .sort((a, b) => a[0] - b[0])
@@ -1170,7 +1254,56 @@ function layoutNodes(): void {
     }
   }
 
-  state.positions = next;
+  return { positions: next, columns };
+}
+
+async function elkLayoutNodes(): Promise<LayoutResult> {
+  const data = state.data;
+  if (!data) return { positions: {}, columns: 2 };
+
+  const { default: ELK } = await import("elkjs/lib/elk.bundled.js");
+  const elk = new ELK();
+  const ids = new Set(data.nodes.map((node) => node.id));
+
+  const graph = {
+    id: "root",
+    layoutOptions: {
+      "elk.algorithm": "layered",
+      "elk.direction": "DOWN",
+      "elk.edgeRouting": "ORTHOGONAL",
+      "elk.spacing.nodeNode": "48",
+      "elk.spacing.edgeNode": "24",
+      "elk.spacing.edgeEdge": "16",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "72",
+      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+      "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+      "elk.padding": "[top=0,left=0,bottom=0,right=0]",
+    },
+    children: data.nodes.map((node) => ({
+      id: node.id,
+      width: nodeWidth(),
+      height: heightFor(node),
+    })),
+    edges: data.edges
+      .filter((edge) => ids.has(edge.from) && ids.has(edge.to))
+      .map((edge, index) => ({
+        id: `edge-${index}`,
+        sources: [edge.from],
+        targets: [edge.to],
+      })),
+  };
+
+  const result = await elk.layout(graph);
+  const next: Positions = {};
+
+  for (const child of result.children ?? []) {
+    next[child.id] = {
+      x: (child.x ?? 0) + scaleUnits(24),
+      y: (child.y ?? 0) + scaleUnits(24),
+    };
+  }
+
+  return { positions: next, columns: 2 };
 }
 
 function heightFor(node: DiagramNode): number {
@@ -1330,5 +1463,6 @@ function clamp(value: number, min: number, max: number): number {
 
 applyUiScale();
 updateToolbarLabels();
-render();
+updateLayoutMenu();
+void render();
 vscode.postMessage({ type: "ready" });

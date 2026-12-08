@@ -87,21 +87,24 @@
         "yeti.diagram.layout": {
           "type": "string",
           "enum": [
+            "elk-layered",
             "top-down",
             "left-right",
             "manual"
           ],
           "enumItemLabels": [
+            "ELK layered",
             "Top down",
             "Left to right",
             "Manual"
           ],
           "enumDescriptions": [
+            "Layered, Snowflake-style diagram powered by Eclipse Layout Kernel (ELK).",
             "Place parent tables above the tables they reference.",
             "Place parent tables to the left of the tables they reference.",
             "Keep cards where you drag them and arrange new cards at the bottom."
           ],
-          "default": "top-down",
+          "default": "elk-layered",
           "description": "Automatic layout for the Yeti diagram. Manual keeps your dragged positions. Workspace settings override user settings."
         }
       }
@@ -245,6 +248,7 @@
     "@yeti-org/pg-generator": "workspace:*",
     "@yeti-org/project": "workspace:*",
     "@yeti-org/sqlite-generator": "workspace:*",
+    "elkjs": "^0.12.2",
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {

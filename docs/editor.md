@@ -39,11 +39,12 @@ icon in the Activity Bar. It follows the active schema, resolves imports, and
 supports pan, zoom, fit, reset, draggable nodes with saved positions, collapse
 and search/filter, pinned relationship highlighting, and click-to-source. The
 diagram scales with your editor font size; a collapsible **Tools** row holds the
-dialect selector, layout selector, **Generate SQL**, and the filter. Choose
-**Top down**, **Left to right**, or **Manual**; manual keeps your dragged card
-positions and places new tables at the bottom. The panel refits when it is
-resized. Set `yeti.diagram.fontSize` to a pixel size for a fixed text size, or
-leave it at `0` to follow the editor. Workspace settings override user settings.
+dialect selector, **Generate SQL**, and the filter. The **Layout** button in the
+footer opens **ELK layered**, **Top down**, **Left to right**, and **Manual**
+options, plus **Re-arrange cards**. Manual keeps your dragged card positions and
+places new tables at the bottom. The panel refits when it is resized. Set
+`yeti.diagram.fontSize` to a pixel size for a fixed text size, or leave it at `0`
+to follow the editor. Workspace settings override user settings.
 
 The status bar shows the dialect that **Generate SQL** will use. Click it, or run
 **Yeti: Select SQL Dialect**, to switch dialects. The choice is remembered per

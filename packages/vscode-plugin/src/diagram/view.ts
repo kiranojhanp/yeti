@@ -242,9 +242,14 @@ export class DiagramView implements vscode.WebviewViewProvider {
   private layout(): DiagramLayout {
     const value = vscode.workspace
       .getConfiguration("yeti")
-      .get<string>("diagram.layout", "top-down");
+      .get<string>("diagram.layout", "elk-layered");
 
-    return value === "left-right" || value === "manual" ? value : "top-down";
+    return value === "top-down" ||
+      value === "left-right" ||
+      value === "elk-layered" ||
+      value === "manual"
+      ? value
+      : "elk-layered";
   }
 
   private uiScale(): number {
@@ -480,7 +485,12 @@ export class DiagramView implements vscode.WebviewViewProvider {
 }
 
 function isLayout(value: unknown): value is DiagramLayout {
-  return value === "top-down" || value === "left-right" || value === "manual";
+  return (
+    value === "top-down" ||
+    value === "left-right" ||
+    value === "elk-layered" ||
+    value === "manual"
+  );
 }
 
 function isStringArray(value: unknown): value is string[] {
