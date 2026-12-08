@@ -307,7 +307,7 @@ canvas.addEventListener("pointerdown", (event: PointerEvent) => {
 canvas.addEventListener("pointerleave", () => setHoveredNode(null));
 
 function scaleUnits(value: number): number {
-  return Math.round(value * state.uiScale);
+  return value * state.uiScale;
 }
 
 function nodeWidth(): number {
