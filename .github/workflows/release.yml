@@ -11,8 +11,9 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# Marketplace publishing uses the VSCE_PAT repository secret. The publish job
-# verifies the token before packaging and fails if it is missing or invalid.
+# Marketplace publishing uses GitHub OIDC Trusted Publishing. Create a policy in
+# the publisher's Trusted Publishing page for kiranojhanp/yeti, workflow
+# release.yml, with the environment field left empty.
 
 permissions:
   contents: write
@@ -117,6 +118,9 @@ jobs:
     if: needs.publish.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Check out release commit
         uses: actions/checkout@v4
@@ -138,15 +142,8 @@ jobs:
           bun run package:vsix
 
       - name: Publish to VS Code Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
-          if [ -z "${VSCE_PAT:-}" ]; then
-            echo "::error::VSCE_PAT is not set. Add a Marketplace publish token as a repository secret."
-            exit 1
-          fi
           cd packages/vscode-plugin
-          bunx vsce verify-pat kiranojhanp
           vsix=$(ls -1 *.vsix | head -1)
-          echo "Publishing $vsix"
-          bunx vsce publish --packagePath "$vsix" --skip-duplicate
+          echo "Publishing $vsix with GitHub OIDC trusted publishing"
+          bunx vsce publish --oidc --packagePath "$vsix" --skip-duplicate

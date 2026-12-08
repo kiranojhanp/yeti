@@ -24,7 +24,7 @@
     "vscode:prepublish": "bun run build",
     "watch": "tsup --watch",
     "test:integration": "bun run build && vscode-test",
-    "deploy": "vsce publish --no-dependencies --skip-duplicate"
+    "deploy": "vsce publish --oidc --no-dependencies --skip-duplicate"
   },
   "contributes": {
     "commands": [
