@@ -165,12 +165,16 @@ export function startServer(
       });
     } catch (error) {
       internalError("Validation failed", error);
-      connection.sendDiagnostics({
-        uri: document.uri,
-        diagnostics: toLspDiagnostics([
-          internalDiagnostic(error, filePathOf(document.uri)),
-        ]),
-      });
+      try {
+        connection.sendDiagnostics({
+          uri: document.uri,
+          diagnostics: toLspDiagnostics([
+            internalDiagnostic(error, filePathOf(document.uri)),
+          ]),
+        });
+      } catch (sendError) {
+        internalError("Failed to send diagnostics", sendError);
+      }
     }
   };
 
