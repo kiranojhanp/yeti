@@ -138,8 +138,8 @@
         ],
         "configuration": "./language-configuration.json",
         "icon": {
-          "light": "./images/logo.webp",
-          "dark": "./images/logo.webp"
+          "light": "./images/logo.png",
+          "dark": "./images/logo.png"
         }
       }
     ],
@@ -248,5 +248,5 @@
   "engines": {
     "vscode": "^1.96.0"
   },
-  "icon": "images/logo.webp"
+  "icon": "images/logo.png"
 }
