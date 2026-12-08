@@ -101,7 +101,7 @@ jobs:
         run: bun install
 
       - name: Build extension and dependencies
-        run: bunx turbo run build --filter=yeti-vscode-plugin
+        run: bunx turbo run build --filter=./packages/vscode-plugin
 
       - name: Install Linux display libraries
         if: runner.os == 'Linux'

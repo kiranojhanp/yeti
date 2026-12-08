@@ -7,7 +7,7 @@ diagram preview.
 ## Install
 
 Install **Yeti Language** from the
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti-vscode-plugin).
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti).
 
 The extension activates when you open a `.yeti` file. It does not require the
 CLI on your `PATH`.
@@ -141,8 +141,8 @@ From the repository root:
 
 ```bash
 bun install
-bunx turbo run build --filter=yeti-vscode-plugin
-bunx turbo run test --filter=yeti-vscode-plugin
+bunx turbo run build --filter=./packages/vscode-plugin
+bunx turbo run test --filter=./packages/vscode-plugin
 ```
 
 Then open `packages/vscode-plugin` in VS Code and press `F5` to launch the

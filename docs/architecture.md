@@ -44,7 +44,7 @@ The repo is a Bun workspace with `apps/*` and `packages/*`.
 | `@yeti-org/monaco`           | Monarch tokens and language configuration              |
 | `@yeti-org/diagram`          | Reusable ER diagram UI for the VS Code preview and web |
 | `@yeti-org/cli`              | The `yeti` command                                     |
-| `yeti-vscode-plugin`         | VS Code extension                                      |
+| `yeti`                       | VS Code extension (`packages/vscode-plugin`)           |
 | `apps/web`                   | Marketing site and playground                          |
 
 `packages/typescript-config` holds the shared `tsconfig` base. It is internal.

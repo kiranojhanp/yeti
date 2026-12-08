@@ -1,5 +1,5 @@
 {
-  "name": "yeti-vscode-plugin",
+  "name": "yeti",
   "displayName": "Yeti Language",
   "version": "0.0.4",
   "description": "A lightweight and expressive database markup language",

@@ -1,7 +1,7 @@
 const assert = require("node:assert");
 const vscode = require("vscode");
 
-const EXTENSION_ID = "kiranojhanp.yeti-vscode-plugin";
+const EXTENSION_ID = "kiranojhanp.yeti";
 
 async function waitFor(predicate, timeout = 15000, interval = 100) {
   const started = Date.now();

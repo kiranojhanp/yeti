@@ -349,7 +349,7 @@
       },
     },
     "packages/vscode-plugin": {
-      "name": "yeti-vscode-plugin",
+      "name": "yeti",
       "version": "0.0.4",
       "dependencies": {
         "@yeti-org/diagram": "workspace:*",
@@ -2502,7 +2502,7 @@
 
     "yazl": ["yazl@2.5.1", "", { "dependencies": { "buffer-crc32": "~0.2.3" } }, "sha512-phENi2PLiHnHb6QBVot+dJnaAZ0xosj7p3fWl+znIjBDlnMI2PsZCJZ306BPTFOaHf5qdDEI8x5qFrSOBN5vrw=="],
 
-    "yeti-vscode-plugin": ["yeti-vscode-plugin@workspace:packages/vscode-plugin"],
+    "yeti": ["yeti@workspace:packages/vscode-plugin"],
 
     "yocto-queue": ["yocto-queue@0.1.0", "", {}, "sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q=="],
 
