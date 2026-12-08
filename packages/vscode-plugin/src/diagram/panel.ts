@@ -24,19 +24,20 @@ interface Position {
 
 type Positions = Record<string, Position>;
 
-interface DiagramViewOptions {
+interface DiagramPanelOptions {
   onDialectChanged: (dialect: Dialect) => void;
 }
 
-export class DiagramView implements vscode.WebviewViewProvider {
-  private view: vscode.WebviewView | undefined;
+export class DiagramPanel implements vscode.Disposable {
+  private panel: vscode.WebviewPanel | undefined;
+  private panelDisposables: vscode.Disposable[] = [];
   private schemaUri: vscode.Uri | undefined;
   private updateTimer: NodeJS.Timeout | undefined;
   private busy = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
-    private readonly options: DiagramViewOptions
+    private readonly options: DiagramPanelOptions
   ) {
     const editor = vscode.window.activeTextEditor;
     if (editor?.document.languageId === "yeti") {
@@ -89,39 +90,58 @@ export class DiagramView implements vscode.WebviewViewProvider {
     }
   }
 
-  resolveWebviewView(view: vscode.WebviewView): void {
-    this.view = view;
-    view.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [
-        vscode.Uri.joinPath(this.context.extensionUri, "dist"),
-      ],
-    };
+  open(): void {
+    if (this.panel) {
+      this.panel.reveal(undefined, false);
+      void this.update();
+      return;
+    }
 
-    const scriptUri = view.webview.asWebviewUri(
+    const panel = vscode.window.createWebviewPanel(
+      "yeti.diagram",
+      "Yeti Diagram",
+      vscode.ViewColumn.Beside,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: [
+          vscode.Uri.joinPath(this.context.extensionUri, "dist"),
+        ],
+      }
+    );
+
+    this.panel = panel;
+
+    const scriptUri = panel.webview.asWebviewUri(
       vscode.Uri.joinPath(this.context.extensionUri, "dist", "diagram.js")
     );
 
-    view.webview.html = getDiagramHtml({
-      cspSource: view.webview.cspSource,
+    panel.webview.html = getDiagramHtml({
+      cspSource: panel.webview.cspSource,
       scriptUri: scriptUri.toString(),
     });
 
-    this.context.subscriptions.push(
-      view.webview.onDidReceiveMessage((message) => {
+    this.panelDisposables.push(
+      panel.webview.onDidReceiveMessage((message) => {
         void this.handleMessage(message);
       }),
-      view.onDidDispose(() => {
-        this.view = undefined;
+      panel.onDidDispose(() => {
+        this.disposePanel();
       })
     );
 
     void this.update();
   }
 
-  async reveal(): Promise<void> {
-    await vscode.commands.executeCommand("workbench.view.extension.yeti");
-    this.view?.show(true);
+  dispose(): void {
+    this.panel?.dispose();
+    this.disposePanel();
+  }
+
+  private disposePanel(): void {
+    this.panel = undefined;
+    for (const disposable of this.panelDisposables) disposable.dispose();
+    this.panelDisposables = [];
   }
 
   setDialect(dialect: Dialect): void {
@@ -137,7 +157,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
   }
 
   private async update(): Promise<void> {
-    if (!this.view) return;
+    if (!this.panel) return;
 
     if (!this.schemaUri) {
       this.post({
@@ -242,14 +262,23 @@ export class DiagramView implements vscode.WebviewViewProvider {
   private layout(): DiagramLayout {
     const value = vscode.workspace
       .getConfiguration("yeti")
-      .get<string>("diagram.layout", "elk-layered");
+      .get<string>("diagram.layout", "snowflake");
 
-    return value === "top-down" ||
-      value === "left-right" ||
-      value === "elk-layered" ||
-      value === "manual"
-      ? value
-      : "elk-layered";
+    switch (value) {
+      case "top-down":
+        return "vertical";
+      case "left-right":
+        return "horizontal";
+      case "elk-layered":
+        return "snowflake";
+      case "vertical":
+      case "horizontal":
+      case "snowflake":
+      case "manual":
+        return value;
+      default:
+        return "snowflake";
+    }
   }
 
   private uiScale(): number {
@@ -480,15 +509,15 @@ export class DiagramView implements vscode.WebviewViewProvider {
   }
 
   private post(message: unknown): void {
-    void this.view?.webview.postMessage(message);
+    void this.panel?.webview.postMessage(message);
   }
 }
 
 function isLayout(value: unknown): value is DiagramLayout {
   return (
-    value === "top-down" ||
-    value === "left-right" ||
-    value === "elk-layered" ||
+    value === "snowflake" ||
+    value === "vertical" ||
+    value === "horizontal" ||
     value === "manual"
   );
 }

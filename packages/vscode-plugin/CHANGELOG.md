@@ -4,14 +4,13 @@ All notable changes to the Yeti VS Code extension are documented here.
 
 ## [Unreleased]
 
-- Added a Yeti diagram view in the Activity Bar: entity and view cards, FK and
-  relation edges, automatic layout with dagre, pan/zoom/fit, draggable nodes
-  with saved positions, hover highlighting, and click-to-source.
+- Added a Yeti diagram preview in an editor tab beside the schema: entity and
+  view cards, FK and relation edges, automatic layout with ELK, pan/zoom/fit,
+  draggable nodes with saved positions, hover highlighting, and click-to-source.
 - Added search/filter (`/` to focus), collapsible cards, pinned selection with
   Escape/click-away clearing, double-click or `↗` to open a card, keyboard card
   actions, and an open-schema action in the empty state.
-- Views are grouped after entities, and edges use offset lanes when several
-  relationships share a side.
+- Edges use rounded orthogonal routing, and views are grouped after entities.
 - The diagram scales with the editor font size, fits with a readable minimum
   (pan for larger schemas), and refits when the panel is resized.
 - Added a collapsible **Tools** row so the dialect, Generate, and filter controls
@@ -20,14 +19,13 @@ All notable changes to the Yeti VS Code extension are documented here.
 - Added `yeti.diagram.fontSize` and larger default table text. Set it to `0` to
   follow the editor font size, or to a pixel size for a fixed, larger diagram.
   Workspace settings override user settings.
-- Added `yeti.diagram.layout` and a **Layout** button in the footer:
-  **ELK layered** (Snowflake-style, powered by `elkjs` under EPL-2.0),
-  **Top down**, **Left to right**, or **Manual**. **Re-arrange cards** resets the
-  current layout. Manual keeps your dragged card positions and places new tables
-  at the bottom.
+- Replaced dagre with ELK for every diagram layout. The **Layout** button in the
+  footer offers **Snowflake**, **Vertical**, **Horizontal**, and **Manual**, plus
+  **Re-arrange cards**. Manual keeps your dragged card positions. ELK layouts use
+  `elkjs` under EPL-2.0.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command
   palette. The diagram follows the active schema and resolves imports.
-- The diagram panel owns the dialect selector and **Generate SQL** action. The
+- The diagram preview owns the dialect selector and **Generate SQL** action. The
   SQL still opens in a native, syntax-highlighted editor.
 - `Yeti: Generate SQL` opens the result in a native, syntax-highlighted SQL
   editor beside the schema. The generated document is read-only; use

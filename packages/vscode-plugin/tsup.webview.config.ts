@@ -7,7 +7,7 @@ export default defineConfig({
   platform: "browser",
   target: "es2020",
   bundle: true,
-  noExternal: ["@dagrejs/dagre", "elkjs"],
+  noExternal: ["elkjs"],
   outExtension: () => ({ js: ".js" }),
   minify: true,
   sourcemap: false,

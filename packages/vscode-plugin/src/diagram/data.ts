@@ -33,11 +33,7 @@ export interface DiagramNode {
 
 export type DiagramCardinality = "1:1" | "1:N" | "N:1" | "N:N";
 
-export type DiagramLayout =
-  | "elk-layered"
-  | "top-down"
-  | "left-right"
-  | "manual";
+export type DiagramLayout = "snowflake" | "vertical" | "horizontal" | "manual";
 
 export interface DiagramEdge {
   id: string;

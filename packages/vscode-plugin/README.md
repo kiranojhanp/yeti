@@ -2,7 +2,7 @@
 
 The extension starts a bundled Yeti language server, draws your schema as an
 entity relationship diagram, and generates SQL for all four dialects from the
-diagram panel.
+diagram preview.
 
 ## Install
 
@@ -24,8 +24,9 @@ CLI on your `PATH`.
 - **Formatting** with the canonical formatter
 - **Snippets** for namespaces, entities, enums, partials, views, types, refs,
   and fields
-- **Diagram panel** in the Activity Bar: entities and views as cards, foreign
-  keys and relations as edges, automatic layout, pan/zoom, and draggable nodes
+- **Diagram preview** in an editor tab beside the schema: entities and views as
+  cards, foreign keys and relations as edges, automatic layout, pan/zoom, and
+  draggable nodes
 - **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server from inside the
   diagram panel, opened in a native syntax-highlighted SQL editor
 - **Editor actions** in the generated SQL tab: Regenerate, Save SQL As…, and
@@ -40,33 +41,33 @@ CLI on your `PATH`.
 
 | Command                    | What it does                                                       |
 | -------------------------- | ------------------------------------------------------------------ |
-| `Yeti: Open Diagram`       | Open the diagram panel in the Activity Bar                         |
-| `Yeti: Generate SQL`       | Generate DDL from the panel and open a native SQL editor           |
+| `Yeti: Open Diagram`       | Open the diagram preview beside the schema                         |
+| `Yeti: Generate SQL`       | Generate DDL from the preview and open a native SQL editor         |
 | `Yeti: Regenerate SQL`     | Recompile the open generated SQL tab                               |
 | `Yeti: Save SQL As…`       | Write the generated SQL to a `.sql` file                           |
 | `Yeti: Select SQL Dialect` | Choose PostgreSQL, MySQL, SQLite, or SQL Server for this workspace |
 
 ## Settings
 
-| Setting                 | Default       | What it does                                                         |
-| ----------------------- | ------------- | -------------------------------------------------------------------- |
-| `yeti.defaultDialect`   | `postgres`    | Dialect used until you pick one from the status bar                  |
-| `yeti.diagram.fontSize` | `0` (auto)    | Diagram table text size in pixels. `0` follows the editor font size  |
-| `yeti.diagram.layout`   | `elk-layered` | Diagram layout: `elk-layered`, `top-down`, `left-right`, or `manual` |
+| Setting                 | Default     | What it does                                                        |
+| ----------------------- | ----------- | ------------------------------------------------------------------- |
+| `yeti.defaultDialect`   | `postgres`  | Dialect used until you pick one from the status bar                 |
+| `yeti.diagram.fontSize` | `0` (auto)  | Diagram table text size in pixels. `0` follows the editor font size |
+| `yeti.diagram.layout`   | `snowflake` | Diagram layout: `snowflake`, `vertical`, `horizontal`, or `manual`  |
 
 ## Diagram
 
-Open the diagram with **Yeti: Open Diagram** from the editor title bar, the
-command palette, or the Yeti icon in the Activity Bar. The panel follows the
-active `.yeti` file and resolves imports.
+Open the preview with **Yeti: Open Diagram** from the editor title bar or the
+command palette. It opens in a tab beside the active `.yeti` file, follows that
+file, and resolves imports.
 
 - Entity and view cards show fields and `PK`, `FK`, `UQ` markers
 - Foreign keys, entity-typed relations, composite keys, and top-level refs draw
   as edges with cardinality
-- Auto-layout on open. The **Layout** button in the footer offers **ELK layered**
-  (Snowflake-style), **Top down**, **Left to right**, and **Manual**; use
-  **Re-arrange cards** in the same menu to reset the layout. Views are grouped
-  after entities; pan, zoom, and fit are in the footer
+- Auto-layout on open. The **Layout** button in the footer offers **Snowflake**,
+  **Vertical**, **Horizontal**, and **Manual**; use **Re-arrange cards** in the
+  same menu to reset the layout. Views are grouped after entities; pan, zoom,
+  and fit are in the footer
 - **Manual** keeps your arranged cards and puts newly added tables at the bottom;
   drag any card to fine-tune its position and it is remembered per schema
 - Click a card to pin its relationships; press Escape or click the canvas to
@@ -75,24 +76,25 @@ active `.yeti` file and resolves imports.
   to its source
 - Collapse a card with the chevron to save vertical space; the state is saved
 - Filter tables and fields with the search box (`/` focuses it)
-- `Ctrl+Enter` / `Cmd+Enter` generates from the panel
-- With no schema open, the panel offers an **Open a .yeti file…** action
+- `Ctrl+Enter` / `Cmd+Enter` generates from the preview
+- With no schema open, the preview offers an **Open a .yeti file…** action
 - The **Tools** row collapses the dialect, Generate, and filter controls so the
-  diagram gets the full panel height. The current dialect and layout stay visible
+  diagram gets the full preview height. The current dialect and layout stay
+  visible
   in the top bar
 - The diagram scales with your editor font size, or set `yeti.diagram.fontSize`
   to a fixed pixel size. Fit keeps a readable minimum; drag to pan or use the
-  zoom controls for schemas larger than the panel. Workspace settings override
+  zoom controls for schemas larger than the preview. Workspace settings override
   user settings, so each project can choose its own size and layout
 
-The dialect selector and **Generate SQL** live in the panel's **Tools** row. The
+The dialect selector and **Generate SQL** live in the preview's **Tools** row. The
 generated SQL opens in a native editor beside the schema, so it keeps syntax
-highlighting, find, folding, and your theme. **ELK layered** is powered by
+highlighting, find, folding, and your theme. Diagram layouts are powered by
 [Eclipse Layout Kernel](https://eclipse.dev/elk/) via `elkjs` (EPL-2.0).
 
 ## Generated SQL
 
-`Yeti: Generate SQL` (or the panel button) opens a real VS Code editor beside the schema. The result
+`Yeti: Generate SQL` (or the preview button) opens a real VS Code editor beside the schema. The result
 uses SQL syntax highlighting, find, folding, and your current theme.
 
 - The generated document is read-only; use **Save SQL As…** to write a `.sql`

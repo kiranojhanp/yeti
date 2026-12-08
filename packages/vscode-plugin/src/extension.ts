@@ -13,7 +13,7 @@ import {
   saveGeneratedSql,
   uriForSchema,
 } from "./generated";
-import { DiagramView } from "./diagram/view";
+import { DiagramPanel } from "./diagram/panel";
 import { currentDialect, selectDialect as pickDialect } from "./dialect-state";
 import { DIALECT_LABELS } from "./dialects";
 import { generateActive } from "./generate-action";
@@ -71,7 +71,7 @@ export async function activate(
     status.show();
   };
 
-  const diagram = new DiagramView(context, {
+  const diagram = new DiagramPanel(context, {
     onDialectChanged: refreshStatus,
   });
 
@@ -79,11 +79,8 @@ export async function activate(
     status,
     registerGeneratedSqlDocuments(),
 
-    vscode.window.registerWebviewViewProvider("yeti.diagram", diagram, {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
-
-    vscode.commands.registerCommand("yeti.openDiagram", () => diagram.reveal()),
+    diagram,
+    vscode.commands.registerCommand("yeti.openDiagram", () => diagram.open()),
 
     vscode.commands.registerCommand("yeti.generateSql", async () => {
       const result = await generateActive(currentDialect(context));

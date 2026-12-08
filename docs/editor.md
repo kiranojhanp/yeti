@@ -31,18 +31,18 @@ The extension activates when you open a `.yeti` file. It provides:
 - Formatting
 - Snippets for namespaces, entities, enums, partials, views, types, refs, and
   fields
-- A **diagram panel** with entities, views, keys, and relationships
+- A **diagram preview** with entities, views, keys, and relationships
 - A **Generate SQL** command for PostgreSQL, MySQL, SQLite, or SQL Server
 
-Open the diagram with **Yeti: Open Diagram** in the editor title bar or the Yeti
-icon in the Activity Bar. It follows the active schema, resolves imports, and
-supports pan, zoom, fit, reset, draggable nodes with saved positions, collapse
+Open the preview with **Yeti: Open Diagram** in the editor title bar or the
+command palette. It opens beside the active schema, follows it, resolves imports,
+and supports pan, zoom, fit, reset, draggable nodes with saved positions, collapse
 and search/filter, pinned relationship highlighting, and click-to-source. The
 diagram scales with your editor font size; a collapsible **Tools** row holds the
 dialect selector, **Generate SQL**, and the filter. The **Layout** button in the
-footer opens **ELK layered**, **Top down**, **Left to right**, and **Manual**
+footer opens **Snowflake**, **Vertical**, **Horizontal**, and **Manual**
 options, plus **Re-arrange cards**. Manual keeps your dragged card positions and
-places new tables at the bottom. The panel refits when it is resized. Set
+places new tables at the bottom. The preview refits when it is resized. Set
 `yeti.diagram.fontSize` to a pixel size for a fixed text size, or leave it at `0`
 to follow the editor. Workspace settings override user settings.
 

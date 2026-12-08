@@ -87,24 +87,24 @@
         "yeti.diagram.layout": {
           "type": "string",
           "enum": [
-            "elk-layered",
-            "top-down",
-            "left-right",
+            "snowflake",
+            "vertical",
+            "horizontal",
             "manual"
           ],
           "enumItemLabels": [
-            "ELK layered",
-            "Top down",
-            "Left to right",
+            "Snowflake",
+            "Vertical",
+            "Horizontal",
             "Manual"
           ],
           "enumDescriptions": [
-            "Layered, Snowflake-style diagram powered by Eclipse Layout Kernel (ELK).",
-            "Place parent tables above the tables they reference.",
+            "Spread related tables around the canvas in a Snowflake-style layout.",
+            "Stack parent tables above the tables they reference.",
             "Place parent tables to the left of the tables they reference.",
             "Keep cards where you drag them and arrange new cards at the bottom."
           ],
-          "default": "elk-layered",
+          "default": "snowflake",
           "description": "Automatic layout for the Yeti diagram. Manual keeps your dragged positions. Workspace settings override user settings."
         }
       }
@@ -209,29 +209,10 @@
         "language": "yeti",
         "path": "./snippets/yeti.json"
       }
-    ],
-    "views": {
-      "yeti": [
-        {
-          "type": "webview",
-          "id": "yeti.diagram",
-          "name": "Diagram"
-        }
-      ]
-    },
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "yeti",
-          "title": "Yeti",
-          "icon": "images/yeti-activity.svg"
-        }
-      ]
-    }
+    ]
   },
   "activationEvents": [
     "onLanguage:yeti",
-    "onView:yeti.diagram",
     "onCommand:yeti.openDiagram",
     "onCommand:yeti.generateSql",
     "onCommand:yeti.regenerateSql",
@@ -239,7 +220,6 @@
     "onCommand:yeti.selectDialect"
   ],
   "dependencies": {
-    "@dagrejs/dagre": "^3.1.4",
     "@yeti-org/generator": "workspace:*",
     "@yeti-org/lsp": "workspace:*",
     "@yeti-org/mssql-generator": "workspace:*",

@@ -1,7 +1,7 @@
-import dagre from "@dagrejs/dagre";
 import type {
   DiagramData,
   DiagramEdge,
+  DiagramField,
   DiagramLayout,
   DiagramNode,
 } from "./data";
@@ -39,7 +39,6 @@ interface State {
   ty: number;
   renderedFile: string | null;
   hasRendered: boolean;
-  columns: number;
   layout: DiagramLayout;
   uiScale: number;
 }
@@ -52,13 +51,11 @@ declare function acquireVsCodeApi(): {
 
 const vscode = acquireVsCodeApi();
 
-const BASE_NODE_WIDTH = 272;
+const BASE_NODE_WIDTH = 260;
 const BASE_HEADER_HEIGHT = 36;
 const BASE_FIELD_HEIGHT = 24;
-const BASE_NODE_PADDING = 10;
+const BASE_NODE_PADDING = 6;
 const BASE_MARGIN = 48;
-const BASE_GUTTER_LEFT = 14;
-const BASE_GUTTER_GAP = 36;
 const BASE_WORLD_PADDING = 52;
 const BASE_FIT_PADDING = 24;
 const MIN_FIT_SCALE = 0.9;
@@ -79,8 +76,7 @@ const state: State = {
   ty: 0,
   renderedFile: null,
   hasRendered: false,
-  columns: 1,
-  layout: "elk-layered",
+  layout: "snowflake",
   uiScale: 1,
 };
 
@@ -290,18 +286,6 @@ const resizeObserver = new ResizeObserver(() => {
   resizeTimer = window.setTimeout(() => {
     if (!state.data || state.data.nodes.length === 0) return;
 
-    if (state.layout !== "top-down") {
-      fit();
-      return;
-    }
-
-    const columns = preferredColumns();
-    if (columns !== state.columns) {
-      state.positions = {};
-      void render();
-      return;
-    }
-
     fit();
   }, 150);
 });
@@ -395,12 +379,6 @@ function scaleUnits(value: number): number {
   return value * state.uiScale;
 }
 
-function preferredColumns(): number {
-  const twoColumnWidth =
-    nodeWidth() * 2 + scaleUnits(24) + scaleUnits(BASE_FIT_PADDING) * 2;
-  return canvas.clientWidth >= Math.max(620, twoColumnWidth) ? 2 : 1;
-}
-
 function nodeWidth(): number {
   return scaleUnits(BASE_NODE_WIDTH);
 }
@@ -421,10 +399,6 @@ function margin(): number {
   return scaleUnits(BASE_MARGIN);
 }
 
-function gutterRight(): number {
-  return margin() + nodeWidth() + scaleUnits(BASE_GUTTER_GAP);
-}
-
 function worldPadding(): number {
   return scaleUnits(BASE_WORLD_PADDING);
 }
@@ -437,9 +411,9 @@ function applyUiScale(): void {
 }
 
 const LAYOUT_LABELS: Record<DiagramLayout, string> = {
-  "elk-layered": "ELK layered",
-  "top-down": "Top down",
-  "left-right": "Left to right",
+  snowflake: "Snowflake",
+  vertical: "Vertical",
+  horizontal: "Horizontal",
   manual: "Manual",
 };
 
@@ -544,10 +518,9 @@ async function render(): Promise<void> {
 
   const needsLayout = !data.nodes.every((node) => state.positions[node.id]);
   if (needsLayout) {
-    const layout = await layoutNodes();
+    const positions = await layoutNodes();
     if (token !== renderToken) return;
-    state.positions = layout.positions;
-    state.columns = layout.columns;
+    state.positions = positions;
   }
 
   renderNodes();
@@ -579,6 +552,42 @@ async function render(): Promise<void> {
   }
 }
 
+const NODE_ACCENTS = [
+  "var(--vscode-charts-purple, #b392f0)",
+  "var(--vscode-charts-blue, #6b7cff)",
+  "var(--vscode-charts-green, #4ec9b0)",
+  "var(--vscode-charts-orange, #ffab70)",
+  "var(--vscode-charts-red, #f97583)",
+  "var(--vscode-charts-yellow, #e5c07b)",
+];
+
+function accentFor(node: DiagramNode): string {
+  const key = `${node.namespace}.${node.name}`;
+  let hash = 0;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+  }
+  return NODE_ACCENTS[hash % NODE_ACCENTS.length]!;
+}
+
+function fieldIcon(field: DiagramField): string {
+  if (field.pk || field.fk) return "#";
+
+  const name = field.name.toLowerCase();
+  if (name.includes("email")) return "@";
+
+  const type = field.type.toLowerCase();
+  if (type.includes("json")) return "{}";
+  if (type.includes("bool")) return "B";
+  if (/date|time|interval/.test(type)) return "D";
+  if (type.includes("uuid")) return "◇";
+  if (/int|serial|decimal|numeric|float|double|real|money|number/.test(type)) {
+    return "N";
+  }
+  if (/char|text|string|varchar|enum/.test(type)) return "T";
+  return "·";
+}
+
 function renderNodes(): void {
   nodesEl.replaceChildren();
   nodeEls.clear();
@@ -600,6 +609,7 @@ function renderNodes(): void {
         collapsed ? "collapsed" : `${node.fields.length} fields`
       }`
     );
+    element.style.setProperty("--node-accent", accentFor(node));
     element.style.left = `${state.positions[node.id]?.x ?? 0}px`;
     element.style.top = `${state.positions[node.id]?.y ?? 0}px`;
     element.style.width = `${nodeWidth()}px`;
@@ -663,25 +673,10 @@ function renderNodes(): void {
       );
       if (field.pk) item.classList.add("is-pk");
 
-      const badges = document.createElement("span");
-      badges.className = "badges";
-      if (field.pk) {
-        const badge = document.createElement("span");
-        badge.className = "badge-pk";
-        badge.textContent = "PK";
-        badges.append(badge);
-      }
-      if (field.fk) {
-        const badge = document.createElement("span");
-        badge.className = "badge-fk";
-        badge.textContent = "FK";
-        badges.append(badge);
-      }
-      if (field.unique) {
-        const badge = document.createElement("span");
-        badge.textContent = "UQ";
-        badges.append(badge);
-      }
+      const icon = document.createElement("span");
+      icon.className = "ficon";
+      icon.textContent = fieldIcon(field);
+      if (field.pk || field.fk) icon.classList.add("is-key");
 
       const fieldName = document.createElement("span");
       fieldName.className = "fname";
@@ -691,8 +686,10 @@ function renderNodes(): void {
       fieldType.className = "ftype";
       fieldType.textContent = field.type;
 
-      item.title = `${node.namespace}.${node.name}.${field.name}: ${field.type}`;
-      item.append(badges, fieldName, fieldType);
+      item.title = `${node.namespace}.${node.name}.${field.name}: ${field.type}${
+        field.unique ? " · unique" : ""
+      }`;
+      item.append(icon, fieldName, fieldType);
 
       const revealField = (event: Event) => {
         event.stopPropagation();
@@ -819,8 +816,6 @@ function renderEdges(): void {
   edgeEls.clear();
   edgeById.clear();
 
-  let laneIndex = 0;
-
   for (const edge of data.edges) {
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
@@ -843,18 +838,7 @@ function renderEdges(): void {
       height: heightFor(to),
     };
 
-    const side = laneIndex % 2 === 0 ? "left" : "right";
-    const lane = Math.min(Math.floor(laneIndex / 2), 2);
-    const gutter =
-      side === "left"
-        ? scaleUnits(BASE_GUTTER_LEFT) + lane * scaleUnits(10)
-        : gutterRight() - lane * scaleUnits(10);
-    laneIndex += 1;
-
-    const geometry =
-      state.layout === "top-down" && state.columns === 1
-        ? orthogonalGeometry(fromRect, toRect, from, to, edge, side, gutter)
-        : edgeGeometry(fromRect, toRect);
+    const geometry = edgeGeometry(fromRect, toRect);
 
     const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
     group.setAttribute("class", "edge");
@@ -916,46 +900,48 @@ function edgeGeometry(
   const dy = toCenter.y - fromCenter.y;
   const vertical = Math.abs(dy) >= Math.abs(dx);
 
-  let start: Position;
-  let end: Position;
-  let c1: Position;
-  let c2: Position;
-
-  const offset = 32;
+  const points: Position[] = [];
 
   if (vertical) {
     const direction = dy >= 0 ? 1 : -1;
-    start = {
+    const start = {
       x: fromCenter.x,
       y: direction > 0 ? from.y + from.height : from.y,
     };
-    end = {
+    const end = {
       x: toCenter.x,
       y: direction > 0 ? to.y : to.y + to.height,
     };
-    c1 = { x: start.x, y: start.y + offset * direction };
-    c2 = { x: end.x, y: end.y - offset * direction };
+
+    points.push(start);
+    if (Math.abs(start.x - end.x) > 1) {
+      const midY = (start.y + end.y) / 2;
+      points.push({ x: start.x, y: midY }, { x: end.x, y: midY });
+    }
+    points.push(end);
   } else {
     const direction = dx >= 0 ? 1 : -1;
-    start = {
+    const start = {
       x: direction > 0 ? from.x + from.width : from.x,
       y: fromCenter.y,
     };
-    end = {
+    const end = {
       x: direction > 0 ? to.x : to.x + to.width,
       y: toCenter.y,
     };
-    c1 = { x: start.x + offset * direction, y: start.y };
-    c2 = { x: end.x - offset * direction, y: end.y };
+
+    points.push(start);
+    if (Math.abs(start.y - end.y) > 1) {
+      const midX = (start.x + end.x) / 2;
+      points.push({ x: midX, y: start.y }, { x: midX, y: end.y });
+    }
+    points.push(end);
   }
 
-  const midpoint = {
-    x: (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8,
-    y: (start.y + 3 * c1.y + 3 * c2.y + end.y) / 8,
-  };
-
-  const angle = Math.atan2(end.y - c2.y, end.x - c2.x);
-  const size = 6;
+  const end = points[points.length - 1]!;
+  const previous = points[points.length - 2] ?? end;
+  const angle = Math.atan2(end.y - previous.y, end.x - previous.x);
+  const size = 7;
   const p2 = {
     x: end.x - size * Math.cos(angle - 0.45),
     y: end.y - size * Math.sin(angle - 0.45),
@@ -966,63 +952,73 @@ function edgeGeometry(
   };
 
   return {
-    path: `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`,
+    path: roundedPath(points, 10),
     arrow: `${end.x},${end.y} ${p2.x},${p2.y} ${p3.x},${p3.y}`,
-    midpoint,
+    midpoint: pathMidpoint(points),
   };
 }
 
-function orthogonalGeometry(
-  fromRect: { x: number; y: number; width: number; height: number },
-  toRect: { x: number; y: number; width: number; height: number },
-  from: DiagramNode,
-  to: DiagramNode,
-  edge: DiagramEdge,
-  lane: "left" | "right",
-  gutter: number
-): { path: string; arrow: string; midpoint: Position } {
-  const start = {
-    x: lane === "left" ? fromRect.x : fromRect.x + fromRect.width,
-    y: fieldRow(from, edge.fromField),
-  };
-  const end = {
-    x: lane === "left" ? toRect.x : toRect.x + toRect.width,
-    y: fieldRow(to, edge.toField),
-  };
+function roundedPath(points: Position[], radius: number): string {
+  if (points.length === 0) return "";
+  const first = points[0]!;
+  let path = `M ${first.x} ${first.y}`;
 
-  const path = [
-    `M ${start.x} ${start.y}`,
-    `L ${gutter} ${start.y}`,
-    `L ${gutter} ${end.y}`,
-    `L ${end.x} ${end.y}`,
-  ].join(" ");
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const previous = points[index - 1]!;
+    const current = points[index]!;
+    const next = points[index + 1]!;
 
-  const arrow =
-    lane === "left"
-      ? `${end.x},${end.y} ${end.x - 7},${end.y - 4} ${end.x - 7},${end.y + 4}`
-      : `${end.x},${end.y} ${end.x + 7},${end.y - 4} ${end.x + 7},${end.y + 4}`;
+    const incoming = distance(previous, current);
+    const outgoing = distance(current, next);
+    if (incoming < 1 || outgoing < 1) continue;
 
-  const midpoint = {
-    x: gutter + (lane === "left" ? 7 : -7),
-    y: (start.y + end.y) / 2,
-  };
+    const corner = Math.min(radius, incoming / 2, outgoing / 2);
+    const before = {
+      x: current.x + ((previous.x - current.x) * corner) / incoming,
+      y: current.y + ((previous.y - current.y) * corner) / incoming,
+    };
+    const after = {
+      x: current.x + ((next.x - current.x) * corner) / outgoing,
+      y: current.y + ((next.y - current.y) * corner) / outgoing,
+    };
 
-  return { path, arrow, midpoint };
-}
-
-function fieldRow(node: DiagramNode, fieldName: string | undefined): number {
-  const position = state.positions[node.id];
-  if (!position) return 0;
-  if (!fieldName || state.collapsed.has(node.id)) {
-    return position.y + heightFor(node) / 2;
+    path += ` L ${before.x} ${before.y} Q ${current.x} ${current.y} ${after.x} ${after.y}`;
   }
 
-  const index = node.fields.findIndex((field) => field.name === fieldName);
-  if (index < 0) return position.y + heightFor(node) / 2;
+  const last = points[points.length - 1]!;
+  path += ` L ${last.x} ${last.y}`;
+  return path;
+}
 
-  return (
-    position.y + headerHeight() + 3 + index * fieldHeight() + fieldHeight() / 2
-  );
+function pathMidpoint(points: Position[]): Position {
+  if (points.length === 0) return { x: 0, y: 0 };
+  if (points.length === 1) return points[0]!;
+
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    total += distance(points[index - 1]!, points[index]!);
+  }
+
+  let remaining = total / 2;
+  for (let index = 1; index < points.length; index += 1) {
+    const previous = points[index - 1]!;
+    const current = points[index]!;
+    const length = distance(previous, current);
+    if (remaining <= length) {
+      const ratio = length === 0 ? 0 : remaining / length;
+      return {
+        x: previous.x + (current.x - previous.x) * ratio,
+        y: previous.y + (current.y - previous.y) * ratio,
+      };
+    }
+    remaining -= length;
+  }
+
+  return points[points.length - 1]!;
+}
+
+function distance(a: Position, b: Position): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
 function setSelectedNode(id: string | null): void {
@@ -1117,31 +1113,23 @@ function toggleCollapse(node: DiagramNode): void {
   void render();
 }
 
-interface LayoutResult {
-  positions: Positions;
-  columns: number;
-}
-
-async function layoutNodes(): Promise<LayoutResult> {
+async function layoutNodes(): Promise<Positions> {
   if (state.layout === "manual") {
     return manualLayout();
   }
 
-  if (state.layout === "elk-layered") {
-    try {
-      return await elkLayoutNodes();
-    } catch (error) {
-      console.error("ELK layout failed, falling back to top-down", error);
-      flash("ELK layout failed; using top-down");
-    }
+  try {
+    return await elkLayoutNodes();
+  } catch (error) {
+    console.error("ELK layout failed, falling back to manual", error);
+    flash("Layout failed; using manual positions");
+    return manualLayout();
   }
-
-  return layeredLayout(state.layout === "left-right");
 }
 
-function manualLayout(): LayoutResult {
+function manualLayout(): Positions {
   const data = state.data;
-  if (!data) return { positions: {}, columns: 1 };
+  if (!data) return {};
 
   const next: Positions = {};
   let bottom = 0;
@@ -1161,105 +1149,54 @@ function manualLayout(): LayoutResult {
     y += heightFor(node) + scaleUnits(24);
   }
 
-  return { positions: next, columns: 1 };
+  return next;
 }
 
-function layeredLayout(leftToRight: boolean): LayoutResult {
-  const data = state.data;
-  if (!data) return { positions: {}, columns: 1 };
+function elkOptions(): Record<string, string> {
+  const common: Record<string, string> = {
+    "elk.edgeRouting": "ORTHOGONAL",
+    "elk.spacing.nodeNode": "36",
+    "elk.spacing.edgeNode": "20",
+    "elk.spacing.edgeEdge": "12",
+    "elk.padding": "[top=0,left=0,bottom=0,right=0]",
+  };
 
-  const graph = new dagre.graphlib.Graph();
-  graph.setGraph({
-    rankdir: leftToRight ? "LR" : "TB",
-    nodesep: 28,
-    ranksep: 54,
-    marginx: 24,
-    marginy: 24,
-  });
-  graph.setDefaultEdgeLabel(() => ({}));
-
-  const ids = new Set(data.nodes.map((node) => node.id));
-  for (const node of data.nodes) {
-    graph.setNode(node.id, {
-      width: nodeWidth(),
-      height: heightFor(node),
-    });
-  }
-  for (const edge of data.edges) {
-    if (ids.has(edge.from) && ids.has(edge.to)) {
-      graph.setEdge(edge.from, edge.to, {});
-    }
+  if (state.layout === "snowflake") {
+    return {
+      ...common,
+      "elk.algorithm": "force",
+      "elk.force.iterations": "300",
+      "elk.force.repulsion": "4",
+      "elk.separateConnectedComponents": "true",
+    };
   }
 
-  dagre.layout(graph);
-
-  // Dagre gives us dependency ranks. A sidebar is narrow, so turn each rank
-  // into readable rows (top-down) or columns (left-to-right).
-  const ranks = new Map<number, DiagramNode[]>();
-  const views: DiagramNode[] = [];
-
-  for (const node of data.nodes) {
-    if (node.kind === "view") {
-      views.push(node);
-      continue;
-    }
-
-    const placed = graph.node(node.id) as { x: number; y: number } | undefined;
-    const rank = Math.round(((leftToRight ? placed?.x : placed?.y) ?? 0) / 10);
-    const group = ranks.get(rank);
-    if (group) group.push(node);
-    else ranks.set(rank, [node]);
+  if (state.layout === "horizontal") {
+    return {
+      ...common,
+      "elk.algorithm": "layered",
+      "elk.direction": "RIGHT",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+      "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+    };
   }
 
-  const columns = leftToRight ? 1 : preferredColumns();
-
-  const groups = [...ranks.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([, group]) => group.sort((a, b) => a.name.localeCompare(b.name)));
-
-  views.sort((a, b) => a.name.localeCompare(b.name));
-  if (views.length > 0) groups.push(views);
-
-  const next: Positions = {};
-
-  if (leftToRight) {
-    let x = margin();
-    for (const group of groups) {
-      let y = scaleUnits(24);
-      for (const node of group) {
-        next[node.id] = { x, y };
-        y += heightFor(node) + scaleUnits(24);
-      }
-      x += nodeWidth() + scaleUnits(48);
-    }
-  } else {
-    let y = scaleUnits(24);
-    for (const group of groups) {
-      for (let index = 0; index < group.length; index += columns) {
-        const row = group.slice(index, index + columns);
-        const rowHeight = Math.max(...row.map(heightFor));
-
-        row.forEach((node, column) => {
-          next[node.id] = {
-            x:
-              columns === 1
-                ? margin()
-                : scaleUnits(24) + column * (nodeWidth() + scaleUnits(24)),
-            y,
-          };
-        });
-
-        y += rowHeight + scaleUnits(40);
-      }
-    }
-  }
-
-  return { positions: next, columns };
+  return {
+    ...common,
+    "elk.algorithm": "layered",
+    "elk.direction": "DOWN",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+    "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+    "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+    "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+  };
 }
 
-async function elkLayoutNodes(): Promise<LayoutResult> {
+async function elkLayoutNodes(): Promise<Positions> {
   const data = state.data;
-  if (!data) return { positions: {}, columns: 2 };
+  if (!data) return {};
 
   const { default: ELK } = await import("elkjs/lib/elk.bundled.js");
   const elk = new ELK();
@@ -1267,18 +1204,7 @@ async function elkLayoutNodes(): Promise<LayoutResult> {
 
   const graph = {
     id: "root",
-    layoutOptions: {
-      "elk.algorithm": "layered",
-      "elk.direction": "DOWN",
-      "elk.edgeRouting": "ORTHOGONAL",
-      "elk.spacing.nodeNode": "48",
-      "elk.spacing.edgeNode": "24",
-      "elk.spacing.edgeEdge": "16",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "72",
-      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-      "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-      "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-    },
+    layoutOptions: elkOptions(),
     children: data.nodes.map((node) => ({
       id: node.id,
       width: nodeWidth(),
@@ -1303,7 +1229,7 @@ async function elkLayoutNodes(): Promise<LayoutResult> {
     };
   }
 
-  return { positions: next, columns: 2 };
+  return next;
 }
 
 function heightFor(node: DiagramNode): number {

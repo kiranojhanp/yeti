@@ -27,6 +27,9 @@ export function getDiagramHtml({
       --hover: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.12));
       --focus: var(--vscode-focusBorder, #111111);
       --node-bg: var(--vscode-editor-background, #ffffff);
+      --node-accent: var(--vscode-charts-blue, #6b7cff);
+      --edge: color-mix(in srgb, var(--vscode-charts-blue, #6b7cff) 70%,
+          var(--fg));
       --mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
       --ui: var(--vscode-font-family, ui-sans-serif, system-ui, sans-serif);
       color-scheme: light dark;
@@ -215,7 +218,7 @@ export function getDiagramHtml({
       cursor: grab;
       background-image: radial-gradient(
         circle,
-        color-mix(in srgb, var(--fg) 14%, transparent) 0.6px,
+        color-mix(in srgb, var(--fg) 10%, transparent) 0.6px,
         transparent 0.6px
       );
       background-size: 22px 22px;
@@ -248,20 +251,31 @@ export function getDiagramHtml({
 
     .node {
       position: absolute;
-      border: 1px solid var(--line);
+      overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--node-accent) 38%, var(--line));
+      border-radius: 6px;
       background: var(--node-bg);
       color: var(--fg);
       cursor: pointer;
       user-select: none;
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.08),
+        0 8px 22px rgba(0, 0, 0, 0.07);
     }
 
     .node:hover,
     .node.is-active {
-      border-color: var(--fg);
+      border-color: color-mix(in srgb, var(--node-accent) 75%, var(--fg));
+    }
+
+    .node.is-active {
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--node-accent) 65%, transparent),
+        0 10px 26px rgba(0, 0, 0, 0.12);
     }
 
     .node.is-dim {
-      opacity: 0.35;
+      opacity: 0.32;
     }
 
     .node:focus-visible {
@@ -275,7 +289,9 @@ export function getDiagramHtml({
       gap: calc(5px * var(--ui-scale));
       height: calc(36px * var(--ui-scale));
       padding: 0 calc(10px * var(--ui-scale)) 0 calc(8px * var(--ui-scale));
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid
+        color-mix(in srgb, var(--node-accent) 30%, var(--line));
+      background: color-mix(in srgb, var(--node-accent) 28%, var(--node-bg));
     }
 
     .node-toggle,
@@ -313,9 +329,9 @@ export function getDiagramHtml({
       text-overflow: ellipsis;
       white-space: nowrap;
       font-family: var(--mono);
-      font-size: calc(10px * var(--ui-scale));
-      letter-spacing: 0.08em;
-      color: var(--muted);
+      font-size: calc(9.5px * var(--ui-scale));
+      letter-spacing: 0.06em;
+      color: color-mix(in srgb, var(--fg) 55%, transparent);
     }
 
     .node .name {
@@ -324,7 +340,7 @@ export function getDiagramHtml({
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-family: var(--mono);
+      font-family: var(--ui);
       font-size: calc(14px * var(--ui-scale));
       font-weight: 600;
       letter-spacing: 0.01em;
@@ -339,22 +355,28 @@ export function getDiagramHtml({
 
     .fields {
       margin: 0;
-      padding: calc(4px * var(--ui-scale)) 0;
+      padding: calc(2px * var(--ui-scale)) 0;
       list-style: none;
     }
 
     .field {
       display: grid;
       grid-template-columns:
-        calc(40px * var(--ui-scale)) minmax(0, 1fr) auto;
-      gap: calc(7px * var(--ui-scale));
+        calc(22px * var(--ui-scale)) minmax(0, 1fr) auto;
+      gap: calc(6px * var(--ui-scale));
       align-items: center;
       height: calc(24px * var(--ui-scale));
-      padding: 0 calc(10px * var(--ui-scale));
+      padding: 0 calc(9px * var(--ui-scale));
+      border-bottom: 1px solid
+        color-mix(in srgb, var(--line) 55%, transparent);
       font-family: var(--mono);
       font-size: calc(12px * var(--ui-scale));
       line-height: calc(18px * var(--ui-scale));
       cursor: pointer;
+    }
+
+    .field:last-child {
+      border-bottom: 0;
     }
 
     .field:hover {
@@ -366,22 +388,16 @@ export function getDiagramHtml({
       outline-offset: -1px;
     }
 
-    .badges {
-      display: flex;
-      gap: calc(3px * var(--ui-scale));
-      font-size: calc(8.5px * var(--ui-scale));
-      letter-spacing: 0.06em;
-      color: var(--muted);
+    .ficon {
+      width: calc(18px * var(--ui-scale));
+      color: color-mix(in srgb, var(--fg) 45%, transparent);
+      font-size: calc(10px * var(--ui-scale));
+      font-weight: 600;
+      text-align: center;
     }
 
-    .badge-pk {
-      color: var(--fg);
-      font-weight: 700;
-    }
-
-    .badge-fk {
-      text-decoration: underline;
-      text-underline-offset: 2px;
+    .ficon.is-key {
+      color: color-mix(in srgb, var(--node-accent) 55%, var(--fg));
     }
 
     .field .fname {
@@ -391,11 +407,12 @@ export function getDiagramHtml({
     }
 
     .field .ftype {
-      max-width: calc(112px * var(--ui-scale));
+      max-width: calc(104px * var(--ui-scale));
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: var(--muted);
+      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      font-size: calc(10.5px * var(--ui-scale));
       text-align: right;
     }
 
@@ -405,14 +422,16 @@ export function getDiagramHtml({
 
     .edge path {
       fill: none;
-      stroke: var(--muted);
-      stroke-width: 1.1;
-      opacity: 0.65;
+      stroke: var(--edge);
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.6;
     }
 
     .edge .arrow {
-      fill: var(--muted);
-      opacity: 0.65;
+      fill: var(--edge);
+      opacity: 0.75;
     }
 
     .edge .label {
@@ -427,12 +446,13 @@ export function getDiagramHtml({
     }
 
     .edge.is-active path {
-      stroke: var(--fg);
+      stroke: color-mix(in srgb, var(--node-accent) 70%, var(--edge));
+      stroke-width: 2;
       opacity: 1;
     }
 
     .edge.is-active .arrow {
-      fill: var(--fg);
+      fill: color-mix(in srgb, var(--node-accent) 70%, var(--edge));
       opacity: 1;
     }
 
@@ -651,9 +671,9 @@ export function getDiagramHtml({
 
     <div class="layout-menu" id="layoutMenu" role="menu" aria-label="Diagram layout" hidden>
       <p class="layout-title">LAYOUT</p>
-      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="elk-layered">ELK layered</button>
-      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="top-down">Top down</button>
-      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="left-right">Left to right</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="snowflake">Snowflake</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="vertical">Vertical</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="horizontal">Horizontal</button>
       <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="manual">Manual</button>
       <div class="layout-sep" role="separator"></div>
       <button class="layout-option" type="button" role="menuitem" data-action="reset">Re-arrange cards</button>
