@@ -4,6 +4,7 @@ export type {
   DiagramData,
   DiagramEdge,
   DiagramField,
+  DiagramFieldKind,
   DiagramLayout,
   DiagramNode,
 } from "./data";
