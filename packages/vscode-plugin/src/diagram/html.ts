@@ -122,8 +122,30 @@ export function getDiagramHtml({
       display: flex;
       align-items: flex-end;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 8px 12px 6px;
+    }
+
+    .filter {
+      padding: 0 12px 8px;
       border-bottom: 1px solid var(--line);
+    }
+
+    .filter input {
+      width: 100%;
+      padding: 4px 6px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .filter input::placeholder {
+      color: var(--muted);
+    }
+
+    .filter input:disabled {
+      opacity: 0.45;
     }
 
     .select {
@@ -228,13 +250,46 @@ export function getDiagramHtml({
       opacity: 0.35;
     }
 
+    .node:focus-visible {
+      outline: 1px solid var(--focus);
+      outline-offset: 2px;
+    }
+
     .node header {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 7px 9px;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 8px 7px 6px;
       border-bottom: 1px solid var(--line);
+    }
+
+    .node-toggle,
+    .node-open {
+      width: 14px;
+      height: 16px;
+      flex: 0 0 14px;
+      padding: 0;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .node-toggle:hover,
+    .node-open:hover {
+      color: var(--fg);
+    }
+
+    .node.is-collapsed .fields {
+      display: none;
+    }
+
+    .node.is-filtered {
+      opacity: 0.18;
+    }
+
+    .node.is-active {
+      opacity: 1;
     }
 
     .node .ns {
@@ -249,11 +304,15 @@ export function getDiagramHtml({
     }
 
     .node .name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-family: var(--mono);
       font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.01em;
-      white-space: nowrap;
     }
 
     .node .kind {
@@ -278,10 +337,16 @@ export function getDiagramHtml({
       font-family: var(--mono);
       font-size: 9.5px;
       line-height: 15px;
+      cursor: pointer;
     }
 
     .field:hover {
       background: var(--hover);
+    }
+
+    .field:focus-visible {
+      outline: 1px solid var(--focus);
+      outline-offset: -1px;
     }
 
     .badges {
@@ -344,9 +409,12 @@ export function getDiagramHtml({
       stroke-width: 3px;
     }
 
-    .edge.is-active path,
-    .edge.is-active .arrow {
+    .edge.is-active path {
       stroke: var(--fg);
+      opacity: 1;
+    }
+
+    .edge.is-active .arrow {
       fill: var(--fg);
       opacity: 1;
     }
@@ -357,6 +425,14 @@ export function getDiagramHtml({
 
     .edge.is-dim {
       opacity: 0.2;
+    }
+
+    .edge.is-filtered {
+      opacity: 0.12;
+    }
+
+    .edge.is-active {
+      opacity: 1;
     }
 
     .empty {
@@ -386,6 +462,21 @@ export function getDiagramHtml({
       font-size: 11px;
       line-height: 1.6;
       color: var(--muted);
+    }
+
+    .empty-action {
+      margin-top: 6px;
+      padding: 4px 9px;
+      border: 1px solid var(--fg);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .empty-action:hover {
+      background: var(--fg);
+      color: var(--bg);
     }
 
     .foot {
@@ -460,13 +551,18 @@ export function getDiagramHtml({
           <option value="mssql">SQL Server</option>
         </select>
       </label>
-      <button class="primary" id="generate" type="button" disabled>Generate SQL</button>
+      <button class="primary" id="generate" type="button" title="Generate SQL (Ctrl/Cmd+Enter)" disabled>Generate SQL</button>
     </div>
 
-    <main class="canvas" id="canvas">
+    <div class="filter">
+      <input id="filter" type="search" placeholder="Filter tables  /" aria-label="Filter tables" autocomplete="off" spellcheck="false" disabled />
+    </div>
+
+    <main class="canvas" id="canvas" title="Drag to pan · scroll to zoom · click a table to focus">
       <div class="empty" id="empty">
         <p class="eyebrow">No schema</p>
         <p class="hint" id="emptyHint">Open a .yeti file to see its entities and relationships.</p>
+        <button class="empty-action" id="openSchema" type="button">Open a .yeti file…</button>
       </div>
       <div class="world" id="world" hidden>
         <svg class="edges" id="edges" aria-hidden="true"></svg>

@@ -60,10 +60,16 @@ active `.yeti` file and resolves imports.
 - Entity and view cards show fields and `PK`, `FK`, `UQ` markers
 - Foreign keys, entity-typed relations, composite keys, and top-level refs draw
   as edges with cardinality
-- Auto-layout on open; pan, zoom, fit, and reset; drag cards to arrange them and
-  the positions are remembered per schema
-- Hover a table to highlight its relationships and show their cardinality
-- Click a table or column to jump to its source
+- Auto-layout on open; views are grouped after entities; pan, zoom, fit, and
+  reset; drag cards to arrange them and the positions are remembered per schema
+- Click a card to pin its relationships; press Escape or click the canvas to
+  clear. Hover also highlights relationships and shows cardinality
+- Double-click a card header, click its `↗` action, or activate a column to jump
+  to its source
+- Collapse a card with the chevron to save vertical space; the state is saved
+- Filter tables and fields with the search box (`/` focuses it)
+- `Ctrl+Enter` / `Cmd+Enter` generates from the panel
+- With no schema open, the panel offers an **Open a .yeti file…** action
 
 The dialect selector and **Generate SQL** live in the panel. The generated SQL
 opens in a native editor beside the schema, so it keeps syntax highlighting,

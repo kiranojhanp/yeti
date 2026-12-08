@@ -15,17 +15,21 @@ interface DataMessage {
   data: DiagramData;
   dialect: Dialect;
   positions: Positions;
+  collapsed: string[];
 }
 
 interface State {
   data: DiagramData | null;
   dialect: Dialect;
   positions: Positions;
+  collapsed: Set<string>;
+  selectedNode: string | null;
+  hoveredNode: string | null;
+  filter: string;
   busy: boolean;
   scale: number;
   tx: number;
   ty: number;
-  activeNode: string | null;
   renderedFile: string | null;
   hasRendered: boolean;
   columns: number;
@@ -50,11 +54,14 @@ const state: State = {
   data: null,
   dialect: "postgres",
   positions: {},
+  collapsed: new Set(),
+  selectedNode: null,
+  hoveredNode: null,
+  filter: "",
   busy: false,
   scale: 1,
   tx: 0,
   ty: 0,
-  activeNode: null,
   renderedFile: null,
   hasRendered: false,
   columns: 1,
@@ -73,6 +80,8 @@ const status = document.getElementById("status") as HTMLElement;
 const zoomLabel = document.getElementById("zoom") as HTMLElement;
 const generate = document.getElementById("generate") as HTMLButtonElement;
 const dialectSelect = document.getElementById("dialect") as HTMLSelectElement;
+const filterInput = document.getElementById("filter") as HTMLInputElement;
+const openSchema = document.getElementById("openSchema") as HTMLButtonElement;
 const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const fitButton = document.getElementById("fit") as HTMLButtonElement;
@@ -99,10 +108,14 @@ window.addEventListener("message", (event: MessageEvent) => {
       state.data = payload.data;
       state.dialect = payload.dialect;
       state.positions = payload.positions ?? {};
-      state.activeNode = null;
+      state.collapsed = new Set(payload.collapsed ?? []);
+      state.hoveredNode = null;
       dialectSelect.value = state.dialect;
       if (fileChanged) {
         state.hasRendered = false;
+        state.selectedNode = null;
+        state.filter = "";
+        filterInput.value = "";
       }
       render();
       break;
@@ -146,10 +159,51 @@ zoomOut.addEventListener("click", () => zoomBy(1 / 1.2));
 fitButton.addEventListener("click", () => fit());
 resetButton.addEventListener("click", () => {
   state.positions = {};
+  state.collapsed.clear();
+  state.selectedNode = null;
   vscode.postMessage({ type: "resetLayout" });
+  vscode.postMessage({ type: "saveCollapsed", collapsed: [] });
   layoutNodes();
   render();
   fit();
+});
+
+filterInput.addEventListener("input", () => {
+  state.filter = filterInput.value;
+  applyFilter();
+});
+
+openSchema.addEventListener("click", () => {
+  vscode.postMessage({ type: "openSchema" });
+});
+
+window.addEventListener("keydown", (event: KeyboardEvent) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+    event.preventDefault();
+    if (!state.busy) generate.click();
+    return;
+  }
+
+  if (event.key === "Escape") {
+    if (document.activeElement === filterInput && filterInput.value) {
+      filterInput.value = "";
+      state.filter = "";
+      applyFilter();
+    } else {
+      state.selectedNode = null;
+      applyActiveClasses();
+    }
+    return;
+  }
+
+  if (
+    event.key === "/" &&
+    document.activeElement !== filterInput &&
+    !(document.activeElement instanceof HTMLInputElement)
+  ) {
+    event.preventDefault();
+    filterInput.focus();
+  }
 });
 
 canvas.addEventListener(
@@ -167,6 +221,9 @@ canvas.addEventListener(
 canvas.addEventListener("pointerdown", (event: PointerEvent) => {
   if (event.button !== 0) return;
   if ((event.target as HTMLElement).closest(".node")) return;
+
+  state.selectedNode = null;
+  applyActiveClasses();
 
   const start = {
     x: event.clientX,
@@ -193,7 +250,7 @@ canvas.addEventListener("pointerdown", (event: PointerEvent) => {
   window.addEventListener("pointerup", up);
 });
 
-canvas.addEventListener("pointerleave", () => setActiveNode(null));
+canvas.addEventListener("pointerleave", () => setHoveredNode(null));
 
 function render(): void {
   const data = state.data;
@@ -202,6 +259,10 @@ function render(): void {
     empty.hidden = false;
     emptyHint.textContent =
       "Open a .yeti file to see its entities and relationships.";
+    openSchema.hidden = false;
+    filterInput.disabled = true;
+    state.selectedNode = null;
+    state.hoveredNode = null;
     world.hidden = true;
     fileLabel.textContent = "No schema";
     fileLabel.title = "";
@@ -218,6 +279,8 @@ function render(): void {
   if (data.nodes.length === 0) {
     empty.hidden = false;
     emptyHint.textContent = "This schema has no entities or views yet.";
+    openSchema.hidden = true;
+    filterInput.disabled = true;
     world.hidden = true;
     meta.textContent = "0 entities";
     problems.hidden = data.errorCount === 0;
@@ -226,7 +289,22 @@ function render(): void {
   }
 
   empty.hidden = true;
+  openSchema.hidden = true;
+  filterInput.disabled = false;
   world.hidden = false;
+
+  if (
+    state.selectedNode &&
+    !data.nodes.some((node) => node.id === state.selectedNode)
+  ) {
+    state.selectedNode = null;
+  }
+  if (
+    state.hoveredNode &&
+    !data.nodes.some((node) => node.id === state.hoveredNode)
+  ) {
+    state.hoveredNode = null;
+  }
 
   nodeById.clear();
   for (const node of data.nodes) nodeById.set(node.id, node);
@@ -256,6 +334,7 @@ function render(): void {
 
   problems.hidden = data.errorCount === 0;
   problems.textContent = problemLabel(data.errorCount);
+  applyFilter();
 
   if (!state.hasRendered || needsLayout) {
     fit();
@@ -272,23 +351,63 @@ function renderNodes(): void {
   if (!data) return;
 
   for (const node of data.nodes) {
+    const collapsed = state.collapsed.has(node.id);
     const element = document.createElement("article");
     element.className = "node";
+    if (collapsed) element.classList.add("is-collapsed");
     element.dataset.id = node.id;
+    element.tabIndex = 0;
+    element.setAttribute("role", "group");
+    element.setAttribute(
+      "aria-label",
+      `${node.namespace}.${node.name} ${node.kind}, ${
+        collapsed ? "collapsed" : `${node.fields.length} fields`
+      }`
+    );
     element.style.left = `${state.positions[node.id]?.x ?? 0}px`;
     element.style.top = `${state.positions[node.id]?.y ?? 0}px`;
     element.style.height = `${heightFor(node)}px`;
 
     const header = document.createElement("header");
+    header.title = "Click to focus. Double-click to open in the editor.";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "node-toggle";
+    toggle.textContent = collapsed ? "▸" : "▾";
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute(
+      "aria-label",
+      `${collapsed ? "Expand" : "Collapse"} ${node.name}`
+    );
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCollapse(node);
+    });
+    toggle.addEventListener("dblclick", (event) => event.stopPropagation());
+
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = node.name;
+
     const namespace = document.createElement("span");
     namespace.className = "ns";
     namespace.textContent =
       node.kind === "view" ? `${node.namespace} · view` : node.namespace;
 
-    header.append(name, namespace);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "node-open";
+    open.textContent = "↗";
+    open.title = "Open in editor";
+    open.setAttribute("aria-label", `Open ${node.name} in the editor`);
+    open.addEventListener("click", (event) => {
+      event.stopPropagation();
+      reveal(node.file, node.line, node.column);
+    });
+    open.addEventListener("dblclick", (event) => event.stopPropagation());
+
+    header.append(toggle, name, namespace, open);
     element.append(header);
 
     const fields = document.createElement("ul");
@@ -297,6 +416,14 @@ function renderNodes(): void {
     for (const field of node.fields) {
       const item = document.createElement("li");
       item.className = "field";
+      item.tabIndex = 0;
+      item.setAttribute("role", "button");
+      item.setAttribute(
+        "aria-label",
+        `${field.name}: ${field.type}${
+          field.pk ? ", primary key" : ""
+        }${field.fk ? ", foreign key" : ""}`
+      );
       if (field.pk) item.classList.add("is-pk");
 
       const badges = document.createElement("span");
@@ -330,7 +457,7 @@ function renderNodes(): void {
       item.title = `${node.namespace}.${node.name}.${field.name}: ${field.type}`;
       item.append(badges, fieldName, fieldType);
 
-      item.addEventListener("click", (event) => {
+      const revealField = (event: Event) => {
         event.stopPropagation();
         if (element.dataset.moved === "true") {
           element.dataset.moved = "false";
@@ -341,6 +468,14 @@ function renderNodes(): void {
           field.line ?? node.line,
           field.column ?? node.column
         );
+      };
+
+      item.addEventListener("click", revealField);
+      item.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          revealField(event);
+        }
       });
 
       fields.append(item);
@@ -348,14 +483,34 @@ function renderNodes(): void {
 
     element.append(fields);
 
-    element.addEventListener("pointerenter", () => setActiveNode(node.id));
-    element.addEventListener("pointerleave", () => setActiveNode(null));
-    element.addEventListener("click", () => {
+    element.addEventListener("pointerenter", () => setHoveredNode(node.id));
+    element.addEventListener("pointerleave", () => setHoveredNode(null));
+    element.addEventListener("click", (event) => {
       if (element.dataset.moved === "true") {
         element.dataset.moved = "false";
         return;
       }
+      if ((event.target as HTMLElement).closest(".field")) return;
+      if ((event.target as HTMLElement).closest("button")) return;
+      setSelectedNode(node.id);
+    });
+    header.addEventListener("dblclick", (event) => {
+      event.stopPropagation();
       reveal(node.file, node.line, node.column);
+    });
+    element.addEventListener("keydown", (event) => {
+      if (event.target !== element) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          reveal(node.file, node.line, node.column);
+        } else {
+          setSelectedNode(node.id);
+        }
+      }
+      if (event.key === "Escape") {
+        setSelectedNode(null);
+      }
     });
 
     makeDraggable(node, element);
@@ -363,6 +518,8 @@ function renderNodes(): void {
     nodesEl.append(element);
     nodeEls.set(node.id, element);
   }
+
+  applyActiveClasses();
 }
 
 function makeDraggable(node: DiagramNode, element: HTMLElement): void {
@@ -452,18 +609,15 @@ function renderEdges(): void {
       height: heightFor(to),
     };
 
+    const side = laneIndex % 2 === 0 ? "left" : "right";
+    const lane = Math.min(Math.floor(laneIndex / 2), 2);
+    const gutter = side === "left" ? 14 + lane * 10 : 314 - lane * 10;
+    laneIndex += 1;
+
     const geometry =
       state.columns === 1
-        ? orthogonalGeometry(
-            fromRect,
-            toRect,
-            from,
-            to,
-            edge,
-            laneIndex % 2 === 0 ? "left" : "right"
-          )
+        ? orthogonalGeometry(fromRect, toRect, from, to, edge, side, gutter)
         : edgeGeometry(fromRect, toRect);
-    laneIndex += 1;
 
     const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
     group.setAttribute("class", "edge");
@@ -587,7 +741,8 @@ function orthogonalGeometry(
   from: DiagramNode,
   to: DiagramNode,
   edge: DiagramEdge,
-  lane: "left" | "right"
+  lane: "left" | "right",
+  gutter: number
 ): { path: string; arrow: string; midpoint: Position } {
   const start = {
     x: lane === "left" ? fromRect.x : fromRect.x + fromRect.width,
@@ -597,7 +752,6 @@ function orthogonalGeometry(
     x: lane === "left" ? toRect.x : toRect.x + toRect.width,
     y: fieldRow(to, edge.toField),
   };
-  const gutter = lane === "left" ? 14 : 314;
 
   const path = [
     `M ${start.x} ${start.y}`,
@@ -622,7 +776,9 @@ function orthogonalGeometry(
 function fieldRow(node: DiagramNode, fieldName: string | undefined): number {
   const position = state.positions[node.id];
   if (!position) return 0;
-  if (!fieldName) return position.y + heightFor(node) / 2;
+  if (!fieldName || state.collapsed.has(node.id)) {
+    return position.y + heightFor(node) / 2;
+  }
 
   const index = node.fields.findIndex((field) => field.name === fieldName);
   if (index < 0) return position.y + heightFor(node) / 2;
@@ -632,13 +788,18 @@ function fieldRow(node: DiagramNode, fieldName: string | undefined): number {
   );
 }
 
-function setActiveNode(id: string | null): void {
-  state.activeNode = id;
+function setSelectedNode(id: string | null): void {
+  state.selectedNode = id;
+  applyActiveClasses();
+}
+
+function setHoveredNode(id: string | null): void {
+  state.hoveredNode = id;
   applyActiveClasses();
 }
 
 function applyActiveClasses(): void {
-  const active = state.activeNode;
+  const active = state.hoveredNode ?? state.selectedNode;
 
   for (const [id, element] of nodeEls) {
     element.classList.toggle("is-active", active === id);
@@ -653,6 +814,71 @@ function applyActiveClasses(): void {
     element.classList.toggle("is-active", connected);
     element.classList.toggle("is-dim", Boolean(active && !connected));
   }
+}
+
+function applyFilter(): void {
+  const query = state.filter.trim().toLowerCase();
+  const matches = new Map<string, boolean>();
+
+  for (const node of state.data?.nodes ?? []) {
+    const match =
+      !query ||
+      node.name.toLowerCase().includes(query) ||
+      node.namespace.toLowerCase().includes(query) ||
+      node.fields.some(
+        (field) =>
+          field.name.toLowerCase().includes(query) ||
+          field.type.toLowerCase().includes(query)
+      );
+
+    matches.set(node.id, match);
+    nodeEls.get(node.id)?.classList.toggle("is-filtered", !match);
+  }
+
+  for (const [id, element] of edgeEls) {
+    const edge = edgeById.get(id);
+    if (!edge) continue;
+    const match =
+      !query || Boolean(matches.get(edge.from) || matches.get(edge.to));
+    element.classList.toggle("is-filtered", !match);
+  }
+}
+
+function toggleCollapse(node: DiagramNode): void {
+  const position = state.positions[node.id];
+  const before = heightFor(node);
+
+  if (state.collapsed.has(node.id)) state.collapsed.delete(node.id);
+  else state.collapsed.add(node.id);
+
+  const after = heightFor(node);
+  const delta = after - before;
+
+  if (position && delta !== 0) {
+    for (const other of state.data?.nodes ?? []) {
+      if (other.id === node.id) continue;
+      const otherPosition = state.positions[other.id];
+      if (otherPosition && otherPosition.y > position.y) {
+        state.positions[other.id] = {
+          ...otherPosition,
+          y: Math.max(0, otherPosition.y + delta),
+        };
+      }
+    }
+  }
+
+  vscode.postMessage({
+    type: "saveCollapsed",
+    collapsed: [...state.collapsed],
+  });
+  if (position) {
+    vscode.postMessage({
+      type: "savePositions",
+      positions: state.positions,
+    });
+  }
+
+  render();
 }
 
 function layoutNodes(): void {
@@ -688,7 +914,14 @@ function layoutNodes(): void {
   // into one or two readable rows instead of letting disconnected nodes widen
   // the whole canvas.
   const ranks = new Map<number, DiagramNode[]>();
+  const views: DiagramNode[] = [];
+
   for (const node of data.nodes) {
+    if (node.kind === "view") {
+      views.push(node);
+      continue;
+    }
+
     const placed = graph.node(node.id) as { y: number } | undefined;
     const rank = Math.round((placed?.y ?? 0) / 10);
     const group = ranks.get(rank);
@@ -698,16 +931,18 @@ function layoutNodes(): void {
 
   const columns = canvas.clientWidth >= 620 ? 2 : 1;
   state.columns = columns;
+
+  const groups = [...ranks.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, group]) => group.sort((a, b) => a.name.localeCompare(b.name)));
+
+  views.sort((a, b) => a.name.localeCompare(b.name));
+  if (views.length > 0) groups.push(views);
+
   const next: Positions = {};
   let y = 24;
 
-  for (const [, group] of [...ranks.entries()].sort((a, b) => a[0] - b[0])) {
-    group.sort(
-      (a, b) =>
-        (a.kind === "view" ? 1 : 0) - (b.kind === "view" ? 1 : 0) ||
-        a.name.localeCompare(b.name)
-    );
-
+  for (const group of groups) {
     for (let index = 0; index < group.length; index += columns) {
       const row = group.slice(index, index + columns);
       const rowHeight = Math.max(...row.map(heightFor));
@@ -727,6 +962,7 @@ function layoutNodes(): void {
 }
 
 function heightFor(node: DiagramNode): number {
+  if (state.collapsed.has(node.id)) return HEADER_HEIGHT;
   return (
     HEADER_HEIGHT +
     Math.max(node.fields.length, 1) * FIELD_HEIGHT +

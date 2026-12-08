@@ -7,6 +7,11 @@ All notable changes to the Yeti VS Code extension are documented here.
 - Added a Yeti diagram view in the Activity Bar: entity and view cards, FK and
   relation edges, automatic layout with dagre, pan/zoom/fit, draggable nodes
   with saved positions, hover highlighting, and click-to-source.
+- Added search/filter (`/` to focus), collapsible cards, pinned selection with
+  Escape/click-away clearing, double-click or `↗` to open a card, keyboard card
+  actions, and an open-schema action in the empty state.
+- Views are grouped after entities, and edges use offset lanes when several
+  relationships share a side.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command
   palette. The diagram follows the active schema and resolves imports.
 - The diagram panel owns the dialect selector and **Generate SQL** action. The

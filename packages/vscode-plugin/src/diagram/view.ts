@@ -14,6 +14,7 @@ import { buildDiagramData } from "./data";
 import { getDiagramHtml } from "./html";
 
 const POSITIONS_KEY = "yeti.diagram.positions";
+const COLLAPSED_KEY = "yeti.diagram.collapsed";
 const UPDATE_DELAY_MS = 250;
 
 interface Position {
@@ -123,6 +124,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         }),
         dialect: currentDialect(this.context),
         positions: {},
+        collapsed: [],
       });
       return;
     }
@@ -141,6 +143,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         }),
         dialect: currentDialect(this.context),
         positions: {},
+        collapsed: [],
       });
       return;
     }
@@ -156,6 +159,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
         }),
         dialect: currentDialect(this.context),
         positions: {},
+        collapsed: [],
       });
       return;
     }
@@ -197,6 +201,7 @@ export class DiagramView implements vscode.WebviewViewProvider {
       data,
       dialect: currentDialect(this.context),
       positions: this.positions(),
+      collapsed: this.collapsed(),
     });
   }
 
@@ -211,6 +216,19 @@ export class DiagramView implements vscode.WebviewViewProvider {
 
   private positionsKey(uri: vscode.Uri): string {
     return `${POSITIONS_KEY}.${uri.toString()}`;
+  }
+
+  private collapsed(): string[] {
+    if (!this.schemaUri) return [];
+    return (
+      this.context.workspaceState.get<string[]>(
+        this.collapsedKey(this.schemaUri)
+      ) ?? []
+    );
+  }
+
+  private collapsedKey(uri: vscode.Uri): string {
+    return `${COLLAPSED_KEY}.${uri.toString()}`;
   }
 
   private async handleMessage(message: unknown): Promise<void> {
@@ -250,7 +268,23 @@ export class DiagramView implements vscode.WebviewViewProvider {
             this.positionsKey(this.schemaUri),
             undefined
           );
+          await this.context.workspaceState.update(
+            this.collapsedKey(this.schemaUri),
+            undefined
+          );
           await this.update();
+          break;
+
+        case "saveCollapsed":
+          if (!this.schemaUri || !isStringArray(data.collapsed)) return;
+          await this.context.workspaceState.update(
+            this.collapsedKey(this.schemaUri),
+            data.collapsed
+          );
+          break;
+
+        case "openSchema":
+          await this.openSchema();
           break;
 
         case "reveal":
@@ -304,6 +338,22 @@ export class DiagramView implements vscode.WebviewViewProvider {
     }
   }
 
+  private async openSchema(): Promise<void> {
+    const selection = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { "Yeti schema": ["yeti"] },
+      openLabel: "Open schema",
+    });
+
+    const uri = selection?.[0];
+    if (!uri) return;
+
+    this.schemaUri = uri;
+    const document = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(document, { preview: false });
+    this.scheduleUpdate();
+  }
+
   private async revealSymbol(message: Record<string, unknown>): Promise<void> {
     const line = typeof message.line === "number" ? message.line : undefined;
     if (!line) return;
@@ -336,6 +386,12 @@ export class DiagramView implements vscode.WebviewViewProvider {
   private post(message: unknown): void {
     void this.view?.webview.postMessage(message);
   }
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
 }
 
 function isPositions(value: unknown): value is Positions {
