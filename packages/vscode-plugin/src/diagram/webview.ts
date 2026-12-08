@@ -213,7 +213,7 @@ const resizeObserver = new ResizeObserver(() => {
   resizeTimer = window.setTimeout(() => {
     if (!state.data || state.data.nodes.length === 0) return;
 
-    const columns = canvas.clientWidth >= 620 ? 2 : 1;
+    const columns = preferredColumns();
     if (columns !== state.columns) {
       state.positions = {};
       layoutNodes();
@@ -308,6 +308,12 @@ canvas.addEventListener("pointerleave", () => setHoveredNode(null));
 
 function scaleUnits(value: number): number {
   return value * state.uiScale;
+}
+
+function preferredColumns(): number {
+  const twoColumnWidth =
+    nodeWidth() * 2 + scaleUnits(24) + scaleUnits(BASE_FIT_PADDING) * 2;
+  return canvas.clientWidth >= Math.max(620, twoColumnWidth) ? 2 : 1;
 }
 
 function nodeWidth(): number {
@@ -1042,7 +1048,7 @@ function layoutNodes(): void {
     else ranks.set(rank, [node]);
   }
 
-  const columns = canvas.clientWidth >= 620 ? 2 : 1;
+  const columns = preferredColumns();
   state.columns = columns;
 
   const groups = [...ranks.entries()]
