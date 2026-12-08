@@ -30,6 +30,28 @@ namespace app:
     );
   });
 
+  it("resolves an unqualified composite target to a unique imported entity", () => {
+    const sql = new PostgresGenerator().generateSQL(
+      ast(`
+namespace auth:
+  entity accounts:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+
+namespace app:
+  entity order_items:
+    account_id: integer!
+    region: varchar!
+    @fk((account_id, region), > accounts.(id, region))
+`)
+    );
+
+    expect(sql).toContain(
+      'FOREIGN KEY ("account_id", "region") REFERENCES "auth"."accounts" ("id", "region")'
+    );
+  });
+
   it("uses a named constraint and namespace-qualified target", () => {
     const sql = new PostgresGenerator().generateSQL(
       ast(`

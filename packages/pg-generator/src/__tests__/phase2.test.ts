@@ -47,6 +47,27 @@ describe("cross-namespace foreign keys", () => {
     );
   });
 
+  it("resolves an unqualified reference to a unique imported entity", () => {
+    const ast: Namespace[] = [
+      namespace("app", [
+        entity("posts", [
+          field("user_id", "integer", [
+            { name: "fk", params: ["> users.id"] },
+          ]),
+        ]),
+      ]),
+      namespace("auth", [
+        entity("users", [
+          field("id", "serial", [{ name: "pk", params: [] }]),
+        ]),
+      ]),
+    ];
+
+    const sql = new PostgresGenerator().generateSQL(ast);
+
+    expect(sql).toContain('REFERENCES "auth"."users" ("id")');
+  });
+
   it("keeps same-namespace references working", () => {
     const ast: Namespace[] = [
       namespace("app", [

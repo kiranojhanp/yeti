@@ -1,8 +1,12 @@
 src/**
 tsup.config.ts
+tsup.webview.config.ts
 tsconfig.json
 **/*.map
+**/*.vsix
 .vscode/**
 .vscode-test/**
+.turbo/**
+node_modules/**
 .gitignore
 vsc-extension-quickstart.md

@@ -52,6 +52,62 @@ namespace auth:
 
     expect(diagnostics).toEqual([]);
   });
+
+  it("resolves an unqualified foreign key to a unique imported entity", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("keeps the local entity when an unqualified name exists locally", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("reports ambiguous unqualified foreign keys", () => {
+    const { diagnostics } = run(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+
+namespace auth:
+  entity users:
+    id: serial @pk
+
+namespace billing:
+  entity users:
+    id: serial @pk
+`);
+
+    const ambiguous = diagnostics.find(
+      (diagnostic) => diagnostic.code === "VALIDATE.UNKNOWN_FK_TARGET"
+    );
+    expect(ambiguous?.message).toContain("ambiguous");
+    expect(ambiguous?.message).toContain("auth.users");
+    expect(ambiguous?.message).toContain("billing.users");
+  });
 });
 
 describe("duplicate names", () => {
@@ -192,6 +248,32 @@ namespace app:
   enum E:
 `);
     expect(result).toContain("VALIDATE.EMPTY_ENUM");
+  });
+});
+
+describe("incomplete documents", () => {
+  it("reports incomplete refs instead of throwing", () => {
+    const result = codes(`
+namespace app:
+  ref x:
+`);
+    expect(result).toContain("VALIDATE.INCOMPLETE_REF");
+  });
+
+  it("survives every prefix of a schema with refs", () => {
+    const source = `
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+  ref PostAuthor: posts.user_id > users.id
+`;
+
+    for (let index = 0; index <= source.length; index += 1) {
+      expect(() => run(source.slice(0, index))).not.toThrow();
+    }
   });
 });
 

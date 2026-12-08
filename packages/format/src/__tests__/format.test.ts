@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { formatSource } from "../index";
+import { YetiParser } from "@yeti-org/parse";
+import { formatAst, formatSource } from "../index";
 
 describe("formatSource", () => {
   it("canonicalizes spacing and preserves comments", () => {
@@ -404,6 +405,11 @@ describe("advanced index formatting", () => {
 
     expect(result.errors).toEqual([]);
     expect(result.code).toBe(expected);
+  });
+
+  it("does not throw on incomplete refs in an AST", () => {
+    const { ast } = new YetiParser("namespace app:\n  ref x:\n").parse();
+    expect(() => formatAst(ast)).not.toThrow();
   });
 
   it("round-trips quoted expression strings", () => {

@@ -15,6 +15,9 @@ The server speaks LSP over stdio and provides:
 - Go-to-definition
 - Rename symbol
 - Document symbols
+- Multi-file projects: `use * from` and `import` resolve across files
+- Incomplete documents: half-typed refs, attributes, and imports produce
+  diagnostics instead of crashing the server
 
 It can also be started with `yeti lsp`.
 

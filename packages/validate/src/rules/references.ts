@@ -8,6 +8,59 @@ import {
   type RelationIndexByNamespace,
 } from "../utils";
 
+type TargetResolution =
+  | { ok: true; namespace: Namespace; entity: Entity }
+  | {
+      ok: false;
+      reason: "namespace" | "table" | "ambiguous";
+      namespace?: string;
+      candidates?: string[];
+    };
+
+function resolveEntityTarget(
+  namespaces: Map<string, Namespace>,
+  entityIndex: Map<string, Map<string, Entity>>,
+  currentNamespace: string,
+  requestedNamespace: string | undefined,
+  table: string
+): TargetResolution {
+  if (requestedNamespace !== undefined) {
+    const namespace = namespaces.get(requestedNamespace);
+    if (!namespace) return { ok: false, reason: "namespace" };
+
+    const entity = entityIndex.get(namespace.name)?.get(table);
+    return entity
+      ? { ok: true, namespace, entity }
+      : { ok: false, reason: "table", namespace: namespace.name };
+  }
+
+  const current = namespaces.get(currentNamespace);
+  const local = current ? entityIndex.get(current.name)?.get(table) : undefined;
+  if (current && local) return { ok: true, namespace: current, entity: local };
+
+  // `use * from` merges imported namespaces. An unqualified reference can still
+  // point at an imported entity when the name is unique across the project.
+  const matches = [...namespaces.values()].filter((namespace) =>
+    entityIndex.get(namespace.name)?.has(table)
+  );
+
+  if (matches.length === 1) {
+    const namespace = matches[0]!;
+    const entity = entityIndex.get(namespace.name)?.get(table)!;
+    return { ok: true, namespace, entity };
+  }
+
+  if (matches.length > 1) {
+    return {
+      ok: false,
+      reason: "ambiguous",
+      candidates: matches.map((namespace) => namespace.name),
+    };
+  }
+
+  return { ok: false, reason: "table", namespace: currentNamespace };
+}
+
 export function validateReferences(
   ast: Namespace[],
   relationIndex?: RelationIndexByNamespace
@@ -55,33 +108,50 @@ export function validateReferences(
             continue;
           }
 
-          const targetNamespace = namespaces.get(parsed.namespace ?? ns.name);
-          if (!targetNamespace) {
-            diagnostics.push(
-              diagnostic(
-                "VALIDATE.UNKNOWN_FK_NAMESPACE",
-                `Foreign key references unknown namespace "${parsed.namespace}"`,
-                "error",
-                attr.loc
-              )
-            );
+          const resolved = resolveEntityTarget(
+            namespaces,
+            entityIndex,
+            ns.name,
+            parsed.namespace,
+            parsed.table
+          );
+
+          if (!resolved.ok) {
+            if (resolved.reason === "namespace") {
+              diagnostics.push(
+                diagnostic(
+                  "VALIDATE.UNKNOWN_FK_NAMESPACE",
+                  `Foreign key references unknown namespace "${parsed.namespace}"`,
+                  "error",
+                  attr.loc
+                )
+              );
+            } else if (resolved.reason === "ambiguous") {
+              diagnostics.push(
+                diagnostic(
+                  "VALIDATE.UNKNOWN_FK_TARGET",
+                  `Foreign key references ambiguous table "${parsed.table}"; qualify it with one of: ${resolved.candidates
+                    ?.map((candidate) => `${candidate}.${parsed.table}`)
+                    .join(", ")}`,
+                  "error",
+                  attr.loc
+                )
+              );
+            } else {
+              diagnostics.push(
+                diagnostic(
+                  "VALIDATE.UNKNOWN_FK_TARGET",
+                  `Foreign key references unknown table "${parsed.table}" in namespace "${resolved.namespace}"`,
+                  "error",
+                  attr.loc
+                )
+              );
+            }
             continue;
           }
 
-          const targetEntity = entityIndex
-            .get(targetNamespace.name)
-            ?.get(parsed.table);
-          if (!targetEntity) {
-            diagnostics.push(
-              diagnostic(
-                "VALIDATE.UNKNOWN_FK_TARGET",
-                `Foreign key references unknown table "${parsed.table}" in namespace "${targetNamespace.name}"`,
-                "error",
-                attr.loc
-              )
-            );
-            continue;
-          }
+          const targetNamespace = resolved.namespace;
+          const targetEntity = resolved.entity;
 
           if (
             !fieldIndex
@@ -154,35 +224,50 @@ function validateCompositeReferences(
   const localFields = fieldIndex.get(ns.name)?.get(entity.name);
 
   for (const fk of getCompositeForeignKeys(entity)) {
-    const targetNamespaceName = fk.targetNamespace ?? ns.name;
-    const targetNamespace = namespaces.get(targetNamespaceName);
+    const resolved = resolveEntityTarget(
+      namespaces,
+      entityIndex,
+      ns.name,
+      fk.targetNamespace,
+      fk.targetTable
+    );
 
-    if (!targetNamespace) {
-      diagnostics.push(
-        diagnostic(
-          "VALIDATE.UNKNOWN_FK_NAMESPACE",
-          `Composite foreign key references unknown namespace "${targetNamespaceName}"`,
-          "error",
-          fk.loc
-        )
-      );
+    if (!resolved.ok) {
+      if (resolved.reason === "namespace") {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.UNKNOWN_FK_NAMESPACE",
+            `Composite foreign key references unknown namespace "${fk.targetNamespace}"`,
+            "error",
+            fk.loc
+          )
+        );
+      } else if (resolved.reason === "ambiguous") {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.UNKNOWN_FK_TARGET",
+            `Composite foreign key references ambiguous table "${fk.targetTable}"; qualify it with one of: ${resolved.candidates
+              ?.map((candidate) => `${candidate}.${fk.targetTable}`)
+              .join(", ")}`,
+            "error",
+            fk.loc
+          )
+        );
+      } else {
+        diagnostics.push(
+          diagnostic(
+            "VALIDATE.UNKNOWN_FK_TARGET",
+            `Composite foreign key references unknown table "${fk.targetTable}" in namespace "${resolved.namespace}"`,
+            "error",
+            fk.loc
+          )
+        );
+      }
       continue;
     }
 
-    const targetEntity = entityIndex
-      .get(targetNamespace.name)
-      ?.get(fk.targetTable);
-    if (!targetEntity) {
-      diagnostics.push(
-        diagnostic(
-          "VALIDATE.UNKNOWN_FK_TARGET",
-          `Composite foreign key references unknown table "${fk.targetTable}"`,
-          "error",
-          fk.loc
-        )
-      );
-      continue;
-    }
+    const targetNamespace = resolved.namespace;
+    const targetEntity = resolved.entity;
 
     const targetFields = fieldIndex
       .get(targetNamespace.name)

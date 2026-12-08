@@ -46,6 +46,7 @@
   "dependencies": {
     "@yeti-org/format": "workspace:*",
     "@yeti-org/parse": "workspace:*",
+    "@yeti-org/project": "workspace:*",
     "@yeti-org/validate": "workspace:*",
     "vscode-languageserver": "^9.0.1",
     "vscode-languageserver-textdocument": "^1.0.12"

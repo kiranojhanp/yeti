@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node.js environment
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: bun install
@@ -56,6 +56,17 @@ jobs:
             }
           done
 
+      - name: Package VS Code extension
+        run: bun run package:vsix
+        working-directory: packages/vscode-plugin
+
+      - name: Upload VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: yeti-vscode-plugin
+          path: packages/vscode-plugin/*.vsix
+          if-no-files-found: error
+
       - name: Setup Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
@@ -66,6 +77,48 @@ jobs:
         with:
           path: apps/web/out
           if-no-files-found: error
+
+  extension:
+    name: Extension Integration (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build extension and dependencies
+        run: bunx turbo run build --filter=yeti-vscode-plugin
+
+      - name: Install Linux display libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgbm1 libgtk-3-0 libnss3
+          sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
+
+      - name: Run extension integration tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a bun run test:integration
+        working-directory: packages/vscode-plugin
+
+      - name: Run extension integration tests
+        if: runner.os != 'Linux'
+        run: bun run test:integration
+        working-directory: packages/vscode-plugin
 
   deploy:
     name: Deploy to GitHub Pages

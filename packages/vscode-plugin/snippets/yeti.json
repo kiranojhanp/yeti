@@ -1,0 +1,105 @@
+{
+  "Namespace": {
+    "prefix": "ns",
+    "body": [
+      "namespace ${1:app}:",
+      "  entity ${2:users}:",
+      "    id: serial @pk",
+      "    ${3:email}: varchar(255)! @unique"
+    ],
+    "description": "Yeti: namespace with an entity and a primary key"
+  },
+  "Entity": {
+    "prefix": "entity",
+    "body": [
+      "entity ${1:users}:",
+      "  id: serial @pk",
+      "  ${2:name}: ${3:varchar(255)}!"
+    ],
+    "description": "Yeti: entity with a primary key and one field"
+  },
+  "Enum": {
+    "prefix": "enum",
+    "body": [
+      "enum ${1:status}:",
+      "  ${2:pending}",
+      "  ${3:active}"
+    ],
+    "description": "Yeti: enum with two values"
+  },
+  "Partial": {
+    "prefix": "partial",
+    "body": [
+      "partial ${1:timestamps}:",
+      "  created_at: timestamp! @default(now())",
+      "  updated_at: timestamp!"
+    ],
+    "description": "Yeti: reusable partial for timestamp columns"
+  },
+  "Partial include": {
+    "prefix": "partialref",
+    "body": ["~${1:timestamps}"],
+    "description": "Yeti: include a partial inside an entity"
+  },
+  "View": {
+    "prefix": "view",
+    "body": [
+      "view ${1:active_users}:",
+      "  sql('''",
+      "    SELECT ${2:id, email} FROM ${3:app.users}${4: WHERE active}",
+      "  ''')"
+    ],
+    "description": "Yeti: view with a raw SQL body"
+  },
+  "Type alias": {
+    "prefix": "type",
+    "body": ["type ${1:email} = ${2:varchar(255)}"],
+    "description": "Yeti: type alias"
+  },
+  "Composite type": {
+    "prefix": "ctype",
+    "body": [
+      "type ${1:address}:",
+      "  ${2:street}: text!",
+      "  ${3:city}: text!"
+    ],
+    "description": "Yeti: composite type (PostgreSQL only)"
+  },
+  "Ref": {
+    "prefix": "ref",
+    "body": [
+      "ref ${1:PostAuthor}: ${2:posts.author_id} > ${3:users.id} [onDelete: ${4:cascade}]"
+    ],
+    "description": "Yeti: top-level foreign key ref"
+  },
+  "Primary key field": {
+    "prefix": "pk",
+    "body": ["${1:id}: serial @pk"],
+    "description": "Yeti: serial primary key field"
+  },
+  "Foreign key field": {
+    "prefix": "fk",
+    "body": ["${1:user_id}: integer! @fk(> ${2:users.id}, onDelete: ${3:cascade})"],
+    "description": "Yeti: foreign key field"
+  },
+  "Field": {
+    "prefix": "field",
+    "body": ["${1:name}: ${2:varchar(255)}!"],
+    "description": "Yeti: required field"
+  },
+  "Doc comment": {
+    "prefix": "doc",
+    "body": ["/// ${1:Description}"],
+    "description": "Yeti: doc comment for the next declaration"
+  },
+  "Use import": {
+    "prefix": "use",
+    "body": ["use * from './${1:base}'"],
+    "description": "Yeti: import another schema file"
+  },
+  "Import": {
+    "prefix": "import",
+    "body": ["import './${1:base}'"],
+    "description": "Yeti: import a schema file for its side effects"
+  }
+}

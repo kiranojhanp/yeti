@@ -6,6 +6,17 @@ import {
   type ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
+import {
+  hasGeneratedSql,
+  regenerateGeneratedSql,
+  registerGeneratedSqlDocuments,
+  saveGeneratedSql,
+  uriForSchema,
+} from "./generated";
+import { DiagramPanel } from "./diagram/panel";
+import { currentDialect, selectDialect as pickDialect } from "./dialect-state";
+import { DIALECT_LABELS } from "./dialects";
+import { generateActive } from "./generate-action";
 
 let client: LanguageClient | undefined;
 
@@ -40,12 +51,112 @@ export async function activate(
     clientOptions
   );
 
+  const status = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Right,
+    100
+  );
+  status.name = "Yeti SQL dialect";
+  status.command = "yeti.selectDialect";
+
+  const refreshStatus = (): void => {
+    const editor = vscode.window.activeTextEditor;
+    if (editor?.document.languageId !== "yeti") {
+      status.hide();
+      return;
+    }
+
+    const dialect = currentDialect(context);
+    status.text = `$(database) Yeti: ${DIALECT_LABELS[dialect]}`;
+    status.tooltip = `Yeti SQL dialect: ${DIALECT_LABELS[dialect]}. Click to change.`;
+    status.show();
+  };
+
+  const diagram = new DiagramPanel(context, {
+    onDialectChanged: refreshStatus,
+  });
+
   context.subscriptions.push(
+    status,
+    registerGeneratedSqlDocuments(),
+
+    diagram,
+    vscode.commands.registerCommand("yeti.openDiagram", () => diagram.open()),
+
     vscode.commands.registerCommand("yeti.generateSql", async () => {
-      const { generateSql } = await import("./commands/generate");
-      await generateSql();
+      const result = await generateActive(currentDialect(context));
+      if (
+        !result.ok &&
+        (result.message === "Open a .yeti file first." ||
+          result.message === "The active editor is not a .yeti file.")
+      ) {
+        void vscode.window.showErrorMessage(`Yeti: ${result.message}`);
+      }
+    }),
+
+    vscode.commands.registerCommand("yeti.regenerateSql", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (editor?.document.uri.scheme !== "yeti-sql") return;
+
+      const outcome = await regenerateGeneratedSql(
+        editor.document.uri,
+        currentDialect(context)
+      );
+
+      if (outcome?.kind === "compiled" && outcome.errors.length > 0) {
+        const action = await vscode.window.showErrorMessage(
+          `Yeti: ${outcome.errors.length} parse error${
+            outcome.errors.length === 1 ? "" : "s"
+          }.`,
+          "Show Problems"
+        );
+        if (action) {
+          await vscode.commands.executeCommand(
+            "workbench.actions.view.problems"
+          );
+        }
+      }
+    }),
+
+    vscode.commands.registerCommand("yeti.saveGeneratedSql", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (editor?.document.uri.scheme !== "yeti-sql") return;
+      await saveGeneratedSql(editor.document.uri);
+    }),
+
+    vscode.commands.registerCommand("yeti.selectDialect", async () => {
+      const picked = await pickDialect(context);
+      if (!picked) return;
+
+      refreshStatus();
+      diagram.setDialect(picked);
+
+      const editor = vscode.window.activeTextEditor;
+      if (editor?.document.uri.scheme === "yeti-sql") {
+        await regenerateGeneratedSql(editor.document.uri, picked);
+        return;
+      }
+
+      if (
+        editor?.document.languageId === "yeti" &&
+        hasGeneratedSql(editor.document.uri)
+      ) {
+        await regenerateGeneratedSql(uriForSchema(editor.document.uri), picked);
+      }
+    }),
+
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      refreshStatus();
+    }),
+
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("yeti.defaultDialect")) {
+        refreshStatus();
+        diagram.setDialect(currentDialect(context));
+      }
     })
   );
+
+  refreshStatus();
 
   await client.start();
 }

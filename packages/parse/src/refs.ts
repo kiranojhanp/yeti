@@ -74,6 +74,16 @@ export function expandRefs(ast: Namespace[]): {
         refNames.add(key);
       }
 
+      if (!isRefEndpoint(ref.left) || !isRefEndpoint(ref.right)) {
+        errors.push({
+          message: `Ref "${ref.name ?? "unnamed"}" is incomplete`,
+          severity: "error",
+          code: "VALIDATE.INCOMPLETE_REF",
+          loc: ref.loc,
+        });
+        continue;
+      }
+
       const left = resolveEndpoint(
         ref.left,
         namespace,
@@ -151,6 +161,20 @@ function cloneNamespace(namespace: Namespace): Namespace {
       })),
     })),
   };
+}
+
+function isRefEndpoint(endpoint: unknown): endpoint is RefEndpoint {
+  if (!endpoint || typeof endpoint !== "object") return false;
+  const candidate = endpoint as Partial<RefEndpoint>;
+  return (
+    typeof candidate.table === "string" &&
+    candidate.table.length > 0 &&
+    Array.isArray(candidate.columns) &&
+    candidate.columns.length > 0 &&
+    candidate.columns.every(
+      (column) => typeof column === "string" && column.length > 0
+    )
+  );
 }
 
 function resolveEndpoint(

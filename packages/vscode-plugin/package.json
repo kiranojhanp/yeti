@@ -2,9 +2,7 @@
   "name": "yeti-vscode-plugin",
   "displayName": "Yeti Language",
   "version": "0.0.4",
-  "publisher": "kiranojhanp",
   "description": "A lightweight and expressive database markup language",
-  "license": "MIT",
   "categories": [
     "Programming Languages"
   ],
@@ -12,40 +10,120 @@
     "type": "git",
     "url": "https://github.com/kiranojhanp/yeti.git"
   },
+  "license": "MIT",
+  "publisher": "kiranojhanp",
   "main": "./dist/extension.js",
-  "activationEvents": [
-    "onLanguage:yeti"
-  ],
   "scripts": {
-    "vscode:prepublish": "npm run build",
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.webview.config.ts",
+    "check-types": "tsc -p ./ --noEmit",
+    "compile": "bun run build",
     "dev": "tsup --watch",
-    "compile": "tsup",
+    "dev:webview": "tsup --config tsup.webview.config.ts --watch",
+    "package:vsix": "bun run build && vsce package --no-dependencies",
+    "test": "vitest run",
+    "vscode:prepublish": "bun run build",
     "watch": "tsup --watch",
-    "package": "tsup",
-    "check-types": "tsc -p ./ --noEmit"
+    "test:integration": "bun run build && vscode-test",
+    "deploy": "vsce publish --no-dependencies --skip-duplicate"
   },
   "contributes": {
     "commands": [
       {
+        "command": "yeti.openDiagram",
+        "title": "Open Diagram",
+        "category": "Yeti",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
         "command": "yeti.generateSql",
-        "title": "Generate SQL"
+        "title": "Generate SQL",
+        "category": "Yeti",
+        "icon": "$(database)"
+      },
+      {
+        "command": "yeti.regenerateSql",
+        "title": "Regenerate SQL",
+        "category": "Yeti",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "yeti.saveGeneratedSql",
+        "title": "Save SQL As…",
+        "category": "Yeti",
+        "icon": "$(save-as)"
+      },
+      {
+        "command": "yeti.selectDialect",
+        "title": "Select SQL Dialect",
+        "category": "Yeti",
+        "icon": "$(gear)"
       }
     ],
-    "menus": {
-      "editor/title": [
-        {
-          "command": "yeti.generateSql",
-          "group": "navigation",
-          "when": "resourceLangId == yeti"
+    "configuration": {
+      "title": "Yeti",
+      "properties": {
+        "yeti.defaultDialect": {
+          "type": "string",
+          "enum": [
+            "postgres",
+            "mysql",
+            "sqlite",
+            "mssql"
+          ],
+          "enumItemLabels": [
+            "PostgreSQL",
+            "MySQL",
+            "SQLite",
+            "SQL Server"
+          ],
+          "default": "postgres",
+          "description": "Default SQL dialect for `Yeti: Generate SQL`. Selecting a dialect from the status bar overrides this for the current workspace."
+        },
+        "yeti.diagram.fontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Font size for diagram table text in pixels. Set to 0 to follow the editor font size. Workspace settings override user settings."
+        },
+        "yeti.diagram.layout": {
+          "type": "string",
+          "enum": [
+            "snowflake",
+            "vertical",
+            "horizontal",
+            "manual"
+          ],
+          "enumItemLabels": [
+            "Snowflake",
+            "Vertical",
+            "Horizontal",
+            "Manual"
+          ],
+          "enumDescriptions": [
+            "Spread related tables around the canvas in a Snowflake-style layout.",
+            "Stack parent tables above the tables they reference.",
+            "Place parent tables to the left of the tables they reference.",
+            "Keep cards where you drag them and arrange new cards at the bottom."
+          ],
+          "default": "snowflake",
+          "description": "Automatic layout for the Yeti diagram. Manual keeps your dragged positions. Workspace settings override user settings."
         }
-      ]
+      }
     },
     "grammars": [
       {
         "language": "yeti",
         "scopeName": "source.yeti",
         "path": "./syntaxes/yeti.tmLanguage.json"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "yeti.regenerateSql",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorTextFocus && resourceScheme == yeti-sql"
       }
     ],
     "languages": [
@@ -64,26 +142,111 @@
           "dark": "./images/logo.webp"
         }
       }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "yeti.openDiagram",
+          "group": "navigation@1",
+          "when": "resourceLangId == yeti"
+        },
+        {
+          "command": "yeti.regenerateSql",
+          "group": "navigation@1",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.saveGeneratedSql",
+          "group": "navigation@2",
+          "when": "resourceScheme == yeti-sql"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "yeti.openDiagram",
+          "group": "yeti@1",
+          "when": "resourceLangId == yeti"
+        },
+        {
+          "command": "yeti.regenerateSql",
+          "group": "yeti@1",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.saveGeneratedSql",
+          "group": "yeti@2",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.selectDialect",
+          "group": "yeti@3",
+          "when": "resourceLangId == yeti || resourceScheme == yeti-sql"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "yeti.openDiagram",
+          "when": "editorLangId == yeti"
+        },
+        {
+          "command": "yeti.generateSql",
+          "when": "editorLangId == yeti"
+        },
+        {
+          "command": "yeti.regenerateSql",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.saveGeneratedSql",
+          "when": "resourceScheme == yeti-sql"
+        },
+        {
+          "command": "yeti.selectDialect",
+          "when": "editorLangId == yeti || resourceScheme == yeti-sql"
+        }
+      ]
+    },
+    "snippets": [
+      {
+        "language": "yeti",
+        "path": "./snippets/yeti.json"
+      }
     ]
+  },
+  "activationEvents": [
+    "onLanguage:yeti",
+    "onCommand:yeti.openDiagram",
+    "onCommand:yeti.generateSql",
+    "onCommand:yeti.regenerateSql",
+    "onCommand:yeti.saveGeneratedSql",
+    "onCommand:yeti.selectDialect"
+  ],
+  "dependencies": {
+    "@yeti-org/diagram": "workspace:*",
+    "@yeti-org/generator": "workspace:*",
+    "@yeti-org/lsp": "workspace:*",
+    "@yeti-org/mssql-generator": "workspace:*",
+    "@yeti-org/mysql-generator": "workspace:*",
+    "@yeti-org/parse": "workspace:*",
+    "@yeti-org/pg-generator": "workspace:*",
+    "@yeti-org/project": "workspace:*",
+    "@yeti-org/sqlite-generator": "workspace:*",
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.96.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "mocha": "^12.0.3",
+    "tsup": "^8.3.6",
+    "typescript": "^5.5.4",
+    "vitest": "^4.0.18"
   },
   "engines": {
     "vscode": "^1.96.0"
   },
-  "icon": "images/logo.webp",
-  "dependencies": {
-    "@yeti-org/generator": "workspace:*",
-    "@yeti-org/lsp": "workspace:*",
-    "@yeti-org/parse": "workspace:*",
-    "@yeti-org/pg-generator": "workspace:*",
-    "vscode-languageclient": "^9.0.1"
-  },
-  "devDependencies": {
-    "@types/node": "^20.0.0",
-    "@types/vscode": "^1.96.0",
-    "tsup": "^8.3.6",
-    "typescript": "^5.5.4"
-  },
-  "vsce": {
-    "dependencies": false
-  }
+  "icon": "images/logo.webp"
 }

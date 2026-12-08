@@ -1,0 +1,9 @@
+namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar(255)! @unique
+
+  entity posts:
+    id: serial @pk
+    title: varchar(120)!
+    user_id: integer! @fk(> users.id, onDelete: cascade)

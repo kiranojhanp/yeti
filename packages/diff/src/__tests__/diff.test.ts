@@ -310,6 +310,31 @@ namespace auth:
     expect(sql(result)).toContain('REFERENCES "auth"."people" ("person_id")');
   });
 
+  it("resolves an unqualified foreign key to a unique imported entity", () => {
+    const oldAst = ast(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+    const newAst = ast(`
+namespace app:
+  entity posts:
+    id: serial @pk
+    user_id: integer @fk(> users.id)
+namespace auth:
+  entity users:
+    id: serial @pk
+`);
+
+    const result = diffPostgres(oldAst, newAst);
+
+    expect(sql(result)).toContain('REFERENCES "auth"."users" ("id")');
+  });
+
   it("renames field indexes and unique constraints", () => {
     const oldAst = ast(`
 namespace app:
