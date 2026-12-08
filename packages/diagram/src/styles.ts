@@ -323,6 +323,22 @@ export const DIAGRAM_STYLES = `
         color: var(--fg);
       }
 
+  .yeti-diagram .node-color {
+        width: calc(12px * var(--ui-scale));
+        height: calc(12px * var(--ui-scale));
+        flex: 0 0 calc(12px * var(--ui-scale));
+        padding: 0;
+        border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
+        border-radius: 50%;
+        background: var(--node-accent);
+      }
+
+  .yeti-diagram .node-color:hover,
+  .yeti-diagram .node-color:focus-visible {
+        outline: 1px solid var(--focus);
+        outline-offset: 2px;
+      }
+
   .yeti-diagram .node.is-collapsed .fields {
         display: none;
       }
@@ -413,8 +429,45 @@ export const DIAGRAM_STYLES = `
         height: calc(14px * var(--ui-scale));
       }
 
-  .yeti-diagram .ficon.is-key {
-        color: color-mix(in srgb, var(--node-accent) 55%, var(--fg));
+  .yeti-diagram .ficon.is-pk {
+        color: color-mix(in srgb, var(--node-accent) 60%, var(--fg));
+      }
+
+  .yeti-diagram .ficon.is-fk {
+        color: color-mix(in srgb, var(--fg) 55%, transparent);
+      }
+
+  .yeti-diagram .fname-wrap {
+        display: flex;
+        align-items: center;
+        gap: calc(4px * var(--ui-scale));
+        min-width: 0;
+      }
+
+  .yeti-diagram .fname-wrap .fname {
+        min-width: 0;
+      }
+
+  .yeti-diagram .key-tag {
+        flex: 0 0 auto;
+        padding: 0 calc(3px * var(--ui-scale));
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        font-family: var(--mono);
+        font-size: calc(7px * var(--ui-scale));
+        font-weight: 600;
+        line-height: 1.5;
+        letter-spacing: 0.04em;
+      }
+
+  .yeti-diagram .key-tag.pk {
+        color: color-mix(in srgb, var(--node-accent) 65%, var(--fg));
+        border-color: color-mix(in srgb, var(--node-accent) 45%, var(--line));
+      }
+
+  .yeti-diagram .key-tag.fk {
+        color: color-mix(in srgb, var(--fg) 55%, transparent);
+        border-color: var(--line);
       }
 
   .yeti-diagram .field .fname {
@@ -625,6 +678,55 @@ export const DIAGRAM_STYLES = `
         content: "✓";
         margin-left: auto;
         color: var(--fg);
+      }
+
+  .yeti-diagram .color-popover {
+        position: absolute;
+        z-index: 40;
+        width: calc(196px * var(--ui-scale));
+        padding: calc(4px * var(--ui-scale));
+        border: 1px solid var(--line);
+        background: var(--bg);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      }
+
+  .yeti-diagram .color-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(6px * var(--ui-scale));
+        padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale))
+          calc(8px * var(--ui-scale));
+      }
+
+  .yeti-diagram .color-swatch {
+        width: calc(18px * var(--ui-scale));
+        height: calc(18px * var(--ui-scale));
+        padding: 0;
+        border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
+        border-radius: 50%;
+      }
+
+  .yeti-diagram .color-swatch[aria-checked="true"] {
+        outline: 2px solid var(--focus);
+        outline-offset: 1px;
+      }
+
+  .yeti-diagram .color-custom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
+        color: var(--fg);
+        font-family: var(--mono);
+        font-size: calc(10px * var(--ui-scale));
+      }
+
+  .yeti-diagram .color-custom input {
+        width: calc(30px * var(--ui-scale));
+        height: calc(20px * var(--ui-scale));
+        padding: 0;
+        border: 1px solid var(--line);
+        background: transparent;
       }
 
   .yeti-diagram .layout-sep {

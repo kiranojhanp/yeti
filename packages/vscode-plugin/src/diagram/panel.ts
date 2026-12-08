@@ -16,6 +16,7 @@ import { getDiagramHtml } from "./html";
 
 const POSITIONS_KEY = "yeti.diagram.positions";
 const COLLAPSED_KEY = "yeti.diagram.collapsed";
+const COLORS_KEY = "yeti.diagram.colors";
 const UPDATE_DELAY_MS = 250;
 
 interface Position {
@@ -172,6 +173,7 @@ export class DiagramPanel implements vscode.Disposable {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        colors: this.colors(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -194,6 +196,7 @@ export class DiagramPanel implements vscode.Disposable {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        colors: this.colors(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -213,6 +216,7 @@ export class DiagramPanel implements vscode.Disposable {
         dialect: currentDialect(this.context),
         positions: {},
         collapsed: [],
+        colors: this.colors(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -258,6 +262,7 @@ export class DiagramPanel implements vscode.Disposable {
       dialect: currentDialect(this.context),
       positions: this.positions(),
       collapsed: this.collapsed(),
+      colors: this.colors(),
       layout: this.layout(),
       fontSize: this.fontSize(),
       editorFontSize: this.editorFontSize(),
@@ -324,6 +329,19 @@ export class DiagramPanel implements vscode.Disposable {
     return `${COLLAPSED_KEY}.${uri.toString()}`;
   }
 
+  private colors(): Record<string, string> {
+    if (!this.schemaUri) return {};
+    return (
+      this.context.workspaceState.get<Record<string, string>>(
+        this.colorsKey(this.schemaUri)
+      ) ?? {}
+    );
+  }
+
+  private colorsKey(uri: vscode.Uri): string {
+    return `${COLORS_KEY}.${uri.toString()}`;
+  }
+
   private async handleMessage(message: unknown): Promise<void> {
     if (!message || typeof message !== "object") return;
     const data = message as Record<string, unknown>;
@@ -374,6 +392,14 @@ export class DiagramPanel implements vscode.Disposable {
             undefined
           );
           await this.update();
+          break;
+
+        case "saveColors":
+          if (!this.schemaUri || !isColors(data.colors)) return;
+          await this.context.workspaceState.update(
+            this.colorsKey(this.schemaUri),
+            data.colors
+          );
           break;
 
         case "saveCollapsed":
@@ -524,6 +550,17 @@ function isLayout(value: unknown): value is DiagramLayout {
     value === "vertical" ||
     value === "horizontal" ||
     value === "manual"
+  );
+}
+
+function isColors(value: unknown): value is Record<string, string> {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.values(value as Record<string, unknown>).every(
+      (item) => typeof item === "string"
+    )
   );
 }
 

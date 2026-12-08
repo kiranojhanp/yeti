@@ -36,6 +36,30 @@ describe("buildDiagramData", () => {
     );
   });
 
+  it("classifies scalar, enum, and entity-typed fields", () => {
+    const data = diagramFor(`namespace app:
+  enum role:
+    admin
+    member
+
+  entity teams:
+    id: serial @pk
+
+  entity users:
+    id: serial @pk
+    name: varchar(80)!
+    role: role!
+    team: teams
+`);
+
+    const users = data.nodes.find((node) => node.name === "users");
+    const fields = new Map(users?.fields.map((field) => [field.name, field]));
+
+    expect(fields.get("name")?.kind).toBe("scalar");
+    expect(fields.get("role")?.kind).toBe("enum");
+    expect(fields.get("team")?.kind).toBe("entity");
+  });
+
   it("adds a foreign key edge from @fk and dedupes a matching ref", () => {
     const data = diagramFor(`namespace app:
   entity users:

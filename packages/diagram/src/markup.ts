@@ -65,6 +65,23 @@ export function diagramMarkup(): string {
       <div class="layout-sep" role="separator"></div>
       <button class="layout-option" type="button" role="menuitem" data-action="reset"><span class="layout-option-icon" data-icon="arrowsClockwise"></span>Re-arrange cards</button>
     </div>
+
+    <div class="color-popover" id="yeti-colorPicker" role="dialog" aria-label="Table color" hidden>
+      <p class="layout-title">TABLE COLOR</p>
+      <div class="color-swatches">
+        <button class="color-swatch" type="button" aria-label="Purple" aria-checked="false" data-color="var(--vscode-charts-purple, #b392f0)" style="background: var(--vscode-charts-purple, #b392f0)"></button>
+        <button class="color-swatch" type="button" aria-label="Blue" aria-checked="false" data-color="var(--vscode-charts-blue, #6b7cff)" style="background: var(--vscode-charts-blue, #6b7cff)"></button>
+        <button class="color-swatch" type="button" aria-label="Green" aria-checked="false" data-color="var(--vscode-charts-green, #4ec9b0)" style="background: var(--vscode-charts-green, #4ec9b0)"></button>
+        <button class="color-swatch" type="button" aria-label="Orange" aria-checked="false" data-color="var(--vscode-charts-orange, #ffab70)" style="background: var(--vscode-charts-orange, #ffab70)"></button>
+        <button class="color-swatch" type="button" aria-label="Red" aria-checked="false" data-color="var(--vscode-charts-red, #f97583)" style="background: var(--vscode-charts-red, #f97583)"></button>
+        <button class="color-swatch" type="button" aria-label="Yellow" aria-checked="false" data-color="var(--vscode-charts-yellow, #e5c07b)" style="background: var(--vscode-charts-yellow, #e5c07b)"></button>
+      </div>
+      <label class="color-custom" for="yeti-colorInput">
+        <span>Custom</span>
+        <input id="yeti-colorInput" type="color" value="#6b7cff" />
+      </label>
+      <button class="layout-option" type="button" data-action="auto-color"><span class="layout-option-icon" data-icon="arrowsClockwise"></span>Auto</button>
+    </div>
   </div>
 </div>
 `;

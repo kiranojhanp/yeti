@@ -26,6 +26,11 @@ All notable changes to the Yeti VS Code extension are documented here.
 - Extracted the diagram into the reusable `@yeti-org/diagram` package. It uses
   Phosphor icons, infers the host font family and editor font size, and reuses
   DOM nodes and edge paths between renders for smoother updates.
+- Primary keys now use a filled key icon and `PK` tag; foreign keys use an
+  outlined key and `FK` tag. Enums use a list icon and entity-typed relations
+  use a table icon instead of a link.
+- Added a per-table color picker in the card header, with preset swatches, a
+  custom color input, and an Auto reset. Colors are saved per schema.
 - The diagram opens in an editor preview tab beside the schema instead of the
   Activity Bar, and the Activity Bar view contribution is removed.
 - Added `Yeti: Open Diagram` to the editor title, context menu, and command

@@ -25,6 +25,7 @@ export interface DiagramDataMessage {
   dialect: Dialect;
   positions: Positions;
   collapsed: string[];
+  colors?: Record<string, string>;
   layout: DiagramLayout;
   /** Fixed field font size in px. Omit or set to 0 to infer from the host. */
   fontSize?: number;
@@ -37,6 +38,7 @@ interface State {
   dialect: Dialect;
   positions: Positions;
   collapsed: Set<string>;
+  colors: Record<string, string>;
   selectedNode: string | null;
   hoveredNode: string | null;
   filter: string;
@@ -110,6 +112,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     dialect: "postgres",
     positions: {},
     collapsed: new Set(),
+    colors: {},
     selectedNode: null,
     hoveredNode: null,
     filter: "",
@@ -159,6 +162,14 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const toolbar = byId("toolbar") as HTMLElement;
   const toolbarToggle = byId("toolbarToggle") as HTMLButtonElement;
   const dialectMeta = byId("dialectMeta") as HTMLElement;
+  const appElement = root.querySelector<HTMLElement>(".app");
+  if (!appElement) throw new Error("Yeti diagram: missing .app");
+  const app: HTMLElement = appElement;
+  const colorPicker = byId("colorPicker") as HTMLElement;
+  const colorInput = byId("colorInput") as HTMLInputElement;
+  const colorSwatches = Array.from(
+    colorPicker.querySelectorAll<HTMLButtonElement>("[data-color]")
+  );
 
   const nodeEls = new Map<string, HTMLElement>();
   const edgeEls = new Map<string, SVGGElement>();
@@ -204,6 +215,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     state.theme = resolved.theme;
     applyUiScale();
     state.collapsed = new Set(payload.collapsed ?? []);
+    state.colors = payload.colors ?? {};
     state.hoveredNode = null;
     dialectSelect.value = state.dialect;
     updateToolbarLabels();
@@ -243,7 +255,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   function setLayoutMenuOpen(open: boolean): void {
     layoutMenu.hidden = !open;
     layoutButton.setAttribute("aria-expanded", String(open));
-    if (open) updateLayoutMenu();
+    if (open) {
+      if (!colorPicker.hidden) closeColorPicker();
+      updateLayoutMenu();
+    }
   }
 
   layoutButton.addEventListener("click", (event) => {
@@ -283,9 +298,39 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     "click",
     () => {
       if (!layoutMenu.hidden) setLayoutMenuOpen(false);
+      if (!colorPicker.hidden) closeColorPicker();
     },
     { signal: controller.signal }
   );
+
+  colorPicker.addEventListener("click", (event) => event.stopPropagation());
+
+  for (const swatch of colorSwatches) {
+    swatch.addEventListener("click", () => {
+      if (!colorTarget) return;
+      const color = swatch.dataset.color ?? null;
+      applyNodeColor(colorTarget, color);
+      if (color) colorInput.value = toHex(color);
+    });
+  }
+
+  colorInput.addEventListener("change", () => {
+    if (colorTarget) applyNodeColor(colorTarget, colorInput.value);
+  });
+
+  colorPicker
+    .querySelector<HTMLButtonElement>('[data-action="auto-color"]')
+    ?.addEventListener("click", () => {
+      if (!colorTarget) return;
+      const nodeId = colorTarget;
+      applyNodeColor(nodeId, null);
+      const view = nodeViews.get(nodeId);
+      colorInput.value = toHex(
+        view
+          ? NODE_ACCENTS[view.accentIndex % NODE_ACCENTS.length]!
+          : NODE_ACCENTS[0]!
+      );
+    });
 
   function setToolbarOpen(open: boolean): void {
     toolbar.hidden = !open;
@@ -344,6 +389,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       }
 
       if (event.key === "Escape") {
+        if (!colorPicker.hidden) {
+          closeColorPicker();
+          return;
+        }
         if (!layoutMenu.hidden) {
           setLayoutMenuOpen(false);
           return;
@@ -476,6 +525,85 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     }
   }
 
+  function openColorPicker(nodeId: string, button: HTMLElement): void {
+    if (!layoutMenu.hidden) setLayoutMenuOpen(false);
+    colorTarget = nodeId;
+    colorPicker.hidden = false;
+
+    const view = nodeViews.get(nodeId);
+    const current =
+      state.colors[nodeId] ??
+      (view
+        ? NODE_ACCENTS[view.accentIndex % NODE_ACCENTS.length]!
+        : NODE_ACCENTS[0]!);
+
+    colorInput.value = toHex(current);
+    updateColorSwatches(state.colors[nodeId]);
+
+    const appRect = app.getBoundingClientRect();
+    const buttonRect = button.getBoundingClientRect();
+    const width = colorPicker.offsetWidth;
+    const height = colorPicker.offsetHeight;
+
+    let left = buttonRect.right - appRect.left - width;
+    let top = buttonRect.bottom - appRect.top + 6;
+
+    if (left < 8) left = buttonRect.left - appRect.left;
+    if (left + width > appRect.width - 8) left = appRect.width - width - 8;
+    if (top + height > appRect.height - 8) {
+      top = buttonRect.top - appRect.top - height - 6;
+    }
+
+    colorPicker.style.left = `${Math.max(8, left)}px`;
+    colorPicker.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function closeColorPicker(): void {
+    colorPicker.hidden = true;
+    colorTarget = null;
+  }
+
+  function updateColorSwatches(color: string | undefined): void {
+    for (const swatch of colorSwatches) {
+      swatch.setAttribute(
+        "aria-checked",
+        String(swatch.dataset.color === color)
+      );
+    }
+  }
+
+  function applyNodeColor(nodeId: string, color: string | null): void {
+    if (color) state.colors[nodeId] = color;
+    else delete state.colors[nodeId];
+
+    const view = nodeViews.get(nodeId);
+    if (view) {
+      const accent = accentFor(nodeId, view.accentIndex);
+      view.element.style.setProperty("--node-accent", accent);
+      view.colorButton.style.backgroundColor = accent;
+    }
+
+    updateColorSwatches(color ?? undefined);
+    postMessage({ type: "saveColors", colors: { ...state.colors } });
+  }
+
+  function toHex(color: string): string {
+    const probe = document.createElement("span");
+    probe.style.color = color;
+    probe.style.display = "none";
+    app.append(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+
+    const match = computed.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!match) return "#6b7cff";
+
+    return `#${match
+      .slice(1, 4)
+      .map((value) => Number(value).toString(16).padStart(2, "0"))
+      .join("")}`;
+  }
+
   function scalePositions(positions: Positions, scale: number): Positions {
     const scaled: Positions = {};
     for (const [id, position] of Object.entries(positions)) {
@@ -605,18 +733,19 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     "var(--vscode-charts-yellow, #e5c07b)",
   ];
 
+  function accentFor(nodeId: string, index: number): string {
+    return state.colors[nodeId] ?? NODE_ACCENTS[index % NODE_ACCENTS.length]!;
+  }
+
   function fieldIcon(field: DiagramField): DiagramIcon {
-    if (field.pk || field.fk) return "key";
+    if (field.pk) return "keyFill";
+    if (field.fk) return "key";
+    if (field.kind === "entity" || field.kind === "view") return "table";
+    if (field.kind === "enum") return "enum";
 
     const name = field.name.toLowerCase();
     const type = field.type.toLowerCase();
-    const relation = type.replace(/\[\]$/, "");
 
-    if (
-      state.data?.nodes.some((node) => node.name.toLowerCase() === relation)
-    ) {
-      return "relation";
-    }
     if (name.includes("email")) return "email";
     if (type.includes("json")) return "json";
     if (type.includes("bool")) return "boolean";
@@ -638,10 +767,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     name: HTMLElement;
     namespace: HTMLElement;
     toggle: HTMLButtonElement;
+    colorButton: HTMLButtonElement;
     open: HTMLButtonElement;
     fields: HTMLUListElement;
     fieldSignature: string;
     collapsed: boolean;
+    accentIndex: number;
   }
 
   interface EdgeView {
@@ -655,6 +786,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const nodeViews = new Map<string, NodeView>();
   const edgeViews = new Map<string, EdgeView>();
   let dragFrame = 0;
+  let colorTarget: string | null = null;
 
   function renderNodes(): void {
     const data = state.data;
@@ -714,6 +846,16 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     const namespace = document.createElement("span");
     namespace.className = "ns";
 
+    const colorButton = document.createElement("button");
+    colorButton.type = "button";
+    colorButton.className = "node-color";
+    colorButton.title = "Table color";
+    colorButton.setAttribute("aria-label", `Choose a color for ${node.name}`);
+    colorButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openColorPicker(view.node.id, colorButton);
+    });
+
     const open = document.createElement("button");
     open.type = "button";
     open.className = "node-open";
@@ -725,7 +867,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     });
     open.addEventListener("dblclick", (event) => event.stopPropagation());
 
-    header.append(toggle, name, namespace, open);
+    header.append(toggle, name, namespace, colorButton, open);
     element.append(header);
 
     const fields = document.createElement("ul");
@@ -740,10 +882,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       name,
       namespace,
       toggle,
+      colorButton,
       open,
       fields,
       fieldSignature: "",
       collapsed,
+      accentIndex: 0,
     };
 
     element.classList.toggle("is-collapsed", collapsed);
@@ -806,10 +950,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     if (view.element.style.height !== height)
       view.element.style.height = height;
 
-    const accent = NODE_ACCENTS[index % NODE_ACCENTS.length]!;
+    view.accentIndex = index;
+    const accent = accentFor(node.id, index);
     if (view.element.style.getPropertyValue("--node-accent") !== accent) {
       view.element.style.setProperty("--node-accent", accent);
     }
+    view.colorButton.style.backgroundColor = accent;
 
     if (view.name.textContent !== node.name) view.name.textContent = node.name;
     const namespace =
@@ -869,20 +1015,31 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       const icon = document.createElement("span");
       icon.className = "ficon";
       icon.append(createIcon(fieldIcon(field)));
-      if (field.pk || field.fk) icon.classList.add("is-key");
+      if (field.pk) icon.classList.add("is-pk");
+      else if (field.fk) icon.classList.add("is-fk");
 
       const fieldName = document.createElement("span");
       fieldName.className = "fname";
       fieldName.textContent = field.name;
+
+      const nameWrap = document.createElement("span");
+      nameWrap.className = "fname-wrap";
+      nameWrap.append(fieldName);
+      if (field.pk || field.fk) {
+        const keyTag = document.createElement("span");
+        keyTag.className = `key-tag ${field.pk ? "pk" : "fk"}`;
+        keyTag.textContent = field.pk ? "PK" : "FK";
+        nameWrap.append(keyTag);
+      }
 
       const fieldType = document.createElement("span");
       fieldType.className = "ftype";
       fieldType.textContent = field.type;
 
       item.title = `${node.namespace}.${node.name}.${field.name}: ${field.type}${
-        field.unique ? " · unique" : ""
-      }`;
-      item.append(icon, fieldName, fieldType);
+        field.pk ? " · primary key" : field.fk ? " · foreign key" : ""
+      }${field.unique ? " · unique" : ""}`;
+      item.append(icon, nameWrap, fieldType);
 
       const revealField = (event: Event) => {
         event.stopPropagation();

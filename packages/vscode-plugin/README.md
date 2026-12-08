@@ -61,7 +61,7 @@ Open the preview with **Yeti: Open Diagram** from the editor title bar or the
 command palette. It opens in a tab beside the active `.yeti` file, follows that
 file, and resolves imports.
 
-- Entity and view cards show fields and `PK`, `FK`, `UQ` markers
+- Entity and view cards show fields with Phosphor type icons, `PK`/`FK` tags, and colored headers
 - Foreign keys, entity-typed relations, composite keys, and top-level refs draw
   as edges with cardinality
 - Auto-layout on open. The **Layout** button in the footer offers **Snowflake**,
@@ -72,6 +72,10 @@ file, and resolves imports.
   drag any card to fine-tune its position and it is remembered per schema
 - Click a card to pin its relationships; press Escape or click the canvas to
   clear. Hover also highlights relationships and shows cardinality
+- Primary keys use a filled key icon and `PK` tag; foreign keys use an outlined
+  key and `FK` tag; enums and entity relations have their own icons
+- Click the color dot in a card header to pick a table color. Colors are saved
+  per schema
 - Double-click a card header, click its `↗` action, or activate a column to jump
   to its source
 - Collapse a card with the chevron to save vertical space; the state is saved

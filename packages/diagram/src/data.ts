@@ -9,9 +9,12 @@ import {
 
 export type DiagramNodeKind = "entity" | "view";
 
+export type DiagramFieldKind = "scalar" | "enum" | "entity" | "view";
+
 export interface DiagramField {
   name: string;
   type: string;
+  kind: DiagramFieldKind;
   pk: boolean;
   fk: boolean;
   unique: boolean;
@@ -77,6 +80,26 @@ export function buildDiagramData(
   const entityIdsByShortName = new Map<string, string[]>();
   const qualifiedEntityIds = new Map<string, string>();
   const entityByNode = new Map<string, Entity>();
+  const entityNames = new Set<string>();
+  const viewNames = new Set<string>();
+  const enumNames = new Set<string>();
+
+  for (const namespace of ast) {
+    for (const entity of namespace.entities) {
+      entityNames.add(entity.name.toLowerCase());
+      entityNames.add(`${namespace.name}.${entity.name}`.toLowerCase());
+    }
+    for (const view of namespace.views ?? []) {
+      viewNames.add(view.name.toLowerCase());
+      viewNames.add(`${namespace.name}.${view.name}`.toLowerCase());
+    }
+    for (const enumDef of namespace.enums) {
+      enumNames.add(enumDef.name.toLowerCase());
+      enumNames.add(`${namespace.name}.${enumDef.name}`.toLowerCase());
+    }
+  }
+
+  const fieldContext = { entityNames, viewNames, enumNames };
 
   for (const namespace of ast) {
     for (const entity of namespace.entities) {
@@ -96,7 +119,9 @@ export function buildDiagramData(
         kind: "entity",
         namespace: namespace.name,
         name: entity.name,
-        fields: entity.fields.map((field) => toDiagramField(field, entity.loc)),
+        fields: entity.fields.map((field) =>
+          toDiagramField(field, fieldContext, entity.loc)
+        ),
         file: entity.loc?.file,
         line: entity.loc?.startLine,
         column: entity.loc?.startColumn,
@@ -109,7 +134,7 @@ export function buildDiagramData(
         kind: "view",
         namespace: namespace.name,
         name: view.name,
-        fields: view.fields.map((field) => toDiagramField(field)),
+        fields: view.fields.map((field) => toDiagramField(field, fieldContext)),
         file: view.loc?.file,
         line: view.loc?.startLine,
         column: view.loc?.startColumn,
@@ -266,6 +291,11 @@ export function buildDiagramData(
 
 function toDiagramField(
   field: Field,
+  context: {
+    entityNames: Set<string>;
+    viewNames: Set<string>;
+    enumNames: Set<string>;
+  },
   fallback?: { file?: string; startLine: number; startColumn: number }
 ): DiagramField {
   const loc = field.loc ?? fallback;
@@ -278,6 +308,7 @@ function toDiagramField(
   return {
     name: field.name,
     type: fieldType(field),
+    kind: fieldKind(field, context),
     pk: [...PRIMARY_KEY].some((name) => attributes.has(name)),
     fk: [...FOREIGN_KEY].some((name) => attributes.has(name)),
     unique: [...UNIQUE].some((name) => attributes.has(name)),
@@ -285,6 +316,29 @@ function toDiagramField(
     line: loc?.startLine,
     column: loc?.startColumn,
   };
+}
+
+function fieldKind(
+  field: Field,
+  context: {
+    entityNames: Set<string>;
+    viewNames: Set<string>;
+    enumNames: Set<string>;
+  }
+): DiagramFieldKind {
+  const type = field.type.toLowerCase();
+  const short = type.split(".").pop() ?? type;
+
+  if (context.viewNames.has(type) || context.viewNames.has(short)) {
+    return "view";
+  }
+  if (context.entityNames.has(type) || context.entityNames.has(short)) {
+    return "entity";
+  }
+  if (context.enumNames.has(type) || context.enumNames.has(short)) {
+    return "enum";
+  }
+  return "scalar";
 }
 
 function fieldType(field: Field): string {

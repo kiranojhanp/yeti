@@ -25,6 +25,7 @@ diagram.setData({
   dialect: "postgres",
   positions: {},
   collapsed: [],
+  colors: {},
   layout: "snowflake",
   fontSize: 0,
 });
@@ -36,8 +37,10 @@ webview or the surrounding web app. Pass `fontSize` in `setData` to override the
 inferred size, and `editorFontSize` as a fallback when the host does not expose
 the CSS variables.
 
-Call `diagram.destroy()` when the container is removed; the package disconnects
-its observers and removes its global listeners.
+Pass `colors` (node id to CSS color) to restore per-table header colors. The UI
+posts `{ type: "saveColors", colors }` when a user picks a color. Call
+`diagram.destroy()` when the container is removed; the package disconnects its
+observers and removes its global listeners.
 
 The package includes inline [Phosphor Icons](https://phosphoricons.com/)
 (MIT) and uses [Eclipse Layout Kernel](https://eclipse.dev/elk/) through
