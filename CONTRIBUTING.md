@@ -52,6 +52,23 @@ bun run lint          # ESLint for the web app
 shared resources. The CLI tests spawn the built `dist/index.js`, so build first
 if you changed the CLI.
 
+For the VS Code extension, also run the extension-host smoke tests after a
+build:
+
+```bash
+cd packages/vscode-plugin
+bun run test:integration
+```
+
+On headless Linux, run them under Xvfb:
+
+```bash
+xvfb-run -a bun run test:integration
+```
+
+CI runs the extension tests on Ubuntu, macOS, and Windows, and uploads the
+packaged VSIX as a build artifact.
+
 Format Markdown and package manifests:
 
 ```bash
@@ -74,6 +91,7 @@ The repo is a Bun workspace:
 - `packages/plugins` — plugin hooks
 - `packages/lsp` — language server
 - `packages/monaco` — Monarch tokens
+- `packages/diagram` — reusable ER diagram UI for the VS Code preview and web
 - `packages/cli` — the `yeti` command
 - `packages/vscode-plugin` — VS Code extension
 - `apps/web` — marketing site and playground
@@ -141,14 +159,19 @@ Merging triggers `.github/workflows/release.yml`, which:
 
 - builds the publishable packages,
 - publishes the public `@yeti-org/*` packages to npm in dependency order,
+- builds and packages the VS Code extension,
+- publishes the VSIX to the VS Code Marketplace,
 - creates and pushes the `v<version>` tag,
 - opens a GitHub release with generated notes.
 
 Publishing needs an `NPM_TOKEN` repository secret: an npm automation token with
-publish access to the `@yeti-org` scope. Packages declare
+publish access to the `@yeti-org` scope. Marketplace publishing needs a
+`VSCE_PAT` repository secret with Marketplace publish access; if it is not set,
+the VS Code publish job logs a warning and skips. Packages declare
 `publishConfig.access: "public"`; private packages such as
-`@yeti-org/typescript-config` and the VS Code extension are not published to npm.
-The workflow skips versions that already exist, so it is safe to re-run. If a
+`@yeti-org/typescript-config`, `@yeti-org/diagram`, and the VS Code extension
+are not published to npm. The workflow skips versions that already exist, so it
+is safe to re-run. If a
 release run fails or never fires, you can retry it from `main` with
 `gh workflow run release.yml`. A manual run publishes the version currently on
 `main`; use `bun run release` for normal version bumps.
