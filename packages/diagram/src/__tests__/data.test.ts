@@ -36,6 +36,29 @@ describe("buildDiagramData", () => {
     );
   });
 
+  it("marks fields in a composite primary key", () => {
+    const data = diagramFor(`namespace app:
+  entity memberships @primary_key(user_id, team_id):
+    user_id: integer! @fk(> users.id)
+    team_id: integer! @fk(> teams.id)
+
+  entity users:
+    id: serial @pk
+
+  entity teams:
+    id: serial @pk
+`);
+
+    const memberships = data.nodes.find((node) => node.name === "memberships");
+    const fields = new Map(
+      memberships?.fields.map((field) => [field.name, field])
+    );
+
+    expect(fields.get("user_id")?.pk).toBe(true);
+    expect(fields.get("user_id")?.fk).toBe(true);
+    expect(fields.get("team_id")?.pk).toBe(true);
+  });
+
   it("classifies scalar, enum, and entity-typed fields", () => {
     const data = diagramFor(`namespace app:
   enum role:

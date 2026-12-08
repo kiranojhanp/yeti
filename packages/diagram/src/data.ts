@@ -1,6 +1,8 @@
 import {
   analyzeRelations,
   getCompositeForeignKeys,
+  getEntityAttributes,
+  splitAttributeParams,
   type Entity,
   type Field,
   type Namespace,
@@ -114,13 +116,15 @@ export function buildDiagramData(
       );
       entityByNode.set(id, entity);
 
+      const entityPrimaryKeys = primaryKeyFields(entity);
+
       nodes.push({
         id,
         kind: "entity",
         namespace: namespace.name,
         name: entity.name,
         fields: entity.fields.map((field) =>
-          toDiagramField(field, fieldContext, entity.loc)
+          toDiagramField(field, fieldContext, entityPrimaryKeys, entity.loc)
         ),
         file: entity.loc?.file,
         line: entity.loc?.startLine,
@@ -134,7 +138,9 @@ export function buildDiagramData(
         kind: "view",
         namespace: namespace.name,
         name: view.name,
-        fields: view.fields.map((field) => toDiagramField(field, fieldContext)),
+        fields: view.fields.map((field) =>
+          toDiagramField(field, fieldContext, new Set())
+        ),
         file: view.loc?.file,
         line: view.loc?.startLine,
         column: view.loc?.startColumn,
@@ -296,6 +302,7 @@ function toDiagramField(
     viewNames: Set<string>;
     enumNames: Set<string>;
   },
+  primaryKeys: Set<string>,
   fallback?: { file?: string; startLine: number; startColumn: number }
 ): DiagramField {
   const loc = field.loc ?? fallback;
@@ -309,13 +316,35 @@ function toDiagramField(
     name: field.name,
     type: fieldType(field),
     kind: fieldKind(field, context),
-    pk: [...PRIMARY_KEY].some((name) => attributes.has(name)),
+    pk:
+      primaryKeys.has(field.name) ||
+      [...PRIMARY_KEY].some((name) => attributes.has(name)),
     fk: [...FOREIGN_KEY].some((name) => attributes.has(name)),
     unique: [...UNIQUE].some((name) => attributes.has(name)),
     file: loc?.file,
     line: loc?.startLine,
     column: loc?.startColumn,
   };
+}
+
+function primaryKeyFields(entity: Entity): Set<string> {
+  const fields = new Set<string>();
+
+  for (const attr of getEntityAttributes(entity)) {
+    if (attr.name.toLowerCase().replace(/_/g, "") !== "primarykey") continue;
+    const { positional } = splitAttributeParams(attr);
+
+    for (const param of positional) {
+      const tuple = param.match(/^\(([^)]+)\)$/);
+      const names = tuple ? tuple[1]!.split(",") : param.split(",");
+      for (const name of names) {
+        const trimmed = name.trim();
+        if (trimmed) fields.add(trimmed);
+      }
+    }
+  }
+
+  return fields;
 }
 
 function fieldKind(

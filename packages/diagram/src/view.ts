@@ -1025,10 +1025,16 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       const nameWrap = document.createElement("span");
       nameWrap.className = "fname-wrap";
       nameWrap.append(fieldName);
-      if (field.pk || field.fk) {
+      if (field.pk) {
         const keyTag = document.createElement("span");
-        keyTag.className = `key-tag ${field.pk ? "pk" : "fk"}`;
-        keyTag.textContent = field.pk ? "PK" : "FK";
+        keyTag.className = "key-tag pk";
+        keyTag.textContent = "PK";
+        nameWrap.append(keyTag);
+      }
+      if (field.fk) {
+        const keyTag = document.createElement("span");
+        keyTag.className = "key-tag fk";
+        keyTag.textContent = "FK";
         nameWrap.append(keyTag);
       }
 
@@ -1037,8 +1043,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       fieldType.textContent = field.type;
 
       item.title = `${node.namespace}.${node.name}.${field.name}: ${field.type}${
-        field.pk ? " · primary key" : field.fk ? " · foreign key" : ""
-      }${field.unique ? " · unique" : ""}`;
+        field.pk ? " · primary key" : ""
+      }${field.fk ? " · foreign key" : ""}${field.unique ? " · unique" : ""}`;
       item.append(icon, nameWrap, fieldType);
 
       const revealField = (event: Event) => {
