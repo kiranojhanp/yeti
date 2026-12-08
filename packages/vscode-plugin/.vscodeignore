@@ -10,3 +10,6 @@ tsconfig.json
 node_modules/**
 .gitignore
 vsc-extension-quickstart.md
+.vscode-test.mjs
+vitest.config.ts
+test/**
