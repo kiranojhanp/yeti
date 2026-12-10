@@ -51,7 +51,7 @@ function ResizableHandle({
       {...props}
     >
       {withHandle && (
-        <span className="relative z-10 flex h-5 w-3 items-center justify-center rounded-sm border border-line-soft bg-surface-1 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="relative z-10 flex h-5 w-3 items-center justify-center rounded-sm border border-line-soft bg-surface-1 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-60">
           <GripVerticalIcon className="size-3 text-ink-soft group-aria-[orientation=horizontal]:rotate-90" />
         </span>
       )}

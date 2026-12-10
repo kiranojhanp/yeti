@@ -33,7 +33,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMediaQuery, useIsHydrated } from "@/hooks/use-media-query";
 import {
   analyze,
   compileFromAnalysis,
@@ -465,11 +465,11 @@ function OutputPane({
     <div
       onFocusCapture={onFocus}
       className={cn(
-        "flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-surface-2/50 transition-colors",
+        "flex h-full min-h-0 @container flex-col overflow-hidden rounded-lg border bg-surface-2/50 transition-colors",
         active ? "border-foreground/25" : "border-line-soft"
       )}
     >
-      <div className="flex h-11 items-center gap-2 border-b border-line-soft px-3">
+      <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line-soft px-3 py-1">
         <div className="flex items-center gap-1">
           {OUTPUT_TABS.map((tab) => (
             <button
@@ -494,7 +494,7 @@ function OutputPane({
               value={dialect}
               onChange={(event) => setDialect(event.target.value as Dialect)}
               aria-label="SQL dialect"
-              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-base font-medium text-ink-soft [@media(pointer:fine)]:text-[12px] transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:block"
+              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-base font-medium text-ink-soft [@media(pointer:fine)]:text-[12px] @min-[400px]:block transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {DIALECTS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -506,7 +506,7 @@ function OutputPane({
               value={dialect}
               onChange={(event) => setDialect(event.target.value as Dialect)}
               aria-label="SQL dialect"
-              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-base font-medium text-ink-soft [@media(pointer:fine)]:text-[12px] transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden"
+              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-base font-medium text-ink-soft [@media(pointer:fine)]:text-[12px] @min-[400px]:hidden transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {DIALECTS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -679,12 +679,14 @@ export function Playground() {
   const [outputTab, setOutputTab] = useState<OutputTab>("sql");
   const [showProblems, setShowProblems] = useState(false);
   const [activePane, setActivePane] = useState<"editor" | "output">("editor");
+  const hydrated = useIsHydrated();
   const isWide = useMediaQuery("(min-width: 1024px)");
   const orientation: "horizontal" | "vertical" = isWide
     ? "horizontal"
     : "vertical";
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: `yeti-playground-${orientation}`,
+    onlySaveAfterUserInteractions: true,
     storage: layoutStorage,
   });
   const debouncedSource = useDebouncedValue(source, 180);
@@ -823,61 +825,81 @@ export function Playground() {
     instance.focus();
   }, []);
 
+  const editorPane = (
+    <EditorPane
+      activeExampleId={activeExampleId}
+      source={source}
+      setSource={setSource}
+      format={format}
+      reset={reset}
+      onSelectExample={selectExample}
+      showProblems={showProblems}
+      setShowProblems={setShowProblems}
+      result={result}
+      focusDiagnostic={focusDiagnostic}
+      problemCount={problemCount}
+      active={activePane === "editor"}
+      onFocus={() => setActivePane("editor")}
+      onMount={onMount}
+    />
+  );
+
+  const outputPane = (
+    <OutputPane
+      output={output}
+      outputLanguage={outputLanguage}
+      outputTab={outputTab}
+      setOutputTab={setOutputTab}
+      dialect={dialect}
+      setDialect={setDialect}
+      copy={copy}
+      download={download}
+      active={activePane === "output"}
+      onFocus={() => setActivePane("output")}
+    />
+  );
+
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col px-5 py-2 sm:px-6 sm:py-3 md:px-10 lg:px-12">
-      <ResizablePanelGroup
-        key={orientation}
-        orientation={orientation}
-        defaultLayout={defaultLayout}
-        onLayoutChanged={onLayoutChanged}
-        className="min-h-0 flex-1"
-      >
-        <ResizablePanel
-          id="editor"
-          defaultSize="50%"
-          minSize="20%"
-          className="min-h-0"
+      {hydrated ? (
+        <ResizablePanelGroup
+          key={orientation}
+          orientation={orientation}
+          defaultLayout={defaultLayout}
+          onLayoutChanged={onLayoutChanged}
+          className="min-h-0 flex-1"
         >
-          <EditorPane
-            activeExampleId={activeExampleId}
-            source={source}
-            setSource={setSource}
-            format={format}
-            reset={reset}
-            onSelectExample={selectExample}
-            showProblems={showProblems}
-            setShowProblems={setShowProblems}
-            result={result}
-            focusDiagnostic={focusDiagnostic}
-            problemCount={problemCount}
-            active={activePane === "editor"}
-            onFocus={() => setActivePane("editor")}
-            onMount={onMount}
-          />
-        </ResizablePanel>
+          <ResizablePanel
+            id="editor"
+            defaultSize="50%"
+            minSize="20%"
+            className="min-h-0"
+          >
+            {editorPane}
+          </ResizablePanel>
 
-        <ResizableHandle withHandle />
-
-        <ResizablePanel
-          id="output"
-          defaultSize="50%"
-          minSize="20%"
-          className="min-h-0"
-        >
-          <OutputPane
-            output={output}
-            outputLanguage={outputLanguage}
-            outputTab={outputTab}
-            setOutputTab={setOutputTab}
-            dialect={dialect}
-            setDialect={setDialect}
-            copy={copy}
-            download={download}
-            active={activePane === "output"}
-            onFocus={() => setActivePane("output")}
+          <ResizableHandle
+            withHandle
+            aria-label="Resize editor and output panels"
           />
-        </ResizablePanel>
-      </ResizablePanelGroup>
+
+          <ResizablePanel
+            id="output"
+            defaultSize="50%"
+            minSize="20%"
+            className="min-h-0"
+          >
+            {outputPane}
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      ) : (
+        // the server and first client render use the old CSS grid, which is
+        // correct at first paint; the resizable group takes over on hydration
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-2 lg:grid-cols-2 lg:grid-rows-1">
+          {editorPane}
+          {outputPane}
+        </div>
+      )}
     </div>
   );
 }
@@ -908,7 +930,7 @@ function ToolbarButton({
       )}
     >
       <Icon className="h-4 w-4" />
-      {!iconOnly && <span>{label}</span>}
+      {!iconOnly && <span className="hidden @min-[380px]:inline">{label}</span>}
     </button>
   );
 }
