@@ -81,15 +81,13 @@ export const AnimatedSpan = ({
   const sequence = useSequence()
   const itemIndex = useItemIndex()
   const reduce = useReducedMotion()
-  const [hasStarted, setHasStarted] = useState(false)
-  useEffect(() => {
-    if (!sequence || itemIndex === null) return
-    if (!sequence.sequenceStarted) return
-    if (hasStarted) return
-    if (sequence.activeIndex === itemIndex) {
-      setHasStarted(true)
-    }
-  }, [sequence, hasStarted, itemIndex])
+  // an item has started once the sequence has begun and its index has been reached;
+  // activeIndex only moves forward, so this stays true after the item finishes
+  const hasStarted =
+    sequence !== null &&
+    itemIndex !== null &&
+    sequence.sequenceStarted &&
+    sequence.activeIndex >= itemIndex
 
   useEffect(() => {
     if (reduce && sequence && itemIndex !== null) {
