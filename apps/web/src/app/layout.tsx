@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Toaster } from "@/components/ui/sonner";
+import Script from "next/script";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import localFont from "next/font/local";
+import { Host_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const spaceGrotesk = localFont({
@@ -12,16 +13,27 @@ const spaceGrotesk = localFont({
   variable: "--font-space-grotesk",
 });
 
+// the landing's faces: self-hosted, with a metric-adjusted fallback so the
+// swap from the fallback to the real face cannot reflow the hero
+const hostGrotesk = Host_Grotesk({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-host-grotesk",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-jetbrains-mono",
+});
+
 export const metadata: Metadata = {
-  title: "Yeti - One schema file. Four databases.",
-  description:
-    "Yeti is a plain-text schema language for PostgreSQL, MySQL, SQLite, and SQL Server. Generate production SQL, types, and diffs without an ORM or a runtime.",
+  title: "Yeti",
+  description: "Schema language for PostgreSQL, MySQL, SQLite and SQL Server.",
   icons: {
-    icon: [
-      {
-        url: "/icon.png",
-      },
-    ],
+    icon: [{ url: "/icon.png" }],
     apple: "/apple-icon.png",
   },
 };
@@ -32,17 +44,28 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={spaceGrotesk.variable}>
-      <body className="font-sans antialiased selection:bg-foreground/12 selection:text-foreground">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${spaceGrotesk.variable} ${hostGrotesk.variable} ${jetbrainsMono.variable} m-enter`}
+      data-type="software"
+      data-radius="sharp"
+      data-ground="sky"
+      data-buttons="solid"
+      data-motion
+    >
+      <body>
+        <Script id="taste-enter" strategy="beforeInteractive">
+          {`document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700);document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)`}
+        </Script>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          forcedTheme="light"
+          defaultTheme="dark"
+          forcedTheme="dark"
           enableSystem={false}
           disableTransitionOnChange
         >
           <TooltipProvider>{children}</TooltipProvider>
-          <Toaster />
         </ThemeProvider>
       </body>
     </html>

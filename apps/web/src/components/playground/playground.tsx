@@ -20,8 +20,6 @@ import {
   ChevronDown,
   Copy,
   Download,
-  Link2,
-  MoreHorizontal,
   RotateCcw,
   TriangleAlert,
   Wand2,
@@ -195,7 +193,6 @@ function EditorPane({
   setSource,
   format,
   reset,
-  onShare,
   onSelectExample,
   showProblems,
   setShowProblems,
@@ -211,7 +208,6 @@ function EditorPane({
   setSource: (value: string) => void;
   format: () => void;
   reset: () => void;
-  onShare: () => void;
   onSelectExample: (id: string) => void;
   showProblems: boolean;
   setShowProblems: React.Dispatch<React.SetStateAction<boolean>>;
@@ -278,13 +274,8 @@ function EditorPane({
           )}
         </div>
         <div className="flex items-center gap-1">
-          <ToolbarButton onClick={onShare} icon={Link2} label="Share" />
-          <MoreMenu
-            items={[
-              { label: "Format", icon: Wand2, onSelect: format },
-              { label: "Reset", icon: RotateCcw, onSelect: reset },
-            ]}
-          />
+          <ToolbarButton onClick={format} icon={Wand2} label="Format" iconOnly />
+          <ToolbarButton onClick={reset} icon={RotateCcw} label="Reset" iconOnly />
         </div>
       </div>
 
@@ -475,7 +466,7 @@ function OutputPane({
               value={dialect}
               onChange={(event) => setDialect(event.target.value as Dialect)}
               aria-label="SQL dialect"
-              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus:outline-none sm:block"
+              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:block"
             >
               {DIALECTS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -487,7 +478,7 @@ function OutputPane({
               value={dialect}
               onChange={(event) => setDialect(event.target.value as Dialect)}
               aria-label="SQL dialect"
-              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus:outline-none sm:hidden"
+              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden"
             >
               {DIALECTS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -506,8 +497,11 @@ function OutputPane({
             label={copied ? "Copied" : "Copy"}
             strong
           />
-          <MoreMenu
-            items={[{ label: "Download", icon: Download, onSelect: download }]}
+          <ToolbarButton
+            onClick={download}
+            icon={Download}
+            label="Download"
+            iconOnly
           />
         </div>
       </div>
@@ -754,16 +748,6 @@ export function Playground() {
     URL.revokeObjectURL(url);
   }, [downloadContent, outputFile]);
 
-  const share = useCallback(async () => {
-    const payload = btoa(
-      encodeURIComponent(JSON.stringify({ dialect, source }))
-    );
-    const url = `${window.location.origin}${window.location.pathname}#s=${payload}`;
-
-    window.history.replaceState(null, "", `#s=${payload}`);
-    await copy(url, "Share link copied");
-  }, [copy, dialect, source]);
-
   const selectExample = useCallback((exampleId: string) => {
     const example = EXAMPLES.find((candidate) => candidate.id === exampleId);
     if (!example) return;
@@ -804,7 +788,7 @@ export function Playground() {
   }, []);
 
   return (
-    <section className="mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col px-5 py-2 sm:px-6 sm:py-3 md:px-10 lg:px-12">
+    <div className="mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col px-5 py-2 sm:px-6 sm:py-3 md:px-10 lg:px-12">
       <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-2 lg:grid-cols-2 lg:grid-rows-1">
         <EditorPane
           activeExampleId={activeExampleId}
@@ -812,7 +796,6 @@ export function Playground() {
           setSource={setSource}
           format={format}
           reset={reset}
-          onShare={share}
           onSelectExample={selectExample}
           showProblems={showProblems}
           setShowProblems={setShowProblems}
@@ -837,56 +820,6 @@ export function Playground() {
           onFocus={() => setActivePane("output")}
         />
       </div>
-    </section>
-  );
-}
-
-function MoreMenu({
-  items,
-}: {
-  items: { label: string; icon: LucideIcon; onSelect: () => void }[];
-}) {
-  const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-
-  return (
-    <div ref={menuRef} className="relative">
-      <button
-        type="button"
-        aria-label="More actions"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div className="absolute right-0 z-30 mt-1 min-w-40 rounded-lg border border-line-soft bg-background p-1 shadow-lg">
-          {items.map(({ label, icon: Icon, onSelect }) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => {
-                onSelect();
-                setOpen(false);
-              }}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-surface-2"
-            >
-              <Icon className="h-3.5 w-3.5 text-ink-soft" />
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -896,11 +829,13 @@ function ToolbarButton({
   icon: Icon,
   label,
   strong = false,
+  iconOnly = false,
 }: {
   onClick: () => void;
   icon: LucideIcon;
   label: string;
   strong?: boolean;
+  iconOnly?: boolean;
 }) {
   return (
     <button
@@ -909,12 +844,13 @@ function ToolbarButton({
       title={label}
       aria-label={label}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] font-medium transition-colors hover:bg-background/70 hover:text-foreground sm:px-2",
-        strong ? "text-foreground" : "text-ink-soft"
+        "inline-flex h-7 items-center justify-center rounded-md text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground",
+        iconOnly ? "w-7" : "gap-1.5 px-1.5 py-1 sm:px-2",
+        strong && "text-foreground"
       )}
     >
-      <Icon className="h-3.5 w-3.5" />
-      <span>{label}</span>
+      <Icon className="h-4 w-4" />
+      {!iconOnly && <span>{label}</span>}
     </button>
   );
 }

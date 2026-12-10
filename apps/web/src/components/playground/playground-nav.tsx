@@ -1,23 +1,24 @@
 import Image from "next/image";
-import Link from "next/link";
 import { siteLinks, navbarContent } from "@/content/site-content";
 
+
+const base = process.env.NODE_ENV === "production" ? "/yeti" : "";
 export function PlaygroundNav() {
   return (
     <nav className="flex h-14 shrink-0 items-center justify-between border-b border-line-soft bg-surface-1 px-5 sm:px-6 md:px-10 lg:px-12">
-      <Link
-        href="/"
+      <a
+        href={`${base}/`}
         className="inline-flex items-center gap-2 font-sans text-xl tracking-tight"
       >
         <Image
-          src="/yeti/icon.png"
+          src={`${base}/icon.png`}
           alt="Yeti"
           width={24}
           height={24}
           className="h-6 w-6"
         />
         <span>{navbarContent.brand}</span>
-      </Link>
+      </a>
 
       <a
         href={siteLinks.github}

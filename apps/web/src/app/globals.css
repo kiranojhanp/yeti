@@ -95,6 +95,7 @@
   --ink-faint: #6a655e;
 }
 
+
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -558,4 +559,14 @@
   to {
     opacity: 1;
   }
+}
+
+/* Sonner's live region is a <section>; the landing kit sizes every `main > section`
+   to a full screen, which swallows the playground layout after client-side navigation. */
+main > section[aria-label^="Notifications"] {
+  position: static;
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 0;
 }
