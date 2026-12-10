@@ -895,7 +895,11 @@ html:not([data-tone="dark"]) .footer--statement { --action: var(--p-action); --a
   gap: 16px;
 }
 @media (min-width: 1024px) {
-  .bento { grid-template-rows: 1.34fr 0.66fr; }
+  .bento {
+    flex: 0 0 auto;
+    height: clamp(450px, 58svh, 620px);
+    grid-template-rows: 1.34fr 0.66fr;
+  }
 }
 .bento__item {
   position: relative;
@@ -1390,4 +1394,30 @@ html:not([data-tone="dark"]) .footer--statement { --action: var(--p-action); --a
 }
 @media (prefers-reduced-motion: reduce) {
   .hero[data-enter="off"] { animation: none; }
+}
+
+/* ---------------------------------------------------------------- section rhythm
+   The landing is a document, not a slide deck. Every section sizes to its content and
+   shares one band above and below it (96px desktop, 64px phone), so a short section can
+   no longer leave a screen-high hole before the next heading. The hero keeps its screen. */
+html { scroll-padding-top: var(--nav); }
+
+main > section:not(.hero),
+footer.closing {
+  height: auto;
+  min-height: 0;
+  padding-block: 96px;
+}
+
+/* one heading-to-content gap on every section (the kit's --head-gap) */
+#generate .section-head,
+#features .section-head {
+  margin-bottom: var(--head-gap);
+}
+
+@media (max-width: 639px) {
+  main > section:not(.hero),
+  footer.closing {
+    padding-block: 64px;
+  }
 }
