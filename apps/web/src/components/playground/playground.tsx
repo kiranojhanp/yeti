@@ -26,7 +26,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useDefaultLayout, type LayoutStorage } from "react-resizable-panels";
 import { cn } from "@/lib/utils";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   analyze,
   compileFromAnalysis,
@@ -51,6 +58,27 @@ const Editor = dynamic(
 
 const THEME = "yeti-dark";
 let languageRegistered = false;
+
+// the split is remembered per orientation; guard storage so SSR and private-mode
+// browsers never throw
+const layoutStorage: LayoutStorage = {
+  getItem(key) {
+    try {
+      return typeof window === "undefined"
+        ? null
+        : window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(key, value);
+    } catch {
+      // storage is optional
+    }
+  },
+};
 
 type OutputTab = "sql" | "ast" | "types" | "zod";
 
@@ -651,6 +679,14 @@ export function Playground() {
   const [outputTab, setOutputTab] = useState<OutputTab>("sql");
   const [showProblems, setShowProblems] = useState(false);
   const [activePane, setActivePane] = useState<"editor" | "output">("editor");
+  const isWide = useMediaQuery("(min-width: 1024px)");
+  const orientation: "horizontal" | "vertical" = isWide
+    ? "horizontal"
+    : "vertical";
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: `yeti-playground-${orientation}`,
+    storage: layoutStorage,
+  });
   const debouncedSource = useDebouncedValue(source, 180);
   const analysis = useMemo(() => analyze(debouncedSource), [debouncedSource]);
   const result = useMemo(
@@ -789,37 +825,59 @@ export function Playground() {
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col px-5 py-2 sm:px-6 sm:py-3 md:px-10 lg:px-12">
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-2 lg:grid-cols-2 lg:grid-rows-1">
-        <EditorPane
-          activeExampleId={activeExampleId}
-          source={source}
-          setSource={setSource}
-          format={format}
-          reset={reset}
-          onSelectExample={selectExample}
-          showProblems={showProblems}
-          setShowProblems={setShowProblems}
-          result={result}
-          focusDiagnostic={focusDiagnostic}
-          problemCount={problemCount}
-          active={activePane === "editor"}
-          onFocus={() => setActivePane("editor")}
-          onMount={onMount}
-        />
+      <ResizablePanelGroup
+        key={orientation}
+        orientation={orientation}
+        defaultLayout={defaultLayout}
+        onLayoutChanged={onLayoutChanged}
+        className="min-h-0 flex-1"
+      >
+        <ResizablePanel
+          id="editor"
+          defaultSize="50%"
+          minSize="20%"
+          className="min-h-0"
+        >
+          <EditorPane
+            activeExampleId={activeExampleId}
+            source={source}
+            setSource={setSource}
+            format={format}
+            reset={reset}
+            onSelectExample={selectExample}
+            showProblems={showProblems}
+            setShowProblems={setShowProblems}
+            result={result}
+            focusDiagnostic={focusDiagnostic}
+            problemCount={problemCount}
+            active={activePane === "editor"}
+            onFocus={() => setActivePane("editor")}
+            onMount={onMount}
+          />
+        </ResizablePanel>
 
-        <OutputPane
-          output={output}
-          outputLanguage={outputLanguage}
-          outputTab={outputTab}
-          setOutputTab={setOutputTab}
-          dialect={dialect}
-          setDialect={setDialect}
-          copy={copy}
-          download={download}
-          active={activePane === "output"}
-          onFocus={() => setActivePane("output")}
-        />
-      </div>
+        <ResizableHandle withHandle />
+
+        <ResizablePanel
+          id="output"
+          defaultSize="50%"
+          minSize="20%"
+          className="min-h-0"
+        >
+          <OutputPane
+            output={output}
+            outputLanguage={outputLanguage}
+            outputTab={outputTab}
+            setOutputTab={setOutputTab}
+            dialect={dialect}
+            setDialect={setDialect}
+            copy={copy}
+            download={download}
+            active={activePane === "output"}
+            onFocus={() => setActivePane("output")}
+          />
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </div>
   );
 }
