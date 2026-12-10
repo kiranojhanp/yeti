@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -29,12 +29,32 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
 });
 
+const base = process.env.NODE_ENV === "production" ? "/yeti" : "";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  colorScheme: "dark",
+  themeColor: "#0a0d14",
+  interactiveWidget: "resizes-content",
+};
+
 export const metadata: Metadata = {
-  title: "Yeti",
+  title: {
+    default: "Yeti",
+    template: "%s — Yeti",
+  },
   description: "Schema language for PostgreSQL, MySQL, SQLite and SQL Server.",
+  metadataBase: new URL("https://kiranojhanp.github.io"),
   icons: {
-    icon: [{ url: "/icon.png" }],
-    apple: "/apple-icon.png",
+    icon: [{ url: `${base}/icon.png`, type: "image/png" }],
+    apple: [
+      {
+        url: `${base}/apple-icon.png`,
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
   },
 };
 

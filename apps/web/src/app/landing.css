@@ -379,6 +379,9 @@
   text-decoration: none;
 }
 .hero-link img { width: 18px; height: 18px; object-fit: contain; }
+@media (pointer: coarse) {
+  .hero-link { min-height: 44px; }
+}
 .hero-link__arrow {
   color: var(--muted);
   transition: color 160ms var(--ease-out), transform 160ms var(--ease-out);

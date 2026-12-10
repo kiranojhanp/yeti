@@ -252,7 +252,7 @@ function EditorPane({
             onChange={(event) => {
               if (event.target.value) onSelectExample(event.target.value);
             }}
-            className="min-w-0 max-w-[12rem] cursor-pointer truncate bg-transparent text-[12px] font-medium text-foreground outline-none"
+            className="min-w-0 max-w-[12rem] cursor-pointer truncate bg-transparent text-base font-medium text-foreground outline-none [@media(pointer:fine)]:text-[12px]"
           >
             <option value="">Custom</option>
             {EXAMPLES.map((example) => (
@@ -466,7 +466,7 @@ function OutputPane({
               value={dialect}
               onChange={(event) => setDialect(event.target.value as Dialect)}
               aria-label="SQL dialect"
-              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:block"
+              className="hidden cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 text-base font-medium text-ink-soft [@media(pointer:fine)]:text-[12px] transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:block"
             >
               {DIALECTS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -478,7 +478,7 @@ function OutputPane({
               value={dialect}
               onChange={(event) => setDialect(event.target.value as Dialect)}
               aria-label="SQL dialect"
-              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden"
+              className="cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-1.5 pr-5 text-base font-medium text-ink-soft [@media(pointer:fine)]:text-[12px] transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden"
             >
               {DIALECTS.map((option) => (
                 <option key={option.id} value={option.id}>

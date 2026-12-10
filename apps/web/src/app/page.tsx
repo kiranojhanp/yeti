@@ -24,6 +24,8 @@ export const metadata: Metadata = {
     title,
     description,
     type: "website",
+    siteName: "Yeti",
+    locale: "en_US",
     url: "https://kiranojhanp.github.io/yeti/",
     images: [
       {
@@ -130,9 +132,11 @@ ALTER TABLE "n"."posts"
   REFERENCES "n"."users" ("id")
   ON DELETE CASCADE;`;
 
-const faqItems: FaqEntry[] = [
+const faqItems: (FaqEntry & { plain: string })[] = [
   {
     question: "Is Yeti an ORM?",
+    plain:
+      "No. It defines the schema and writes SQL. It does not touch queries, models or your application code.",
     answer: (
       <p>
         No. It defines the schema and writes SQL. It does not touch queries,
@@ -142,6 +146,8 @@ const faqItems: FaqEntry[] = [
   },
   {
     question: "Can I use it on an existing database?",
+    plain:
+      "Yes. yeti pull reads an existing database into a .yeti file, then you keep that file in version control.",
     answer: (
       <p>
         Yes. <code className="inline-code-chip">yeti pull</code> reads an
@@ -152,6 +158,8 @@ const faqItems: FaqEntry[] = [
   },
   {
     question: "Does it run migrations?",
+    plain:
+      "No. yeti diff writes the SQL; psql, DbUp, Flyway or your own script applies it.",
     answer: (
       <p>
         No. <code className="inline-code-chip">yeti diff</code> writes the SQL;
@@ -161,6 +169,8 @@ const faqItems: FaqEntry[] = [
   },
   {
     question: "Is it stable?",
+    plain:
+      "It is pre-1.0, currently v0.0.4. The syntax is usable, but APIs may change before 1.0.",
     answer: (
       <p>
         It is pre-1.0, currently v0.0.4. The syntax is usable, but APIs may
@@ -170,6 +180,8 @@ const faqItems: FaqEntry[] = [
   },
   {
     question: "Does it write TypeScript?",
+    plain:
+      "Yes. The same schema file writes TypeScript interfaces and Zod schemas, so the app and the database share one definition.",
     answer: (
       <p>
         Yes. The same schema file writes TypeScript interfaces and Zod
@@ -179,6 +191,8 @@ const faqItems: FaqEntry[] = [
   },
   {
     question: "Does every command work on every database?",
+    plain:
+      "Generation and introspection cover all four. Diff currently covers PostgreSQL and SQLite.",
     answer: (
       <p>
         Generation and introspection cover all four. Diff currently covers
@@ -188,6 +202,47 @@ const faqItems: FaqEntry[] = [
   },
 ];
 
+const siteUrl = "https://kiranojhanp.github.io";
+const pageUrl = `${siteUrl}/yeti/`;
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "Yeti",
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "macOS, Linux, Windows",
+      description,
+      url: pageUrl,
+      image: `${siteUrl}/yeti/share.jpg`,
+      softwareVersion: "0.0.4",
+      license: "https://github.com/kiranojhanp/yeti/blob/main/LICENSE",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      sameAs: [
+        "https://github.com/kiranojhanp/yeti",
+        "https://www.npmjs.com/package/@yeti-org/cli",
+        "https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti",
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqItems.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.plain,
+        },
+      })),
+    },
+  ],
+};
+
 export default async function Page() {
   const [schemaHtml, sqlHtml] = await Promise.all([
     highlightCode(SCHEMA, "yeti", [7]),
@@ -196,7 +251,10 @@ export default async function Page() {
 
   return (
     <>
-      <meta name="theme-color" content="#0a0d14" />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <link
         rel="stylesheet"
         href={`${base}/assets/motion/motion.css`}
@@ -316,7 +374,7 @@ export default async function Page() {
                 <h1 id="hero-h">
                   One schema.
                   <br />
-                  Four&nbsp;SQL<wbr />databases.
+                  Four&nbsp;SQL databases.
                 </h1>
                 <p className="hero__lead">
                   Write tables, keys and relations in one .yeti file. Generate
@@ -340,7 +398,7 @@ export default async function Page() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="https://upload.wikimedia.org/wikipedia/commons/9/9a/Visual_Studio_Code_1.35_icon.svg"
+                      src={`${base}/assets/icons/vscode.svg`}
                       alt=""
                       width={18}
                       height={18}
@@ -358,7 +416,7 @@ export default async function Page() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="https://cdn.simpleicons.org/npm/CB3837"
+                      src={`${base}/assets/icons/npm.svg`}
                       alt=""
                       width={18}
                       height={18}
@@ -782,7 +840,7 @@ export default async function Page() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <span className="db-card__tile">
                       <img
-                        src="https://cdn.simpleicons.org/postgresql/4169E1"
+                        src={`${base}/assets/icons/postgresql.svg`}
                         alt=""
                         width={18}
                         height={18}
@@ -794,7 +852,7 @@ export default async function Page() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <span className="db-card__tile">
                       <img
-                        src="https://cdn.simpleicons.org/mysql/4479A1"
+                        src={`${base}/assets/icons/mysql.svg`}
                         alt=""
                         width={18}
                         height={18}
@@ -806,7 +864,7 @@ export default async function Page() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <span className="db-card__tile">
                       <img
-                        src="https://cdn.simpleicons.org/sqlite/003B57"
+                        src={`${base}/assets/icons/sqlite.svg`}
                         alt=""
                         width={18}
                         height={18}
@@ -818,7 +876,7 @@ export default async function Page() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <span className="db-card__tile">
                       <img
-                        src="https://svgl.app/library/sql-server.svg"
+                        src={`${base}/assets/icons/sql-server.svg`}
                         alt=""
                         width={24}
                         height={24}

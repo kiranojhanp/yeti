@@ -4,9 +4,18 @@ import { PlaygroundNav } from "@/components/playground/playground-nav";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "Yeti Playground",
+  title: "Playground",
   description:
-    "Edit a Yeti schema and generate PostgreSQL, MySQL, SQLite, or SQL Server DDL live.",
+    "Edit a Yeti schema and generate PostgreSQL, MySQL, SQLite, or SQL Server DDL live in the browser.",
+  alternates: { canonical: "/yeti/playground/" },
+  openGraph: {
+    title: "Yeti Playground",
+    description:
+      "Edit a Yeti schema and generate PostgreSQL, MySQL, SQLite, or SQL Server DDL live in the browser.",
+    url: "https://kiranojhanp.github.io/yeti/playground/",
+    type: "website",
+    siteName: "Yeti",
+  },
 };
 
 export default function PlaygroundPage() {
