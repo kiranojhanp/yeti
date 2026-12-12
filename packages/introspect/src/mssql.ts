@@ -277,7 +277,7 @@ export async function introspectMSSQL(
   );
   const foreignKeysByTable = new Map<
     string,
-    { column: string; reference: string; options: string[] }[]
+    { column: string; reference: string; options: string[]; constraintName: string }[]
   >();
   const compositeForeignKeysByTable = new Map<string, Ref[]>();
   const compositeFallbacksByTable = new Map<string, Attribute[]>();
@@ -362,7 +362,12 @@ export async function introspectMSSQL(
 
     const key = tableKey(row.table_schema, row.table_name);
     const list = foreignKeysByTable.get(key) ?? [];
-    list.push({ column: row.column_name, reference, options });
+    list.push({
+      column: row.column_name,
+      reference,
+      options,
+      constraintName: row.constraint_name,
+    });
     foreignKeysByTable.set(key, list);
   }
 
@@ -397,7 +402,7 @@ export async function introspectMSSQL(
 
   const foreignKeysBySchema = new Map<
     string,
-    Array<[string, { column: string; reference: string; options: string[] }[]]>
+    Array<[string, { column: string; reference: string; options: string[]; constraintName: string }[]]>
   >();
   for (const [key, foreignKeys] of foreignKeysByTable) {
     const [schema] = splitTableKey(key);
@@ -483,6 +488,11 @@ export async function introspectMSSQL(
           continue;
         }
 
+        const options = [...foreignKey.options];
+        if (foreignKey.constraintName !== foreignKey.column) {
+          options.push(`map: ${foreignKey.constraintName}`);
+        }
+
         refs.push(
           buildRef({
             sourceTable,
@@ -491,7 +501,7 @@ export async function introspectMSSQL(
               target.namespace === schemaName ? undefined : target.namespace,
             targetTable: target.table,
             targetColumns: [target.column],
-            options: foreignKey.options,
+            options,
           })
         );
       }

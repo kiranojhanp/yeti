@@ -583,7 +583,7 @@ describe("MySQL introspection", () => {
     expect(source).toContain("id: bigserial @pk");
     expect(source).toContain("user_id: integer!");
     expect(source).toContain(
-      "ref posts.user_id > users.id [onDelete: cascade]"
+      "ref posts.user_id > users.id [onDelete: cascade, map: 'posts_user_fk']"
     );
     expect(source).toContain("body: text @index");
     expect(source).toContain("entity posts @index(user_id, status):");
@@ -900,7 +900,7 @@ describe("MSSQL introspection", () => {
     expect(source).toContain("id: bigserial @pk");
     expect(source).toContain("user_id: integer!");
     expect(source).toContain(
-      "ref posts.user_id > users.id [onDelete: cascade]"
+      "ref posts.user_id > users.id [onDelete: cascade, map: 'posts_user_fk']"
     );
     expect(source).toContain("body: varchar(max) @index");
     expect(source).toContain("tenant_id: smallint!");
