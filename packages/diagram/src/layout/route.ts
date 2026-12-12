@@ -215,33 +215,29 @@ function linePenalty(a: Point, b: Point, tracks: Segment[]): number {
 export function portOffsets(
   links: LayoutLink[]
 ): Map<LayoutEnd, { shift: number; scale: number }> {
-  const groups = new Map<string, Map<string, LayoutEnd[]>>();
+  // Every endpoint on a shared field gets its own slot, even when two links
+  // use the same cardinality symbol. Stacking identical symbols made their
+  // glyphs overlap at the port.
+  const groups = new Map<string, LayoutEnd[]>();
 
   for (const link of links) {
     for (const end of [link.a, link.b]) {
       const id = end.id + ":" + end.fields[0];
-      const group = groups.get(id) ?? new Map<string, LayoutEnd[]>();
-      const splitSelf =
-        link.a.id === link.b.id &&
-        link.a.fields[0] === link.b.fields[0] &&
-        end === link.b;
-      const symbol = end.relation + (splitSelf ? ":return" : "");
-      const endpoints = group.get(symbol) ?? [];
+      const endpoints = groups.get(id) ?? [];
       endpoints.push(end);
-      group.set(symbol, endpoints);
-      groups.set(id, group);
+      groups.set(id, endpoints);
     }
   }
 
   const result = new Map<LayoutEnd, { shift: number; scale: number }>();
-  for (const group of groups.values()) {
-    if (group.size < 2) continue;
-    const pitch = ROW / group.size;
-    for (const [index, ends] of [...group.values()].entries()) {
-      const shift = (index + 0.5) * pitch - ROW / 2;
-      for (const end of ends) {
-        result.set(end, { shift, scale: pitch / 22 });
-      }
+  for (const ends of groups.values()) {
+    if (ends.length < 2) continue;
+    const pitch = ROW / ends.length;
+    for (const [index, end] of ends.entries()) {
+      result.set(end, {
+        shift: (index + 0.5) * pitch - ROW / 2,
+        scale: pitch / 22,
+      });
     }
   }
   return result;
@@ -284,11 +280,14 @@ export function route(
     const mainCenter = (box: Box) => (horizontal ? box.x : box.y);
     const crossCenter = (box: Box) => (horizontal ? box.y : box.x);
 
+    // Vertical ports sit on a wide card edge, so give shared links more room
+    // than the 24 px row pitch used by horizontal ports.
+    const spread = horizontal ? 1 : 2;
     const portCross = (box: Box, end: LayoutEnd): number => {
       const raw =
         crossCenter(box) +
         offset(box, end) +
-        (shifts.get(end)?.shift ?? 0);
+        (shifts.get(end)?.shift ?? 0) * spread;
       const limit = crossSize(box) / 2 - 12;
       return Math.max(
         crossCenter(box) - limit,

@@ -59,4 +59,11 @@ describe("route", () => {
     const offsets = portOffsets([first, second]);
     expect(offsets.get(first.a)!.shift).not.toBe(offsets.get(second.a)!.shift);
   });
+
+  it("splits shared ports even when the symbols match", () => {
+    const first = link(0, 1);
+    const second = link(0, 1);
+    const offsets = portOffsets([first, second]);
+    expect(offsets.get(first.a)!.shift).not.toBe(offsets.get(second.a)!.shift);
+  });
 });

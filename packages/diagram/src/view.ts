@@ -1689,7 +1689,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         const scale =
           Math.min(
             1,
-            shifts.get(end)?.scale ?? 1,
+            Math.max(0.8, shifts.get(end)?.scale ?? 1),
             available / 28
           ) * SYMBOL_SCALE;
 
