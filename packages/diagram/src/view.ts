@@ -12,8 +12,12 @@ import { layout, type Diagram as EngineDiagram } from "./layout/layout";
 import { measure } from "./layout/measure";
 import { layoutModeToPlacement } from "./layout/modes";
 import type { Box, LayoutSchema } from "./layout/model";
-import { route } from "./layout/route";
-import type { Notation, SymbolsMode } from "./layout/symbols";
+import { portOffsets, route } from "./layout/route";
+import {
+  crowFootSymbol,
+  type Notation,
+  type SymbolsMode,
+} from "./layout/symbols";
 import { diagramMarkup } from "./markup";
 import { injectDiagramStyles } from "./styles";
 import { applyTheme, resolveScale, type DiagramTheme } from "./theme";
@@ -909,9 +913,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   interface EdgeView {
     group: SVGGElement;
     title: SVGTitleElement;
-    path: SVGPathElement;
-    arrow: SVGPolygonElement;
-    label: SVGTextElement;
+    wire: SVGPathElement;
+    hit: SVGPolylineElement;
+    cardinalities: SVGGElement;
   }
 
   const nodeViews = new Map<string, NodeView>();
@@ -1278,6 +1282,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
   function renderEdges(): void {
     const data = state.data;
+    world.dataset.symbols = state.symbols;
+
     if (!data) {
       edgesEl.replaceChildren();
       edgeViews.clear();
@@ -1286,33 +1292,19 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       return;
     }
 
+    const diagram = state.diagram;
+    const shifts = diagram
+      ? portOffsets(diagram.links)
+      : new Map();
     const seen = new Set<string>();
 
-    for (const edge of data.edges) {
+    for (const [index, edge] of data.edges.entries()) {
       const from = nodeById.get(edge.from);
       const to = nodeById.get(edge.to);
-      if (!from || !to) continue;
-
-      const fromPosition = state.positions[from.id];
-      const toPosition = state.positions[to.id];
-      if (!fromPosition || !toPosition) continue;
+      const path = diagram?.paths[index];
+      if (!from || !to || !path || path.length < 2) continue;
 
       seen.add(edge.id);
-
-      const fromRect = {
-        x: fromPosition.x,
-        y: fromPosition.y,
-        width: nodeWidth(),
-        height: heightFor(from),
-      };
-      const toRect = {
-        x: toPosition.x,
-        y: toPosition.y,
-        width: nodeWidth(),
-        height: heightFor(to),
-      };
-
-      const geometry = edgeGeometry(fromRect, toRect);
       let view = edgeViews.get(edge.id);
 
       if (!view) {
@@ -1327,25 +1319,26 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           "http://www.w3.org/2000/svg",
           "title"
         );
-        const path = document.createElementNS(
+        const wire = document.createElementNS(
           "http://www.w3.org/2000/svg",
           "path"
         );
-        const arrow = document.createElementNS(
+        wire.setAttribute("class", "wire");
+        const hit = document.createElementNS(
           "http://www.w3.org/2000/svg",
-          "polygon"
+          "polyline"
         );
-        arrow.setAttribute("class", "arrow");
-        const label = document.createElementNS(
+        hit.setAttribute("class", "hit");
+        const cardinalities = document.createElementNS(
           "http://www.w3.org/2000/svg",
-          "text"
+          "g"
         );
-        label.setAttribute("class", "label");
+        cardinalities.setAttribute("class", "cardinalities");
 
-        group.append(title, path, arrow, label);
+        group.append(title, wire, hit, cardinalities);
         edgesEl.append(group);
 
-        view = { group, title, path, arrow, label };
+        view = { group, title, wire, hit, cardinalities };
         edgeViews.set(edge.id, view);
         edgeEls.set(edge.id, group);
       }
@@ -1354,11 +1347,22 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         edge.toField ?? "?"
       } · ${edge.cardinality}`;
       if (view.title.textContent !== title) view.title.textContent = title;
-      view.path.setAttribute("d", geometry.path);
-      view.arrow.setAttribute("points", geometry.arrow);
-      view.label.setAttribute("x", String(geometry.midpoint.x));
-      view.label.setAttribute("y", String(geometry.midpoint.y));
-      view.label.textContent = edge.cardinality;
+
+      const points = path.map((point) => `${point.x},${point.y}`).join(" ");
+      view.wire.setAttribute(
+        "d",
+        path
+          .map(
+            (point, pointIndex) =>
+              `${pointIndex ? "L" : "M"} ${point.x} ${point.y}`
+          )
+          .join(" ")
+      );
+      view.hit.setAttribute("points", points);
+      view.cardinalities.innerHTML =
+        diagram && diagram.links[index]
+          ? cardinalityMarkup(path, diagram, index, shifts)
+          : "";
 
       edgeById.set(edge.id, edge);
     }
@@ -1374,142 +1378,45 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     applyActiveClasses();
   }
 
-  function edgeGeometry(
-    from: { x: number; y: number; width: number; height: number },
-    to: { x: number; y: number; width: number; height: number }
-  ): { path: string; arrow: string; midpoint: Position } {
-    const fromCenter = {
-      x: from.x + from.width / 2,
-      y: from.y + from.height / 2,
-    };
-    const toCenter = {
-      x: to.x + to.width / 2,
-      y: to.y + to.height / 2,
-    };
+  function cardinalityMarkup(
+    path: { x: number; y: number }[],
+    diagram: EngineDiagram,
+    index: number,
+    shifts: ReturnType<typeof portOffsets>
+  ): string {
+    const link = diagram.links[index];
+    if (!link) return "";
 
-    const dx = toCenter.x - fromCenter.x;
-    const dy = toCenter.y - fromCenter.y;
-    const vertical = Math.abs(dy) >= Math.abs(dx);
+    const tips = [
+      { tip: path[0]!, next: path[1] ?? path[0]!, end: link.a },
+      {
+        tip: path[path.length - 1]!,
+        next: path[path.length - 2] ?? path[0]!,
+        end: link.b,
+      },
+    ];
 
-    const points: Position[] = [];
+    return tips
+      .map(({ tip, next, end }) => {
+        const angle = Math.atan2(tip.y - next.y, tip.x - next.x);
+        const available =
+          Math.hypot(tip.x - next.x, tip.y - next.y) /
+          (path.length === 2 ? 2 : 1);
+        const scale = Math.min(
+          1,
+          shifts.get(end)?.scale ?? 1,
+          available / 28
+        );
 
-    if (vertical) {
-      const direction = dy >= 0 ? 1 : -1;
-      const start = {
-        x: fromCenter.x,
-        y: direction > 0 ? from.y + from.height : from.y,
-      };
-      const end = {
-        x: toCenter.x,
-        y: direction > 0 ? to.y : to.y + to.height,
-      };
+        if (state.notation === "crows-foot") {
+          return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation, "currentColor", "var(--bg)")}</g>`;
+        }
 
-      points.push(start);
-      if (Math.abs(start.x - end.x) > 1) {
-        const midY = (start.y + end.y) / 2;
-        points.push({ x: start.x, y: midY }, { x: end.x, y: midY });
-      }
-      points.push(end);
-    } else {
-      const direction = dx >= 0 ? 1 : -1;
-      const start = {
-        x: direction > 0 ? from.x + from.width : from.x,
-        y: fromCenter.y,
-      };
-      const end = {
-        x: direction > 0 ? to.x : to.x + to.width,
-        y: toCenter.y,
-      };
-
-      points.push(start);
-      if (Math.abs(start.y - end.y) > 1) {
-        const midX = (start.x + end.x) / 2;
-        points.push({ x: midX, y: start.y }, { x: midX, y: end.y });
-      }
-      points.push(end);
-    }
-
-    const end = points[points.length - 1]!;
-    const previous = points[points.length - 2] ?? end;
-    const angle = Math.atan2(end.y - previous.y, end.x - previous.x);
-    const size = 7;
-    const p2 = {
-      x: end.x - size * Math.cos(angle - 0.45),
-      y: end.y - size * Math.sin(angle - 0.45),
-    };
-    const p3 = {
-      x: end.x - size * Math.cos(angle + 0.45),
-      y: end.y - size * Math.sin(angle + 0.45),
-    };
-
-    return {
-      path: roundedPath(points, 10),
-      arrow: `${end.x},${end.y} ${p2.x},${p2.y} ${p3.x},${p3.y}`,
-      midpoint: pathMidpoint(points),
-    };
-  }
-
-  function roundedPath(points: Position[], radius: number): string {
-    if (points.length === 0) return "";
-    const first = points[0]!;
-    let path = `M ${first.x} ${first.y}`;
-
-    for (let index = 1; index < points.length - 1; index += 1) {
-      const previous = points[index - 1]!;
-      const current = points[index]!;
-      const next = points[index + 1]!;
-
-      const incoming = distance(previous, current);
-      const outgoing = distance(current, next);
-      if (incoming < 1 || outgoing < 1) continue;
-
-      const corner = Math.min(radius, incoming / 2, outgoing / 2);
-      const before = {
-        x: current.x + ((previous.x - current.x) * corner) / incoming,
-        y: current.y + ((previous.y - current.y) * corner) / incoming,
-      };
-      const after = {
-        x: current.x + ((next.x - current.x) * corner) / outgoing,
-        y: current.y + ((next.y - current.y) * corner) / outgoing,
-      };
-
-      path += ` L ${before.x} ${before.y} Q ${current.x} ${current.y} ${after.x} ${after.y}`;
-    }
-
-    const last = points[points.length - 1]!;
-    path += ` L ${last.x} ${last.y}`;
-    return path;
-  }
-
-  function pathMidpoint(points: Position[]): Position {
-    if (points.length === 0) return { x: 0, y: 0 };
-    if (points.length === 1) return points[0]!;
-
-    let total = 0;
-    for (let index = 1; index < points.length; index += 1) {
-      total += distance(points[index - 1]!, points[index]!);
-    }
-
-    let remaining = total / 2;
-    for (let index = 1; index < points.length; index += 1) {
-      const previous = points[index - 1]!;
-      const current = points[index]!;
-      const length = distance(previous, current);
-      if (remaining <= length) {
-        const ratio = length === 0 ? 0 : remaining / length;
-        return {
-          x: previous.x + (current.x - previous.x) * ratio,
-          y: previous.y + (current.y - previous.y) * ratio,
-        };
-      }
-      remaining -= length;
-    }
-
-    return points[points.length - 1]!;
-  }
-
-  function distance(a: Position, b: Position): number {
-    return Math.hypot(b.x - a.x, b.y - a.y);
+        const x = tip.x + Math.cos(angle) * 9;
+        const y = tip.y + Math.sin(angle) * 9 - 6;
+        return `<text class="cardinality-label" x="${x}" y="${y}">${end.many ? "*" : "1"}</text>`;
+      })
+      .join("");
   }
 
   function setSelectedNode(id: string | null): void {

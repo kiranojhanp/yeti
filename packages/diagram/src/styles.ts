@@ -490,7 +490,7 @@ export const DIAGRAM_STYLES = `
         font-weight: 600;
       }
 
-  .yeti-diagram .edge path {
+  .yeti-diagram .edge .wire {
         fill: none;
         stroke: var(--edge);
         stroke-width: 1.4;
@@ -499,35 +499,53 @@ export const DIAGRAM_STYLES = `
         opacity: 0.6;
       }
 
-  .yeti-diagram .edge .arrow {
-        fill: var(--edge);
-        opacity: 0.75;
+  .yeti-diagram .edge .hit {
+        fill: none;
+        stroke: transparent;
+        stroke-width: 13;
+        pointer-events: stroke;
       }
 
-  .yeti-diagram .edge .label {
+  .yeti-diagram .edge .cardinalities {
+        color: var(--edge);
+      }
+
+  .yeti-diagram .edge .cardinalities path,
+  .yeti-diagram .edge .cardinalities circle {
+        fill: none;
+        stroke: currentColor;
+      }
+
+  .yeti-diagram .edge .cardinalities circle {
+        fill: var(--bg);
+      }
+
+  .yeti-diagram .edge .cardinality-label {
         fill: var(--muted);
         font-family: var(--mono);
         font-size: calc(9px * var(--ui-scale));
         text-anchor: middle;
-        opacity: 0;
         paint-order: stroke;
         stroke: var(--bg);
         stroke-width: calc(3px * var(--ui-scale));
       }
 
-  .yeti-diagram .edge.is-active path {
+  .yeti-diagram .edge.is-active .wire {
         stroke: color-mix(in srgb, var(--node-accent) 70%, var(--edge));
         stroke-width: 2;
         opacity: 1;
       }
 
-  .yeti-diagram .edge.is-active .arrow {
-        fill: color-mix(in srgb, var(--node-accent) 70%, var(--edge));
-        opacity: 1;
+  .yeti-diagram .edge.is-active .cardinalities {
+        color: color-mix(in srgb, var(--node-accent) 70%, var(--edge));
       }
 
-  .yeti-diagram .edge.is-active .label {
-        opacity: 1;
+  .yeti-diagram .world[data-symbols="hidden"] .edge .cardinalities {
+        display: none;
+      }
+
+  .yeti-diagram .world[data-symbols="auto"] .edge:not(.is-active) .cardinalities {
+        display: none;
       }
 
   .yeti-diagram .edge.is-dim {

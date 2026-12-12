@@ -15,7 +15,8 @@ export type SymbolsMode = "auto" | "always" | "hidden";
  */
 export function crowFootSymbol(
   cardinality: Cardinality,
-  color = "currentColor"
+  color = "currentColor",
+  background = "#ffffff"
 ): string {
   if (!Object.hasOwn(CARDINALITY_LABELS, cardinality)) {
     throw Error("Unknown cardinality.");
@@ -25,7 +26,7 @@ export function crowFootSymbol(
     ? '<path d="M1  -9 L14 0 L1 9"/>'
     : '<path d="M6 -8 V8"/>';
   const min = cardinality.startsWith("0")
-    ? '<circle cx="21" cy="0" r="5" fill="#ffffff"/>'
+    ? `<circle cx="21" cy="0" r="5" fill="${background}"/>`
     : '<path d="M20 -8 V8"/>';
 
   return `<g fill="none" stroke="${color}" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round"><path d="M1 0 H27"/>${max}${min}</g>`;

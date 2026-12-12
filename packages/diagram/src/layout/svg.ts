@@ -132,7 +132,7 @@ export function renderSvg(
             );
 
             if (notation === "crows-foot") {
-              return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation)}</g>`;
+              return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation, "#2267a3", "#fbfbfb")}</g>`;
             }
 
             const x = tip.x + Math.cos(angle) * 9;
