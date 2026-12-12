@@ -772,6 +772,75 @@ export const DIAGRAM_STYLES = `
         white-space: nowrap;
       }
 
+  .yeti-diagram .notation-menu {
+        position: absolute;
+        right: 8px;
+        bottom: calc(32px * var(--ui-scale) + 8px);
+        z-index: 30;
+        width: calc(228px * var(--ui-scale));
+        padding: calc(4px * var(--ui-scale));
+        border: 1px solid var(--line);
+        background: var(--bg);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      }
+
+  .yeti-diagram .spacing-control {
+        display: flex;
+        flex-direction: column;
+        gap: calc(3px * var(--ui-scale));
+        padding: calc(5px * var(--ui-scale)) calc(8px * var(--ui-scale));
+      }
+
+  .yeti-diagram .spacing-control label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(9px * var(--ui-scale));
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+  .yeti-diagram .spacing-control input[type="range"] {
+        width: 100%;
+        accent-color: var(--fg);
+      }
+
+  .yeti-diagram .spacing-control input[type="range"]:disabled {
+        opacity: 0.4;
+      }
+
+  .yeti-diagram .notation-help {
+        margin: calc(5px * var(--ui-scale)) calc(8px * var(--ui-scale));
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(9px * var(--ui-scale));
+        line-height: 1.45;
+      }
+
+  .yeti-diagram .notation-legend {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: calc(3px * var(--ui-scale)) calc(8px * var(--ui-scale));
+        padding: 0 calc(8px * var(--ui-scale)) calc(4px * var(--ui-scale));
+      }
+
+  .yeti-diagram .legend-row {
+        display: flex;
+        align-items: center;
+        gap: calc(4px * var(--ui-scale));
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(9px * var(--ui-scale));
+        white-space: nowrap;
+      }
+
+  .yeti-diagram .legend-row svg {
+        width: calc(28px * var(--ui-scale));
+        height: calc(18px * var(--ui-scale));
+      }
+
   .yeti-diagram .compare-dialog {
         width: min(920px, 92vw);
         max-height: 86vh;

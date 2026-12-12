@@ -15,7 +15,11 @@ import {
 } from "./layout/layout";
 import { measure } from "./layout/measure";
 import { layoutModeToPlacement } from "./layout/modes";
-import type { Box, LayoutSchema } from "./layout/model";
+import {
+  CARDINALITY_LABELS,
+  type Box,
+  type LayoutSchema,
+} from "./layout/model";
 import { portOffsets, route } from "./layout/route";
 import {
   crowFootSymbol,
@@ -196,6 +200,18 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const layoutOptions = Array.from(
     layoutMenu.querySelectorAll<HTMLButtonElement>("[data-layout]")
   );
+  const notationButton = byId("notationButton") as HTMLButtonElement;
+  const notationMenu = byId("notationMenu") as HTMLElement;
+  const notationHelp = byId("notationHelp") as HTMLElement;
+  const notationLegend = byId("notationLegend") as HTMLElement;
+  const notationOptions = Array.from(
+    notationMenu.querySelectorAll<HTMLButtonElement>("[data-notation]")
+  );
+  const symbolOptions = Array.from(
+    notationMenu.querySelectorAll<HTMLButtonElement>("[data-symbols]")
+  );
+  const spacingInput = byId("spacing") as HTMLInputElement;
+  const spacingValue = byId("spacingValue") as HTMLOutputElement;
   const filterInput = byId("filter") as HTMLInputElement;
   const openSchema = byId("openSchema") as HTMLButtonElement;
   const zoomIn = byId("zoom-in") as HTMLButtonElement;
@@ -311,6 +327,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     layoutButton.setAttribute("aria-expanded", String(open));
     if (open) {
       if (!colorPicker.hidden) closeColorPicker();
+      if (!notationMenu.hidden) setNotationMenuOpen(false);
       updateLayoutMenu();
     }
   }
@@ -331,6 +348,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       if (layout === state.layout) return;
 
       state.layout = layout;
+      state.pendingPlacement = layout !== "manual";
+      state.placementKey = null;
       updateToolbarLabels();
       updateLayoutMenu();
       postMessage({
@@ -338,8 +357,57 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         layout: state.layout,
         positions: basePositions(),
       });
+      void render();
     });
   }
+
+  notationButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setNotationMenuOpen(notationMenu.hidden);
+  });
+
+  notationMenu.addEventListener("click", (event) => {
+    event.stopPropagation();
+  });
+
+  for (const option of notationOptions) {
+    option.addEventListener("click", () => {
+      const notation = option.dataset.notation as Notation;
+      if (notation === state.notation) return;
+      state.notation = notation;
+      updateNotationMenu();
+      renderEdges();
+      postMessage({ type: "setNotation", notation });
+    });
+  }
+
+  for (const option of symbolOptions) {
+    option.addEventListener("click", () => {
+      const symbols = option.dataset.symbols as SymbolsMode;
+      if (symbols === state.symbols) return;
+      state.symbols = symbols;
+      world.dataset.symbols = symbols;
+      updateNotationMenu();
+      renderEdges();
+      postMessage({ type: "setSymbols", symbols });
+    });
+  }
+
+  let spacingTimer: number | undefined;
+  spacingInput.addEventListener("input", () => {
+    state.spacing = Number(spacingInput.value);
+    spacingValue.textContent = `${state.spacing} px`;
+    state.pendingPlacement = true;
+    state.placementKey = null;
+    if (spacingTimer) window.clearTimeout(spacingTimer);
+    spacingTimer = window.setTimeout(() => {
+      spacingTimer = undefined;
+      void render();
+    }, 120);
+  });
+  spacingInput.addEventListener("change", () => {
+    postMessage({ type: "setSpacing", spacing: state.spacing });
+  });
 
   layoutMenu
     .querySelector<HTMLButtonElement>('[data-action="compare"]')
@@ -359,6 +427,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     "click",
     () => {
       if (!layoutMenu.hidden) setLayoutMenuOpen(false);
+      if (!notationMenu.hidden) setNotationMenuOpen(false);
       if (!colorPicker.hidden) closeColorPicker();
     },
     { signal: controller.signal }
@@ -462,6 +531,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       if (event.key === "Escape") {
         if (!colorPicker.hidden) {
           closeColorPicker();
+          return;
+        }
+        if (!notationMenu.hidden) {
+          setNotationMenuOpen(false);
           return;
         }
         if (!layoutMenu.hidden) {
@@ -586,6 +659,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     dialectMeta.textContent = `${dialect} · ${layout}`;
     dialectMeta.title = `${dialect} · ${layout}`;
     layoutButton.title = `Diagram layout: ${layout}`;
+    updateSpacing();
+    updateNotationMenu();
   }
 
   function updateLayoutMenu(): void {
@@ -594,6 +669,55 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         "aria-checked",
         String(option.dataset.layout === state.layout)
       );
+    }
+    updateSpacing();
+  }
+
+  const NOTATION_LABELS: Record<Notation, string> = {
+    "crows-foot": "Crow’s Foot",
+    numeric: "Numeric",
+  };
+  const SYMBOL_HELP: Record<SymbolsMode, string> = {
+    auto: "Hover or select a line to see its symbols. Exported SVGs include all symbols.",
+    always: "Show symbols on every relationship, here and in SVG exports.",
+    hidden: "Hide symbols here and in SVG exports.",
+  };
+
+  function updateSpacing(): void {
+    spacingInput.value = String(state.spacing);
+    spacingValue.textContent = `${state.spacing} px`;
+    spacingInput.disabled = state.layout === "manual";
+  }
+
+  function updateNotationMenu(): void {
+    for (const option of notationOptions) {
+      option.setAttribute(
+        "aria-checked",
+        String(option.dataset.notation === state.notation)
+      );
+    }
+    for (const option of symbolOptions) {
+      option.setAttribute(
+        "aria-checked",
+        String(option.dataset.symbols === state.symbols)
+      );
+    }
+    notationHelp.textContent = SYMBOL_HELP[state.symbols];
+    notationButton.title = `Relationship symbols: ${NOTATION_LABELS[state.notation]} · ${state.symbols}`;
+    notationLegend.innerHTML = (["1", "0..1", "1..*", "0..*"] as const)
+      .map(
+        (cardinality) =>
+          `<div class="legend-row"><svg viewBox="-2 -12 32 24" width="32" height="21" aria-hidden="true">${crowFootSymbol(cardinality, "currentColor", "var(--bg)")}</svg><span>${cardinality} · ${CARDINALITY_LABELS[cardinality]}</span></div>`
+      )
+      .join("");
+  }
+
+  function setNotationMenuOpen(open: boolean): void {
+    notationMenu.hidden = !open;
+    notationButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      if (!layoutMenu.hidden) setLayoutMenuOpen(false);
+      updateNotationMenu();
     }
   }
 
