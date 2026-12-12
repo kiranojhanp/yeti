@@ -58,7 +58,7 @@ CLI on your `PATH`.
 | `yeti.diagram.layout`   | `snowflake` | Layout: `snowflake`, `vertical`, `horizontal`, `force-directed`, or `manual` |
 | `yeti.diagram.spacing`  | `80`        | Target gap between tables in pixels (24–200)                        |
 | `yeti.diagram.notation` | `crows-foot`| Relationship symbols: `crows-foot` or `numeric`                    |
-| `yeti.diagram.symbols`  | `auto`      | Show symbols `auto` (on demand), `always`, or `hidden`             |
+| `yeti.diagram.symbols`  | `always`    | Show symbols `always`, `auto` (on demand), or `hidden`             |
 
 ## Diagram
 

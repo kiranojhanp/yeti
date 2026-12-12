@@ -322,8 +322,8 @@ export class DiagramPanel implements vscode.Disposable {
   private symbols(): SymbolsMode {
     const value = vscode.workspace
       .getConfiguration("yeti")
-      .get<string>("diagram.symbols", "auto");
-    return isSymbolsMode(value) ? value : "auto";
+      .get<string>("diagram.symbols", "always");
+    return isSymbolsMode(value) ? value : "always";
   }
 
   private positions(): Positions {

@@ -150,8 +150,8 @@
             "Always",
             "Hidden"
           ],
-          "default": "auto",
-          "description": "When relationship symbols appear. On demand shows them for hovered or selected links; exports include all symbols."
+          "default": "always",
+          "description": "When relationship symbols appear. Always shows every relationship; On demand shows them for hovered or selected links."
         }
       }
     },

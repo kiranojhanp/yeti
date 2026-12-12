@@ -161,7 +161,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     layout: "snowflake",
     spacing: 80,
     notation: "crows-foot",
-    symbols: "auto",
+    symbols: "always",
     schema: null,
     diagram: null,
     placementKey: null,
@@ -383,8 +383,22 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   for (const option of notationOptions) {
     option.addEventListener("click", () => {
       const notation = option.dataset.notation as Notation;
-      if (notation === state.notation) return;
+      if (notation === state.notation) {
+        if (state.symbols === "auto") {
+          state.symbols = "always";
+          world.dataset.symbols = "always";
+          updateNotationMenu();
+          renderEdges();
+          postMessage({ type: "setSymbols", symbols: "always" });
+        }
+        return;
+      }
       state.notation = notation;
+      if (state.symbols === "auto") {
+        state.symbols = "always";
+        world.dataset.symbols = "always";
+        postMessage({ type: "setSymbols", symbols: "always" });
+      }
       updateNotationMenu();
       renderEdges();
       postMessage({ type: "setNotation", notation });

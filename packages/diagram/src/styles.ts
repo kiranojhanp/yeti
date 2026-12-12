@@ -1019,6 +1019,23 @@ export const DIAGRAM_STYLES = `
         font-weight: 600;
         text-align: center;
       }
+
+  /* Only chart settings belong in the viewer. Dialect, generation, counts,
+     metrics, status, zoom and export live in VS Code commands. */
+  .yeti-diagram .tools,
+  .yeti-diagram .toolbar,
+  .yeti-diagram #yeti-meta,
+  .yeti-diagram #yeti-metrics,
+  .yeti-diagram #yeti-problems,
+  .yeti-diagram #yeti-status,
+  .yeti-diagram #yeti-zoom-out,
+  .yeti-diagram #yeti-zoom,
+  .yeti-diagram #yeti-zoom-in,
+  .yeti-diagram #yeti-fit,
+  .yeti-diagram #yeti-export,
+  .yeti-diagram #yeti-crossingToggle {
+        display: none !important;
+      }
 `;
 
 export function injectDiagramStyles(doc: Document): void {

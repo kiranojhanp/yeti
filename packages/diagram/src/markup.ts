@@ -90,8 +90,8 @@ export function diagramMarkup(): string {
       <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-notation="numeric">Numeric</button>
       <div class="layout-sep" role="separator"></div>
       <p class="layout-title">SYMBOLS</p>
-      <button class="layout-option" type="button" role="menuitemradio" aria-checked="true" data-symbols="auto">On demand</button>
-      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-symbols="always">Always</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-symbols="auto">On demand</button>
+      <button class="layout-option" type="button" role="menuitemradio" aria-checked="true" data-symbols="always">Always</button>
       <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-symbols="hidden">Hidden</button>
       <p class="notation-help" id="yeti-notationHelp">Hover or select a line to see its symbols.</p>
       <div class="notation-legend" id="yeti-notationLegend"></div>

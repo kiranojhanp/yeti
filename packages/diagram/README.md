@@ -29,7 +29,7 @@ diagram.setData({
   layout: "snowflake",
   spacing: 80,
   notation: "crows-foot",
-  symbols: "auto",
+  symbols: "always",
   fontSize: 0,
 });
 ```
