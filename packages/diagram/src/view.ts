@@ -82,6 +82,7 @@ interface State {
   schema: LayoutSchema | null;
   diagram: EngineDiagram | null;
   placementKey: PlacementKey | null;
+  routeSignature: string | null;
   pendingPlacement: boolean;
   showCrossings: boolean;
   uiScale: number;
@@ -166,6 +167,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     schema: null,
     diagram: null,
     placementKey: null,
+    routeSignature: null,
     pendingPlacement: false,
     showCrossings: false,
     uiScale: 1,
@@ -265,11 +267,18 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       payload.positions ?? {},
       nextScale
     );
+    const hasIncoming = Object.keys(incomingPositions).length > 0;
+    const keepPositions =
+      !hasIncoming &&
+      !fileChanged &&
+      !layoutChanged &&
+      !spacingChanged &&
+      Object.keys(state.positions).length > 0;
     const keepManualPositions =
       layoutChanged &&
       nextLayout === "manual" &&
       !fileChanged &&
-      Object.keys(incomingPositions).length === 0;
+      !hasIncoming;
 
     state.data = payload.data;
     state.dialect = payload.dialect;
@@ -282,8 +291,16 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     if (fileChanged || state.pendingPlacement) {
       state.placementKey = null;
       state.diagram = null;
+      state.routeSignature = null;
     }
-    if (keepManualPositions && scaleChanged) {
+    if (keepPositions) {
+      if (scaleChanged) {
+        state.positions = scalePositions(
+          state.positions,
+          nextScale / state.uiScale
+        );
+      }
+    } else if (keepManualPositions && scaleChanged) {
       state.positions = scalePositions(
         state.positions,
         nextScale / state.uiScale
@@ -300,7 +317,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     dialectSelect.value = state.dialect;
     updateToolbarLabels();
     updateLayoutMenu();
-    if (fileChanged || scaleChanged || layoutChanged) {
+    if (fileChanged || state.pendingPlacement) {
       state.hasRendered = false;
     }
     if (fileChanged) {
@@ -955,9 +972,36 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     };
   }
 
+  function routeSignature(schema: LayoutSchema): string {
+    const tables = schema.tables
+      .map(
+        (table) =>
+          `${table.name}:${Math.round(table.w)}x${Math.round(table.h)}:${table.fields
+            .map((field) => field.name)
+            .join(",")}`
+      )
+      .join("|");
+    const links = schema.links
+      .map(
+        (link) =>
+          `${link.a.id}.${link.a.fields.join("+")}:${link.a.relation}>${link.b.id}.${link.b.fields.join("+")}:${link.b.relation}`
+      )
+      .join("|");
+    const positions = Object.entries(state.positions)
+      .map(
+        ([id, position]) =>
+          `${id}:${Math.round(position.x)},${Math.round(position.y)}`
+      )
+      .join(";");
+    return `${state.uiScale}|${state.spacing}|${[...state.collapsed]
+      .sort()
+      .join(",")}|${tables}|${links}|${positions}`;
+  }
+
   function reroute(full: boolean): void {
     if (state.schema) {
       state.diagram = routeFromPositions(state.schema, full);
+      state.routeSignature = routeSignature(state.schema);
     }
   }
 
@@ -977,6 +1021,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       problems.hidden = true;
       generate.disabled = true;
       state.diagram = null;
+      state.routeSignature = null;
       renderMetrics();
       return;
     }
@@ -993,6 +1038,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       problems.hidden = data.errorCount === 0;
       problems.textContent = problemLabel(data.errorCount);
       state.diagram = null;
+      state.routeSignature = null;
       renderMetrics();
       return;
     }
@@ -1036,6 +1082,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       scale: state.uiScale,
     });
     state.schema = schema;
+    const beforeSignature = routeSignature(schema);
     const placement = layoutModeToPlacement(state.layout);
     let placed = false;
 
@@ -1057,16 +1104,24 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           state.positions = positionsFromDiagram(diagram);
           state.diagram = diagram;
           state.placementKey = key;
+          state.routeSignature = routeSignature(schema);
           placed = true;
         } catch (error) {
           console.error("Yeti diagram layout failed", error);
           flash("Layout failed; keeping positions");
           state.positions = manualLayout();
           state.diagram = routeFromPositions(schema);
+          state.routeSignature = routeSignature(schema);
         }
       } else {
         if (state.placementKey === null) state.placementKey = key;
-        state.diagram = routeFromPositions(schema);
+        if (
+          !state.diagram ||
+          state.routeSignature !== beforeSignature
+        ) {
+          state.diagram = routeFromPositions(schema);
+          state.routeSignature = routeSignature(schema);
+        }
       }
     } else {
       if (state.pendingPlacement || needsLayout) {
@@ -1074,7 +1129,14 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         placed = true;
       }
       state.placementKey = null;
-      state.diagram = routeFromPositions(schema);
+      if (
+        placed ||
+        !state.diagram ||
+        state.routeSignature !== beforeSignature
+      ) {
+        state.diagram = routeFromPositions(schema);
+        state.routeSignature = routeSignature(schema);
+      }
     }
     state.pendingPlacement = false;
 
@@ -1809,6 +1871,11 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   }
 
   function renderInspector(): void {
+    // Selecting a line only highlights it; it never opens the inspector panel.
+    if (state.selectedEdge) {
+      inspector.hidden = true;
+      return;
+    }
     const edge = state.selectedEdge
       ? edgeById.get(state.selectedEdge)
       : undefined;

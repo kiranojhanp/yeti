@@ -552,6 +552,17 @@ export const DIAGRAM_STYLES = `
         display: none;
       }
 
+  .yeti-diagram .edge:focus,
+  .yeti-diagram .edge:focus-visible {
+        outline: none;
+      }
+
+  .yeti-diagram .edge:focus-visible .wire {
+        stroke: color-mix(in srgb, var(--node-accent) 70%, var(--edge));
+        stroke-width: 2;
+        opacity: 1;
+      }
+
   .yeti-diagram .edge.is-dim {
         opacity: 0.2;
       }
