@@ -97,6 +97,7 @@ export function resolveRelationships(ast: Namespace[]): {
       const label = refLabel(ref);
 
       if (ref.operator === "<>") {
+        const selfReference = sameEntity(left, right);
         const forward = addProperty({
           owner: { namespace: left.namespace.name, entity: left.entity.name },
           target: {
@@ -111,17 +112,34 @@ export function resolveRelationships(ast: Namespace[]): {
           used,
           errors,
         });
-        const inverse = addProperty({
-          owner: { namespace: right.namespace.name, entity: right.entity.name },
-          target: { namespace: left.namespace.name, entity: left.entity.name },
-          name: options.inverse ?? left.entity.name,
-          array: true,
-          origin: "ref",
-          label,
-          loc: ref.loc,
-          used,
-          errors,
-        });
+
+        let inverse: RelationshipProperty | undefined;
+        if (!selfReference || options.inverse) {
+          inverse = addProperty({
+            owner: {
+              namespace: right.namespace.name,
+              entity: right.entity.name,
+            },
+            target: {
+              namespace: left.namespace.name,
+              entity: left.entity.name,
+            },
+            name: options.inverse ?? left.entity.name,
+            array: true,
+            origin: "ref",
+            label,
+            loc: ref.loc,
+            used,
+            errors,
+          });
+        } else {
+          errors.push({
+            message: `Ref "${label}" is a self-reference; add inverse: to emit a back-relation`,
+            severity: "warning",
+            code: "VALIDATE.SELF_REF_INVERSE_MISSING",
+            loc: ref.loc,
+          });
+        }
 
         const properties = [forward, inverse].filter(
           (property): property is RelationshipProperty => Boolean(property)

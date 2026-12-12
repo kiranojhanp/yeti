@@ -312,6 +312,38 @@ namespace app:
     );
   });
 
+  test("warns and omits the inverse for self many-to-many refs", () => {
+    const result = resolve(`
+namespace app:
+  entity users:
+    id: serial @pk
+  ref users.id <> users.id
+`);
+
+    expect(properties(result, "users")).toHaveLength(1);
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({
+        code: "VALIDATE.SELF_REF_INVERSE_MISSING",
+        severity: "warning",
+      })
+    );
+  });
+
+  test("keeps explicit self many-to-many properties", () => {
+    const result = resolve(`
+namespace app:
+  entity users:
+    id: serial @pk
+  ref users.id <> users.id [as: follows, inverse: followers]
+`);
+
+    expect(properties(result, "users").map((property) => property.name)).toEqual([
+      "follows",
+      "followers",
+    ]);
+    expect(result.errors).toEqual([]);
+  });
+
   test("mirrors the FK side for the < operator", () => {
     const result = resolve(`
 namespace app:
