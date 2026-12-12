@@ -129,5 +129,6 @@ describe("renderSvg", () => {
     expect(transforms).toHaveLength(2);
     expect(transforms[0]).toContain("rotate(0)");
     expect(transforms[1]).toContain("rotate(180)");
+    expect(transforms[0]).toContain("scale(0.62)");
   });
 });

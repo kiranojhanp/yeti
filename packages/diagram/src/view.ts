@@ -23,6 +23,7 @@ import {
 import { portOffsets, route } from "./layout/route";
 import {
   crowFootSymbol,
+  SYMBOL_SCALE,
   type Notation,
   type SymbolsMode,
 } from "./layout/symbols";
@@ -1685,11 +1686,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         const available =
           Math.hypot(tip.x - next.x, tip.y - next.y) /
           (path.length === 2 ? 2 : 1);
-        const scale = Math.min(
-          1,
-          shifts.get(end)?.scale ?? 1,
-          available / 28
-        );
+        const scale =
+          Math.min(
+            1,
+            shifts.get(end)?.scale ?? 1,
+            available / 28
+          ) * SYMBOL_SCALE;
 
         if (state.notation === "crows-foot") {
           return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation, "currentColor", "var(--bg)")}</g>`;

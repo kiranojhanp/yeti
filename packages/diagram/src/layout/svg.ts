@@ -3,6 +3,7 @@ import type { Diagram } from "./layout";
 import { portOffsets } from "./route";
 import {
   crowFootSymbol,
+  SYMBOL_SCALE,
   tableColor,
   type Notation,
   type SymbolsMode,
@@ -138,11 +139,12 @@ export function renderSvg(
             const available =
               Math.hypot(tip.x - next.x, tip.y - next.y) /
               (path.length === 2 ? 2 : 1);
-            const scale = Math.min(
-              1,
-              shifts.get(end)?.scale ?? 1,
-              available / 28
-            );
+            const scale =
+              Math.min(
+                1,
+                shifts.get(end)?.scale ?? 1,
+                available / 28
+              ) * SYMBOL_SCALE;
 
             if (notation === "crows-foot") {
               return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation, "#2267a3", "#fbfbfb")}</g>`;

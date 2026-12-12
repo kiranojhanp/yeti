@@ -8,6 +8,9 @@ import {
 export type Notation = "crows-foot" | "numeric";
 export type SymbolsMode = "auto" | "always" | "hidden";
 
+/** Keep endpoint glyphs proportional to the 1.4 px connector and 24 px rows. */
+export const SYMBOL_SCALE = 0.62;
+
 /**
  * Return an endpoint glyph in local coordinates. The table is at x=0 and the
  * connector runs towards +x. The outer fork or bar is the maximum, the inner
