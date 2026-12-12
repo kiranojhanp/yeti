@@ -5,9 +5,10 @@ import type {
   Enum,
   Field,
   Namespace,
+  Ref,
   View,
 } from "@yeti-org/parse";
-import { addBackRelations, type ForeignKeyRelation } from "./relations";
+import { buildRef } from "./relations";
 
 export interface PostgresQueryable {
   query<T = Record<string, unknown>>(
@@ -451,7 +452,12 @@ export async function introspectPostgres(
   );
   const foreignKeysByTable = new Map<
     string,
-    { column: string; reference: string; options: string[] }[]
+    {
+      column: string;
+      reference: string;
+      options: string[];
+      constraintName: string;
+    }[]
   >();
   const compositeForeignKeysByTable = new Map<string, Attribute[]>();
 
@@ -511,7 +517,12 @@ export async function introspectPostgres(
 
     const key = tableKey(row.table_schema, row.table_name);
     const list = foreignKeysByTable.get(key) ?? [];
-    list.push({ column: row.column_name, reference, options });
+    list.push({
+      column: row.column_name,
+      reference,
+      options,
+      constraintName: row.constraint_name,
+    });
     foreignKeysByTable.set(key, list);
   }
 
@@ -565,7 +576,15 @@ export async function introspectPostgres(
   const foreignKeysBySchema = new Map<
     string,
     Array<
-      [string, Array<{ column: string; reference: string; options: string[] }>]
+      [
+        string,
+        Array<{
+          column: string;
+          reference: string;
+          options: string[];
+          constraintName: string;
+        }>,
+      ]
     >
   >();
   for (const [key, foreignKeys] of foreignKeysByTable) {
@@ -588,7 +607,6 @@ export async function introspectPostgres(
       const pkColumns = primaryKeys.get(key) ?? [];
       const uniques = uniqueConstraints.get(key) ?? [];
       const indexes = indexesByTable.get(key) ?? [];
-      const foreignKeys = foreignKeysByTable.get(key) ?? [];
       const compositePrimaryKey = pkColumns.length > 1;
       const entityAttributes: Attribute[] = [];
       const singleUnique = new Set(
@@ -601,10 +619,6 @@ export async function introspectPostgres(
           .filter((index) => !index.unique && index.columns.length === 1)
           .map((index) => index.columns[0]!)
       );
-      const foreignKeyByColumn = new Map(
-        foreignKeys.map((foreignKey) => [foreignKey.column, foreignKey])
-      );
-
       if (compositePrimaryKey) {
         entityAttributes.push({ name: "primary_key", params: pkColumns });
       }
@@ -627,14 +641,6 @@ export async function introspectPostgres(
 
         if (singleIndex.has(row.column_name)) {
           field.attributes.push({ name: "index", params: [] });
-        }
-
-        const foreignKey = foreignKeyByColumn.get(row.column_name);
-        if (foreignKey) {
-          field.attributes.push({
-            name: "fk",
-            params: [foreignKey.reference, ...foreignKey.options],
-          });
         }
 
         const note = columnComments.get(
@@ -686,23 +692,39 @@ export async function introspectPostgres(
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
-    const backRelations: ForeignKeyRelation[] = [];
+    const refs: Ref[] = [];
     for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
       []) {
       const [, sourceTable] = splitTableKey(key);
 
       for (const foreignKey of foreignKeys) {
         const target = parseReferenceTarget(foreignKey.reference, schemaName);
-        if (!target || target.namespace !== schemaName) continue;
+        if (!target) continue;
+        if (!columnsByTable.has(tableKey(target.namespace, target.table))) {
+          continue;
+        }
 
-        backRelations.push({
-          sourceTable,
-          sourceColumn: foreignKey.column,
-          targetTable: target.table,
-        });
+        const options = [...foreignKey.options];
+        if (
+          foreignKey.constraintName &&
+          foreignKey.constraintName !== foreignKey.column
+        ) {
+          options.push(`map: ${foreignKey.constraintName}`);
+        }
+
+        refs.push(
+          buildRef({
+            sourceTable,
+            sourceColumns: [foreignKey.column],
+            targetNamespace:
+              target.namespace === schemaName ? undefined : target.namespace,
+            targetTable: target.table,
+            targetColumns: [target.column],
+            options,
+          })
+        );
       }
     }
-    addBackRelations(entities, backRelations);
 
     const viewKeys = viewKeysBySchema.get(schemaName) ?? [];
     const views: View[] = viewKeys.map((key) => {
@@ -725,6 +747,7 @@ export async function introspectPostgres(
       enums: [...enumMap.values()],
       types: [...compositeMap.values()],
       views,
+      refs,
     });
   }
 

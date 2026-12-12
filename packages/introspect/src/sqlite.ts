@@ -1,5 +1,5 @@
-import type { Attribute, Entity, Field, Namespace } from "@yeti-org/parse";
-import { addBackRelations, type ForeignKeyRelation } from "./relations";
+import type { Attribute, Entity, Field, Namespace, Ref } from "@yeti-org/parse";
+import { buildRef } from "./relations";
 
 export interface SQLiteQueryable {
   prepare(sql: string): {
@@ -103,7 +103,7 @@ export function introspectSQLite(
   }
 
   const entities: Entity[] = [];
-  const backRelations: ForeignKeyRelation[] = [];
+  const refs: Ref[] = [];
 
   for (const table of tables) {
     const columns = tableInfo.get(table.name) ?? [];
@@ -204,11 +204,6 @@ export function introspectSQLite(
             ...options,
           ],
         });
-        backRelations.push({
-          sourceTable: table.name,
-          sourceColumn: localColumns.join("_"),
-          targetTable: first.table,
-        });
         continue;
       }
 
@@ -231,15 +226,15 @@ export function introspectSQLite(
 
       const field = fieldByName.get(foreignKey.from);
       if (field) {
-        field.attributes.push({
-          name: "fk",
-          params: [`> ${foreignKey.table}.${targetColumn}`, ...options],
-        });
-        backRelations.push({
-          sourceTable: table.name,
-          sourceColumn: foreignKey.from,
-          targetTable: foreignKey.table,
-        });
+        refs.push(
+          buildRef({
+            sourceTable: table.name,
+            sourceColumns: [foreignKey.from],
+            targetTable: foreignKey.table,
+            targetColumns: [targetColumn],
+            options,
+          })
+        );
       }
     }
 
@@ -251,9 +246,7 @@ export function introspectSQLite(
     });
   }
 
-  addBackRelations(entities, backRelations);
-
-  return [{ name: namespaceName, entities, enums: [] }];
+  return [{ name: namespaceName, entities, enums: [], refs }];
 }
 
 function buildField(

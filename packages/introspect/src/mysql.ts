@@ -1,4 +1,4 @@
-import type { Attribute, Enum, Field, Namespace } from "@yeti-org/parse";
+import type { Attribute, Enum, Field, Namespace, Ref } from "@yeti-org/parse";
 import {
   buildEntity,
   buildNamespace,
@@ -9,7 +9,7 @@ import {
   tableKey,
   type BuiltColumn,
 } from "./build";
-import { addBackRelations, type ForeignKeyRelation } from "./relations";
+import { buildRef } from "./relations";
 
 export interface MySQLQueryable {
   query<T = Record<string, unknown>>(
@@ -445,7 +445,7 @@ export async function introspectMySQL(
           uniqueConstraints: uniqueConstraints.get(key) ?? [],
           uniqueIndexes: uniqueIndexes.get(key) ?? [],
           indexes: plainIndexes.get(key) ?? [],
-          foreignKeys: foreignKeysByTable.get(key) ?? [],
+          foreignKeys: [],
           tableNote: tableComments.get(key),
           columnNotes,
         })
@@ -464,26 +464,39 @@ export async function introspectMySQL(
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
-    const backRelations: ForeignKeyRelation[] = [];
+    const refs: Ref[] = [];
     for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
       []) {
       const [, sourceTable] = splitTableKey(key);
 
       for (const foreignKey of foreignKeys) {
         const target = parseReferenceTarget(foreignKey.reference, schemaName);
-        if (!target || target.namespace !== schemaName) continue;
+        if (!target) continue;
+        if (!columnsByTable.has(tableKey(target.namespace, target.table))) {
+          continue;
+        }
 
-        backRelations.push({
-          sourceTable,
-          sourceColumn: foreignKey.column,
-          targetTable: target.table,
-        });
+        refs.push(
+          buildRef({
+            sourceTable,
+            sourceColumns: [foreignKey.column],
+            targetNamespace:
+              target.namespace === schemaName ? undefined : target.namespace,
+            targetTable: target.table,
+            targetColumns: [target.column],
+            options: foreignKey.options,
+          })
+        );
       }
     }
-    addBackRelations(entities, backRelations);
 
     namespaces.push(
-      buildNamespace(schemaName, entities, [...enumMap.values()])
+      buildNamespace(
+        schemaName,
+        entities,
+        [...enumMap.values()],
+        refs
+      )
     );
   }
 

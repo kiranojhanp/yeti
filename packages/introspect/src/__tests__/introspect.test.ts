@@ -77,11 +77,12 @@ describe("PostgreSQL introspection", () => {
       expect(source).toContain("tags: text[]");
       expect(source).toContain("balance: numeric(10, 2)");
       expect(source).toContain("created_at: timestamp! @default(now())");
+      expect(source).toContain("user_id: integer!");
       expect(source).toContain(
-        "user_id: integer! @fk(> users.id, onDelete: cascade)"
+        "ref posts.user_id > users.id [onDelete: cascade, map: 'posts_user_fk']"
       );
       expect(source).toContain("body: text @index");
-      expect(source).toContain("posts: posts[]");
+      expect(source).not.toContain("posts: posts[]");
       expect(source).toContain(
         "@fk((order_id, region), > orders.(id, region), onDelete: cascade, name: 'order_items_order_fk')"
       );
@@ -131,8 +132,9 @@ describe("SQLite introspection", () => {
       expect(source).toContain("active: boolean! @default(true)");
       expect(source).toContain("status: text");
       expect(source).toContain("created_at: text! @default(now())");
+      expect(source).toContain("user_id: integer!");
       expect(source).toContain(
-        "user_id: integer! @fk(> users.id, onDelete: cascade)"
+        "ref posts.user_id > users.id [onDelete: cascade]"
       );
       expect(source).toContain("body: text @index");
       expect(source).toContain(
@@ -457,8 +459,9 @@ describe("MySQL introspection", () => {
     expect(source).toContain("created_at: timestamp! @index @default(now())");
     expect(source).toContain("tenant_id: integer!");
     expect(source).toContain("id: bigserial @pk");
+    expect(source).toContain("user_id: integer!");
     expect(source).toContain(
-      "user_id: integer! @fk(> users.id, onDelete: cascade)"
+      "ref posts.user_id > users.id [onDelete: cascade]"
     );
     expect(source).toContain("body: text @index");
     expect(source).toContain("entity posts @index(user_id, status):");
@@ -773,8 +776,9 @@ describe("MSSQL introspection", () => {
     expect(source).toContain("created_at: timestamp! @index @default(now())");
     expect(source).toContain("external_id: uuid @default(uuid())");
     expect(source).toContain("id: bigserial @pk");
+    expect(source).toContain("user_id: integer!");
     expect(source).toContain(
-      "user_id: integer! @fk(> users.id, onDelete: cascade)"
+      "ref posts.user_id > users.id [onDelete: cascade]"
     );
     expect(source).toContain("body: varchar(max) @index");
     expect(source).toContain("tenant_id: smallint!");

@@ -8,5 +8,5 @@ export { introspectMSSQL } from "./mssql";
 export type { MSSQLIntrospectOptions, MSSQLQueryable } from "./mssql";
 export { quoteString, renderIdentifier, renderSchema } from "./render";
 export type { RenderOptions } from "./render";
-export { addBackRelations } from "./relations";
-export type { ForeignKeyRelation } from "./relations";
+export { buildRef } from "./relations";
+export type { RefInput } from "./relations";
