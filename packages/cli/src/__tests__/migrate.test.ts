@@ -190,4 +190,51 @@ describe("migrateSource", () => {
     );
     expect(result.code).toContain("through: post_tags");
   });
+
+  it("reports logical-only relations and leaves them alone", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author: users
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({ reason: "logical-only" })
+    );
+    expect(result.code).toContain("author: users");
+  });
+
+  it("is idempotent", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+`;
+
+    const once = migrateSource(source);
+    const twice = migrateSource(once.code);
+
+    expect(twice.code).toBe(once.code);
+    expect(twice.changed).toBe(false);
+    expect(twice.migrated).toBe(0);
+  });
+
+  it("preserves imports", () => {
+    const source = `use * from './shared.yeti'
+
+namespace app:
+  entity users:
+    id: serial @pk
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code.startsWith("use * from './shared.yeti'\n\n")).toBe(true);
+  });
 });
