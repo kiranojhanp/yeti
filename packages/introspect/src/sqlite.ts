@@ -173,7 +173,6 @@ export function introspectSQLite(
       .prepare(`PRAGMA foreign_key_list(${quoteSqliteIdentifier(table.name)})`)
       .all() as ForeignKeyRow[];
     const foreignKeyGroups = groupBy(foreignKeys, (row) => String(row.id));
-    const bodyAttributes: Attribute[] = [];
 
     for (const rows of foreignKeyGroups.values()) {
       if (rows.length !== 1) {
@@ -196,14 +195,15 @@ export function introspectSQLite(
           options.push(`onUpdate: ${normalizeRule(first.on_update)}`);
         }
 
-        bodyAttributes.push({
-          name: "fk",
-          params: [
-            `(${localColumns.join(", ")})`,
-            `> ${first.table}.(${targetColumns.join(", ")})`,
-            ...options,
-          ],
-        });
+        refs.push(
+          buildRef({
+            sourceTable: table.name,
+            sourceColumns: localColumns,
+            targetTable: first.table,
+            targetColumns,
+            options,
+          })
+        );
         continue;
       }
 
@@ -242,7 +242,6 @@ export function introspectSQLite(
       name: table.name,
       fields,
       attributes: entityAttributes,
-      bodyAttributes,
     });
   }
 

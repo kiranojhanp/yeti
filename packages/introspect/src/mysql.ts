@@ -316,7 +316,7 @@ export async function introspectMySQL(
     string,
     { column: string; reference: string; options: string[] }[]
   >();
-  const compositeForeignKeysByTable = new Map<string, Attribute[]>();
+  const compositeForeignKeysByTable = new Map<string, Ref[]>();
 
   for (const rows of foreignKeyGroups.values()) {
     if (rows.length !== 1) {
@@ -328,10 +328,6 @@ export async function introspectMySQL(
         .sort((a, b) => a.ordinal_position - b.ordinal_position);
       const localColumns = ordered.map((row) => row.column_name);
       const targetColumns = ordered.map((row) => row.foreign_column_name);
-      const target =
-        first.foreign_table_schema === first.table_schema
-          ? first.foreign_table_name
-          : `${first.foreign_table_schema}.${first.foreign_table_name}`;
       const rule = referentialRules.get(
         `${first.table_schema}\u0000${first.constraint_name}`
       );
@@ -343,18 +339,23 @@ export async function introspectMySQL(
       if (rule?.update_rule && rule.update_rule !== "NO ACTION") {
         options.push(`onUpdate: ${normalizeRule(rule.update_rule)}`);
       }
-      options.push(`name: ${first.constraint_name}`);
+      options.push(`map: ${first.constraint_name}`);
 
       const key = tableKey(first.table_schema, first.table_name);
       const list = compositeForeignKeysByTable.get(key) ?? [];
-      list.push({
-        name: "fk",
-        params: [
-          `(${localColumns.join(", ")})`,
-          `> ${target}.(${targetColumns.join(", ")})`,
-          ...options,
-        ],
-      });
+      list.push(
+        buildRef({
+          sourceTable: first.table_name,
+          sourceColumns: localColumns,
+          targetNamespace:
+            first.foreign_table_schema === first.table_schema
+              ? undefined
+              : first.foreign_table_schema,
+          targetTable: first.foreign_table_name,
+          targetColumns,
+          options,
+        })
+      );
       compositeForeignKeysByTable.set(key, list);
       continue;
     }
@@ -394,12 +395,12 @@ export async function introspectMySQL(
   }
   for (const keys of columnsBySchema.values()) keys.sort();
 
-  const compositeFksBySchema = new Map<string, Array<[string, Attribute[]]>>();
-  for (const [key, attributes] of compositeForeignKeysByTable) {
+  const compositeFksBySchema = new Map<string, Array<[string, Ref[]]>>();
+  for (const [key, refs] of compositeForeignKeysByTable) {
     const [schema] = splitTableKey(key);
     const entries = compositeFksBySchema.get(schema);
-    if (entries) entries.push([key, attributes]);
-    else compositeFksBySchema.set(schema, [[key, attributes]]);
+    if (entries) entries.push([key, refs]);
+    else compositeFksBySchema.set(schema, [[key, refs]]);
   }
 
   const foreignKeysBySchema = new Map<
@@ -452,19 +453,10 @@ export async function introspectMySQL(
       );
     }
 
-    const entityByName = new Map(
-      entities.map((entity) => [entity.name, entity])
-    );
-    for (const [key, attributes] of compositeFksBySchema.get(schemaName) ??
-      []) {
-      const [, sourceTable] = splitTableKey(key);
-      const entity = entityByName.get(sourceTable);
-      if (!entity) continue;
+    const refs: Ref[] = (
+      compositeFksBySchema.get(schemaName) ?? []
+    ).flatMap(([, compositeRefs]) => compositeRefs);
 
-      entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
-    }
-
-    const refs: Ref[] = [];
     for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
       []) {
       const [, sourceTable] = splitTableKey(key);

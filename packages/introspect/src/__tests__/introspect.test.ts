@@ -84,7 +84,7 @@ describe("PostgreSQL introspection", () => {
       expect(source).toContain("body: text @index");
       expect(source).not.toContain("posts: posts[]");
       expect(source).toContain(
-        "@fk((order_id, region), > orders.(id, region), onDelete: cascade, name: 'order_items_order_fk')"
+        "ref order_items.(order_id, region) > orders.(id, region) [onDelete: cascade, map: 'order_items_order_fk']"
       );
       expect(source).toContain("view active_users @map('active_users'):");
       expect(source).toContain("email: varchar(255)");
