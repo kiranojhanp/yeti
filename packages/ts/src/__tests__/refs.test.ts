@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { YetiParser } from "@yeti-org/parse";
 import { generateTypes } from "../typescript";
+import { generateZod } from "../zod";
 
 function ast(source: string) {
   const { ast: result, errors } = new YetiParser(source).parse();
@@ -97,5 +98,27 @@ namespace app:
 
     expect(output).toContain("tags?: Tags[];");
     expect(output).toContain("posts?: Posts[];");
+  });
+});
+
+describe("ref-derived Zod properties", () => {
+  it("omits ref properties by default", () => {
+    const output = generateZod(ast(schema));
+
+    expect(output).not.toContain("authored_posts");
+    expect(output).not.toContain("author:");
+  });
+
+  it("emits lazy optional ref properties when enabled", () => {
+    const output = generateZod(ast(schema), { relations: true });
+
+    expect(output).toContain("author: z.lazy(() => Users).optional(),");
+    expect(output).toContain("editor: z.lazy(() => Users).optional(),");
+    expect(output).toContain(
+      "authored_posts: z.lazy(() => z.array(Posts)).optional(),"
+    );
+    expect(output).toContain(
+      "edited_posts: z.lazy(() => z.array(Posts)).optional(),"
+    );
   });
 });
