@@ -8,6 +8,7 @@ import type {
 import { createIcon, type DiagramIcon } from "./icons";
 import { toLayoutSchema } from "./layout/adapter";
 import { placementKey, samePlacement, type PlacementKey } from "./layout/cache";
+import { compareUnavailableReason } from "./layout/compare";
 import {
   compareLayouts,
   layout,
@@ -20,7 +21,7 @@ import {
   type Box,
   type LayoutSchema,
 } from "./layout/model";
-import { portOffsets, route } from "./layout/route";
+import { route } from "./layout/route";
 import {
   crowFootSymbol,
   SYMBOL_SCALE,
@@ -104,6 +105,8 @@ const MAX_SCALE = 2.5;
 
 export interface DiagramMountOptions {
   container: HTMLElement;
+  /** Host that renders the component; VS Code hides its own footer chrome. */
+  host?: "vscode" | "web";
   /** Send an action such as generate, selectDialect, or setLayout. */
   postMessage?: (message: unknown) => void;
 }
@@ -114,6 +117,8 @@ export interface DiagramInstance {
   setBusy(value: boolean): void;
   setStatus(message: string): void;
   refreshTheme(): void;
+  compare(): void;
+  reset(): void;
   destroy(): void;
 }
 
@@ -129,6 +134,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const rootElement = container.querySelector<HTMLElement>(".yeti-diagram");
   if (!rootElement) throw new Error("Yeti diagram: missing .yeti-diagram root");
   const root: HTMLElement = rootElement;
+  root.dataset.host = options.host ?? "web";
   const controller = new AbortController();
 
   const postMessage = options.postMessage ?? (() => {});
@@ -537,11 +543,21 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   });
 
   function resetDiagram(): void {
+    postMessage({ type: "resetLayout" });
+    postMessage({ type: "saveCollapsed", collapsed: [] });
+    resetPositions();
+  }
+
+  function resetPositions(): void {
     state.positions = {};
     state.collapsed.clear();
     state.selectedNode = null;
-    postMessage({ type: "resetLayout" });
-    postMessage({ type: "saveCollapsed", collapsed: [] });
+    state.selectedEdge = null;
+    state.pendingPlacement = true;
+    state.placementKey = null;
+    state.diagram = null;
+    state.routeSignature = null;
+    state.hasRendered = false;
     void render();
   }
 
@@ -1614,9 +1630,6 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     }
 
     const diagram = state.diagram;
-    const shifts = diagram
-      ? portOffsets(diagram.links)
-      : new Map();
     const seen = new Set<string>();
 
     for (const [index, link] of (diagram?.links ?? []).entries()) {
@@ -1705,8 +1718,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       view.cardinalities.innerHTML = cardinalityMarkup(
         path,
         diagram!,
-        index,
-        shifts
+        index
       );
 
       edgeById.set(edge.id, edge);
@@ -1726,8 +1738,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   function cardinalityMarkup(
     path: { x: number; y: number }[],
     diagram: EngineDiagram,
-    index: number,
-    shifts: ReturnType<typeof portOffsets>
+    index: number
   ): string {
     const link = diagram.links[index];
     if (!link) return "";
@@ -1745,18 +1756,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       .map(({ tip, next, end }) => {
         // Point the glyph from the table toward the wire (away from the card).
         const angle = Math.atan2(next.y - tip.y, next.x - tip.x);
-        const available =
-          Math.hypot(tip.x - next.x, tip.y - next.y) /
-          (path.length === 2 ? 2 : 1);
-        const scale =
-          Math.min(
-            1,
-            Math.max(0.8, shifts.get(end)?.scale ?? 1),
-            available / 28
-          ) * SYMBOL_SCALE;
 
         if (state.notation === "crows-foot") {
-          return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation, "currentColor", "var(--bg)")}</g>`;
+          return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${SYMBOL_SCALE})">${crowFootSymbol(end.relation, "currentColor", "var(--bg)")}</g>`;
         }
 
         const x = tip.x + Math.cos(angle) * 9;
@@ -2072,15 +2074,21 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   };
 
   function openCompare(): void {
-    if (!state.schema) return;
-    if ((state.data?.nodes.length ?? 0) > 250) {
-      flash("Compare is limited to 250 tables");
+    const schema = state.schema;
+    const reason = compareUnavailableReason(
+      schema !== null,
+      state.data?.nodes.length ?? 0
+    );
+    if (reason) {
+      flash(reason);
+      postMessage({ type: "notify", message: reason });
       return;
     }
+    if (!schema) return;
 
     const placement = layoutModeToPlacement(state.layout);
     const orientation = placement?.orientation ?? "horizontal";
-    const diagrams = compareLayouts(state.schema, {
+    const diagrams = compareLayouts(schema, {
       spacing: state.spacing * state.uiScale,
       orientation,
     });
@@ -2416,6 +2424,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     setDialect: applyDialect,
     setBusy,
     setStatus: flash,
+    compare: openCompare,
+    reset: resetPositions,
     refreshTheme: () => {
       const resolved = resolveScale(
         root,

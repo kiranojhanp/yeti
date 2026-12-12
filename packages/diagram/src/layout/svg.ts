@@ -1,6 +1,5 @@
 import { HEAD, ROW, rowCenterFromTop, type Box } from "./model";
 import type { Diagram } from "./layout";
-import { portOffsets } from "./route";
 import {
   crowFootSymbol,
   SYMBOL_SCALE,
@@ -107,8 +106,6 @@ export function renderSvg(
   diagram: Diagram,
   { notation = "crows-foot", symbols = "always" }: RenderOptions = {}
 ): string {
-  const shifts = portOffsets(diagram.links);
-
   const edges = diagram.paths
     .map((path, index) => {
       const points = path.map((point) => `${point.x},${point.y}`).join(" ");
@@ -136,18 +133,9 @@ export function renderSvg(
             if (!box) return "";
             // Point the glyph from the table toward the wire (away from the card).
             const angle = Math.atan2(next.y - tip.y, next.x - tip.x);
-            const available =
-              Math.hypot(tip.x - next.x, tip.y - next.y) /
-              (path.length === 2 ? 2 : 1);
-            const scale =
-              Math.min(
-                1,
-                Math.max(0.8, shifts.get(end)?.scale ?? 1),
-                available / 28
-              ) * SYMBOL_SCALE;
 
             if (notation === "crows-foot") {
-              return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${scale})">${crowFootSymbol(end.relation, "#2267a3", "#fbfbfb")}</g>`;
+              return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${SYMBOL_SCALE})">${crowFootSymbol(end.relation, "#2267a3", "#fbfbfb")}</g>`;
             }
 
             const x = tip.x + Math.cos(angle) * 9;

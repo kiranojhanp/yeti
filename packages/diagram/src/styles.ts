@@ -1031,6 +1031,12 @@ export const DIAGRAM_STYLES = `
         text-align: center;
       }
 
+  .yeti-diagram[data-host="vscode"] .foot,
+  .yeti-diagram[data-host="vscode"] .layout-menu,
+  .yeti-diagram[data-host="vscode"] .notation-menu {
+        display: none !important;
+      }
+
   /* Only chart settings belong in the viewer. Dialect, generation, counts,
      metrics, status, zoom and export live in VS Code commands. */
   .yeti-diagram .tools,

@@ -131,4 +131,67 @@ describe("renderSvg", () => {
     expect(transforms[1]).toContain("rotate(180)");
     expect(transforms[0]).toContain("scale(0.62)");
   });
+
+  it("uses the same glyph scale on elbow routes", () => {
+    const linked: Diagram = {
+      boxes: [
+        {
+          id: 0,
+          name: "left",
+          fields: [{ name: "id", type: "int", pk: true, fk: false, required: true, unique: false }],
+          w: 260,
+          h: 100,
+          x: 100,
+          y: 100,
+          depth: 0,
+          role: 0,
+        },
+        {
+          id: 1,
+          name: "right",
+          fields: [{ name: "id", type: "int", pk: true, fk: false, required: true, unique: false }],
+          w: 260,
+          h: 100,
+          x: 500,
+          y: 300,
+          depth: 1,
+          role: 1,
+        },
+      ],
+      paths: [
+        [
+          { x: 230, y: 198 },
+          { x: 242, y: 198 },
+          { x: 242, y: 300 },
+          { x: 370, y: 300 },
+        ],
+      ],
+      links: [
+        {
+          a: { id: 0, fields: ["id"], many: true, relation: "0..*" },
+          b: { id: 1, fields: ["id"], many: false, relation: "1" },
+        },
+      ],
+      algorithm: "hierarchical",
+      spacing: 80,
+      orientation: "horizontal",
+      left: 0,
+      top: 0,
+      width: 500,
+      height: 200,
+      overlaps: 0,
+      crossings: 0,
+      intersections: [],
+    };
+
+    const svg = renderSvg(linked);
+    const transforms = Array.from(
+      svg.matchAll(/class="cardinality"[^>]*transform="([^"]+)"/g)
+    ).map((match) => match[1]!);
+
+    expect(transforms).toHaveLength(2);
+    for (const transform of transforms) {
+      expect(transform).toContain("scale(0.62)");
+    }
+  });
 });

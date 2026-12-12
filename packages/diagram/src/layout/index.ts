@@ -2,6 +2,7 @@ export * from "./model";
 export * from "./adapter";
 export * from "./layout";
 export * from "./route";
+export * from "./compare";
 export * from "./measure";
 export * from "./symbols";
 export * from "./svg";

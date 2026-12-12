@@ -82,6 +82,12 @@ export async function activate(
 
     diagram,
     vscode.commands.registerCommand("yeti.openDiagram", () => diagram.open()),
+    vscode.commands.registerCommand("yeti.selectDiagramLayout", () =>
+      diagram.pickLayout()
+    ),
+    vscode.commands.registerCommand("yeti.selectDiagramSymbols", () =>
+      diagram.pickSymbols()
+    ),
 
     vscode.commands.registerCommand("yeti.exportDiagram", async () => {
       const tracked = await diagram.export();
