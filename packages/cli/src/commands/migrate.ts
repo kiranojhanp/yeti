@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { formatAst } from "@yeti-org/format";
 import {
   analyzeRelations,
@@ -18,6 +19,7 @@ import type {
   RelationInfo,
   YetiError,
 } from "@yeti-org/parse";
+import { EXIT, formatDiagnostic, formatReadError } from "../errors";
 
 export type MigrationSkipReason =
   | "through-unsupported"
@@ -47,6 +49,91 @@ export interface MigrationResult {
   migrated: number;
   skipped: MigrationSkip[];
   errors: YetiError[];
+}
+
+export interface MigrateOptions {
+  write?: boolean;
+  outFile?: string;
+  json?: boolean;
+}
+
+export function runMigrate(
+  file: string,
+  options: MigrateOptions = {}
+): number {
+  if (options.write && options.outFile) {
+    process.stderr.write("Cannot use --write with --out-file\n");
+    return EXIT.USAGE;
+  }
+
+  let source: string;
+
+  try {
+    source = readFileSync(file, "utf8");
+  } catch (error) {
+    process.stderr.write(`${formatReadError(file, error)}\n`);
+    return EXIT.USAGE;
+  }
+
+  const result = migrateSource(source);
+
+  if (!result.ok) {
+    if (options.json) {
+      process.stdout.write(
+        JSON.stringify({ ok: false, errors: result.errors }, null, 2) + "\n"
+      );
+    } else {
+      for (const error of result.errors) {
+        process.stderr.write(formatDiagnostic(file, error) + "\n");
+      }
+    }
+    return EXIT.FINDINGS;
+  }
+
+  if (options.json) {
+    process.stdout.write(
+      JSON.stringify(
+        {
+          ok: true,
+          code: result.code,
+          changed: result.changed,
+          migrated: result.migrated,
+          skipped: result.skipped,
+          errors: [],
+        },
+        null,
+        2
+      ) + "\n"
+    );
+    return EXIT.OK;
+  }
+
+  for (const skip of result.skipped) {
+    process.stderr.write(
+      formatDiagnostic(file, {
+        message: skip.message,
+        loc: skip.loc,
+        severity: "warning",
+        code: skip.reason,
+      }) + "\n"
+    );
+  }
+
+  if (options.write) {
+    if (result.changed) writeFileSync(file, result.code, "utf8");
+    process.stdout.write(
+      `${file}: migrated ${result.migrated}, skipped ${result.skipped.length}\n`
+    );
+    return EXIT.OK;
+  }
+
+  if (options.outFile) {
+    writeFileSync(options.outFile, result.code, "utf8");
+    return EXIT.OK;
+  }
+
+  process.stdout.write(result.code);
+  return EXIT.OK;
 }
 
 const IMPORT_PATTERN =

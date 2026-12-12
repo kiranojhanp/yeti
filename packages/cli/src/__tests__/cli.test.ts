@@ -236,6 +236,82 @@ describe("yeti types", () => {
   });
 });
 
+describe("yeti migrate refs", () => {
+  const legacySchema = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+`;
+
+  function writeLegacy(name: string, source: string): string {
+    const file = join(dir, name);
+    writeFileSync(file, source);
+    return file;
+  }
+
+  it("prints migrated source", () => {
+    const file = writeLegacy("migrate-print.yeti", legacySchema);
+    const result = run(["migrate", "refs", file]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("ref posts.author_id > users.id");
+    expect(result.stdout).not.toContain("@fk");
+  });
+
+  it("rewrites the input with --write", () => {
+    const file = writeLegacy("migrate-write.yeti", legacySchema);
+    const result = run(["migrate", "refs", file, "--write"]);
+
+    expect(result.status).toBe(0);
+    const source = readFileSync(file, "utf8");
+    expect(source).toContain("ref posts.author_id > users.id");
+    expect(source).not.toContain("@fk");
+  });
+
+  it("writes to -o without touching the input", () => {
+    const file = writeLegacy("migrate-out.yeti", legacySchema);
+    const out = join(dir, "migrate-out-result.yeti");
+    const result = run(["migrate", "refs", file, "-o", out]);
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(out, "utf8")).toContain(
+      "ref posts.author_id > users.id"
+    );
+    expect(readFileSync(file, "utf8")).toContain("@fk");
+  });
+
+  it("reports skipped declarations in JSON", () => {
+    const file = writeLegacy(
+      "migrate-skip.yeti",
+      `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author: users
+`
+    );
+    const result = run(["migrate", "refs", file, "--json"]);
+    const payload = JSON.parse(result.stdout);
+
+    expect(result.status).toBe(0);
+    expect(payload.migrated).toBe(0);
+    expect(payload.skipped[0].reason).toBe("logical-only");
+  });
+
+  it("returns exit code 3 for parse errors", () => {
+    const file = writeLegacy("migrate-bad.yeti", "namespace app:\n  entity");
+    const result = run(["migrate", "refs", file, "--json"]);
+    const payload = JSON.parse(result.stdout);
+
+    expect(result.status).toBe(3);
+    expect(payload.ok).toBe(false);
+    expect(payload.errors.length).toBeGreaterThan(0);
+  });
+});
+
 describe("plugins", () => {
   const pluginDir = mkdtempSync(join(tmpdir(), "yeti-cli-plugins-"));
 

@@ -126,6 +126,26 @@ program
     }
   );
 
+const migrate = program
+  .command("migrate")
+  .description("Migrate a .yeti schema");
+
+migrate
+  .command("refs <file>")
+  .description("Rewrite legacy relationship syntax as top-level refs")
+  .option("--write", "write the migrated file in place")
+  .option("-o, --out-file <path>", "write the migrated output to a file")
+  .option("--json", "emit JSON")
+  .action(
+    async (
+      file: string,
+      options: { write?: boolean; outFile?: string; json?: boolean }
+    ) => {
+      const { runMigrate } = await import("./commands/migrate");
+      process.exitCode = runMigrate(file, options);
+    }
+  );
+
 program
   .command("pull")
   .description("Introspect a database into a .yeti schema")
