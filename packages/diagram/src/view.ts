@@ -8,7 +8,11 @@ import type {
 import { createIcon, type DiagramIcon } from "./icons";
 import { toLayoutSchema } from "./layout/adapter";
 import { placementKey, samePlacement, type PlacementKey } from "./layout/cache";
-import { layout, type Diagram as EngineDiagram } from "./layout/layout";
+import {
+  compareLayouts,
+  layout,
+  type Diagram as EngineDiagram,
+} from "./layout/layout";
 import { measure } from "./layout/measure";
 import { layoutModeToPlacement } from "./layout/modes";
 import type { Box, LayoutSchema } from "./layout/model";
@@ -72,6 +76,7 @@ interface State {
   diagram: EngineDiagram | null;
   placementKey: PlacementKey | null;
   pendingPlacement: boolean;
+  showCrossings: boolean;
   uiScale: number;
   fontSizeOverride: number;
   editorFontSize: number;
@@ -153,6 +158,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     diagram: null,
     placementKey: null,
     pendingPlacement: false,
+    showCrossings: false,
     uiScale: 1,
     fontSizeOverride: 0,
     editorFontSize: 0,
@@ -174,8 +180,14 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const empty = byId("empty") as HTMLElement;
   const emptyHint = byId("emptyHint") as HTMLElement;
   const meta = byId("meta") as HTMLElement;
+  const metrics = byId("metrics") as HTMLElement;
+  const crossingToggle = byId("crossingToggle") as HTMLButtonElement;
   const problems = byId("problems") as HTMLButtonElement;
   const status = byId("status") as HTMLElement;
+  const compareDialog = byId("compareDialog") as HTMLDialogElement;
+  const compareGrid = byId("compareGrid") as HTMLElement;
+  const compareNote = byId("compareNote") as HTMLElement;
+  const compareClose = byId("compareClose") as HTMLButtonElement;
   const zoomLabel = byId("zoom") as HTMLElement;
   const generate = byId("generate") as HTMLButtonElement;
   const dialectSelect = byId("dialect") as HTMLSelectElement;
@@ -330,6 +342,13 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   }
 
   layoutMenu
+    .querySelector<HTMLButtonElement>('[data-action="compare"]')
+    ?.addEventListener("click", () => {
+      setLayoutMenuOpen(false);
+      openCompare();
+    });
+
+  layoutMenu
     .querySelector<HTMLButtonElement>('[data-action="reset"]')
     ?.addEventListener("click", () => {
       setLayoutMenuOpen(false);
@@ -386,6 +405,16 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
   problems.addEventListener("click", () => {
     postMessage({ type: "showProblems" });
+  });
+
+  crossingToggle.addEventListener("click", () => {
+    state.showCrossings = !state.showCrossings;
+    renderMetrics();
+  });
+
+  compareClose.addEventListener("click", () => compareDialog.close());
+  compareDialog.addEventListener("click", (event) => {
+    if (event.target === compareDialog) compareDialog.close();
   });
 
   zoomIn.addEventListener("click", () => zoomBy(1.2));
@@ -742,6 +771,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       meta.textContent = "—";
       problems.hidden = true;
       generate.disabled = true;
+      state.diagram = null;
+      renderMetrics();
       return;
     }
 
@@ -756,6 +787,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       meta.textContent = "0 entities";
       problems.hidden = data.errorCount === 0;
       problems.textContent = problemLabel(data.errorCount);
+      state.diagram = null;
+      renderMetrics();
       return;
     }
 
@@ -831,6 +864,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     renderNodes();
     renderEdges();
     updateWorldSize();
+    renderMetrics();
 
     const entityCount = data.nodes.filter(
       (node) => node.kind === "entity"
@@ -1255,6 +1289,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           reroute(true);
           updateWorldSize();
           renderEdges();
+          renderMetrics();
           applyActiveClasses();
         }
         if (element.dataset.moved === "true") {
@@ -1276,6 +1311,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       reroute(false);
       updateWorldSize();
       renderEdges();
+      renderMetrics();
       applyActiveClasses();
     });
   }
@@ -1475,6 +1511,188 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         !query || Boolean(matches.get(edge.from) || matches.get(edge.to));
       element.classList.toggle("is-filtered", !match);
     }
+  }
+
+  function renderMetrics(): void {
+    const diagram = state.diagram;
+    if (!diagram) {
+      metrics.textContent = "—";
+      crossingToggle.hidden = true;
+      renderCrossings();
+      return;
+    }
+
+    metrics.textContent = `${diagram.crossings} crossings · ${diagram.overlaps} overlaps · ${diagram.width} × ${diagram.height}`;
+    crossingToggle.hidden = diagram.crossings === 0;
+    crossingToggle.setAttribute(
+      "aria-pressed",
+      String(state.showCrossings)
+    );
+    renderCrossings();
+  }
+
+  function renderCrossings(): void {
+    edgesEl.querySelector("#yeti-crossingMarks")?.remove();
+    if (!state.showCrossings || !state.diagram) return;
+
+    const group = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "g"
+    );
+    group.id = "yeti-crossingMarks";
+    group.setAttribute("pointer-events", "none");
+
+    for (const point of state.diagram.intersections) {
+      const circle = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "circle"
+      );
+      circle.setAttribute("cx", String(point.x));
+      circle.setAttribute("cy", String(point.y));
+      circle.setAttribute("r", "7.5");
+      circle.setAttribute("fill", "#ffb396");
+      circle.setAttribute("fill-opacity", "0.5");
+      circle.setAttribute("stroke", "#d74b34");
+      circle.setAttribute("stroke-width", "2.4");
+      group.append(circle);
+    }
+    edgesEl.append(group);
+  }
+
+  function miniature(diagram: EngineDiagram): string {
+    const pad = 40;
+    const paths = diagram.paths
+      .map(
+        (path) =>
+          `<polyline points="${path
+            .map((point) => `${point.x},${point.y}`)
+            .join(" ")}" fill="none" stroke="#569fdc" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`
+      )
+      .join("");
+    const boxes = diagram.boxes
+      .map(
+        (box) =>
+          `<rect x="${box.x - box.w / 2}" y="${box.y - box.h / 2}" width="${box.w}" height="${box.h}" rx="4" fill="#e7edf1"/>`
+      )
+      .join("");
+    return `<svg viewBox="${diagram.left - pad} ${diagram.top - pad} ${diagram.width + pad * 2} ${diagram.height + pad * 2}" aria-hidden="true">${paths}${boxes}</svg>`;
+  }
+
+  function metricCells(
+    values: number[],
+    format: (value: number) => string
+  ): string {
+    const min = Math.min(...values);
+    const tied = min === Math.max(...values);
+    return values
+      .map(
+        (value) =>
+          `<div class="cell${!tied && value === min ? " is-best" : ""}">${format(value)}</div>`
+      )
+      .join("");
+  }
+
+  const ALGORITHM_LABELS: Record<EngineDiagram["algorithm"], string> = {
+    hierarchical: "Hierarchical",
+    radial: "Radial",
+    "force-directed": "Force-directed",
+  };
+
+  function openCompare(): void {
+    if (!state.schema) return;
+    if ((state.data?.nodes.length ?? 0) > 250) {
+      flash("Compare is limited to 250 tables");
+      return;
+    }
+
+    const placement = layoutModeToPlacement(state.layout);
+    const orientation = placement?.orientation ?? "horizontal";
+    const diagrams = compareLayouts(state.schema, {
+      spacing: state.spacing * state.uiScale,
+      orientation,
+    });
+
+    compareNote.textContent = `${state.data?.fileName ?? "Schema"} · ${state.data?.nodes.length ?? 0} tables · ${state.spacing} px spacing`;
+    compareGrid.innerHTML =
+      `<div class="cell row-title"></div>` +
+      diagrams
+        .map(
+          (diagram) =>
+            `<div class="cell head">${ALGORITHM_LABELS[diagram.algorithm]}</div>`
+        )
+        .join("") +
+      `<div class="cell row-title">Preview</div>` +
+      diagrams
+        .map(
+          (diagram, index) =>
+            `<button type="button" class="preview" data-compare-apply="${index}" aria-label="Use ${ALGORITHM_LABELS[diagram.algorithm]} layout">${miniature(diagram)}</button>`
+        )
+        .join("") +
+      `<div class="cell row-title">Edge crossings</div>` +
+      metricCells(
+        diagrams.map((diagram) => diagram.crossings),
+        (value) => String(value)
+      ) +
+      `<div class="cell row-title">Node overlaps</div>` +
+      metricCells(
+        diagrams.map((diagram) => diagram.overlaps),
+        (value) => String(value)
+      ) +
+      `<div class="cell row-title">Dimensions</div>` +
+      diagrams
+        .map(
+          (diagram) =>
+            `<div class="cell">${diagram.width} × ${diagram.height}</div>`
+        )
+        .join("") +
+      `<div class="cell row-title">Area (px²)</div>` +
+      metricCells(
+        diagrams.map((diagram) => diagram.width * diagram.height),
+        (value) => value.toLocaleString("en-US")
+      ) +
+      `<div class="cell row-title"></div>` +
+      diagrams
+        .map(
+          (_, index) =>
+            `<button type="button" class="apply" data-compare-apply="${index}">Use layout</button>`
+        )
+        .join("");
+
+    for (const button of compareGrid.querySelectorAll<HTMLButtonElement>(
+      "[data-compare-apply]"
+    )) {
+      button.addEventListener("click", () => {
+        const index = Number(button.dataset.compareApply);
+        const diagram = diagrams[index];
+        if (diagram) applyCompare(diagram, orientation);
+      });
+    }
+
+    compareDialog.showModal();
+  }
+
+  function applyCompare(
+    diagram: EngineDiagram,
+    orientation: "horizontal" | "vertical"
+  ): void {
+    const mode: DiagramLayout =
+      diagram.algorithm === "radial"
+        ? "snowflake"
+        : diagram.algorithm === "force-directed"
+          ? "force-directed"
+          : orientation === "vertical"
+            ? "vertical"
+            : "horizontal";
+
+    compareDialog.close();
+    state.layout = mode;
+    state.pendingPlacement = true;
+    state.placementKey = null;
+    state.positions = {};
+    updateToolbarLabels();
+    updateLayoutMenu();
+    postMessage({ type: "setLayout", layout: mode, positions: {} });
+    void render();
   }
 
   function toggleCollapse(node: DiagramNode): void {

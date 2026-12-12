@@ -46,7 +46,9 @@ export function diagramMarkup(): string {
 
     <footer class="foot">
       <span id="yeti-meta">&mdash;</span>
+      <span id="yeti-metrics">&mdash;</span>
       <button class="quiet problems" id="yeti-problems" type="button" hidden>0 problems</button>
+      <button class="quiet icon-label" id="yeti-crossingToggle" type="button" hidden aria-pressed="false" title="Highlight edge crossings"><span data-icon="eye"></span>Crossings</button>
       <span class="status" id="yeti-status" role="status" aria-live="polite"></span>
       <span class="spacer"></span>
       <button class="quiet" id="yeti-zoom-out" type="button" aria-label="Zoom out"><span data-icon="minus"></span></button>
@@ -63,8 +65,19 @@ export function diagramMarkup(): string {
       <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="horizontal"><span class="layout-option-icon" data-icon="columns"></span>Horizontal</button>
       <button class="layout-option" type="button" role="menuitemradio" aria-checked="false" data-layout="manual"><span class="layout-option-icon" data-icon="hand"></span>Manual</button>
       <div class="layout-sep" role="separator"></div>
+      <button class="layout-option" type="button" role="menuitem" data-action="compare"><span class="layout-option-icon" data-icon="columns"></span>Compare layouts…</button>
       <button class="layout-option" type="button" role="menuitem" data-action="reset"><span class="layout-option-icon" data-icon="arrowsClockwise"></span>Re-arrange cards</button>
     </div>
+
+    <dialog class="compare-dialog" id="yeti-compareDialog" aria-labelledby="yeti-compareTitle">
+      <div class="compare-head">
+        <h2 id="yeti-compareTitle">Compare layouts</h2>
+        <button class="quiet" id="yeti-compareClose" type="button">Close</button>
+      </div>
+      <p class="compare-note" id="yeti-compareNote"></p>
+      <div class="compare-grid" id="yeti-compareGrid"></div>
+      <p class="compare-footnote">Green marks the lowest count or area when the layouts differ. Dimensions are diagram pixels at 100% zoom.</p>
+    </dialog>
 
     <div class="color-popover" id="yeti-colorPicker" role="dialog" aria-label="Table color" hidden>
       <p class="layout-title">TABLE COLOR</p>

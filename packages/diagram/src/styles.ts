@@ -766,6 +766,92 @@ export const DIAGRAM_STYLES = `
   .yeti-diagram .problems {
         color: var(--vscode-errorForeground, var(--fg));
       }
+
+  .yeti-diagram #yeti-metrics {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+  .yeti-diagram .compare-dialog {
+        width: min(920px, 92vw);
+        max-height: 86vh;
+        overflow: auto;
+        padding: calc(16px * var(--ui-scale));
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--fg);
+      }
+
+  .yeti-diagram .compare-dialog::backdrop {
+        background: rgba(0, 0, 0, 0.45);
+      }
+
+  .yeti-diagram .compare-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+  .yeti-diagram .compare-head h2 {
+        margin: 0;
+        font-size: calc(15px * var(--ui-scale));
+      }
+
+  .yeti-diagram .compare-note,
+  .yeti-diagram .compare-footnote {
+        color: var(--muted);
+        font-size: calc(11px * var(--ui-scale));
+      }
+
+  .yeti-diagram .compare-grid {
+        display: grid;
+        grid-template-columns: 118px repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        align-items: stretch;
+        margin: 10px 0;
+      }
+
+  .yeti-diagram .compare-grid .cell {
+        padding: 6px;
+        border: 1px solid var(--line);
+        font-size: calc(11px * var(--ui-scale));
+      }
+
+  .yeti-diagram .compare-grid .row-title {
+        color: var(--muted);
+      }
+
+  .yeti-diagram .compare-grid .is-best {
+        color: var(--vscode-charts-green, #4ec9b0);
+        font-weight: 600;
+      }
+
+  .yeti-diagram .compare-grid .preview {
+        height: 120px;
+        padding: 4px;
+        border: 1px solid var(--line);
+        background: var(--node-bg);
+        cursor: pointer;
+      }
+
+  .yeti-diagram .compare-grid .preview svg {
+        width: 100%;
+        height: 100%;
+      }
+
+  .yeti-diagram .compare-grid .apply {
+        padding: 6px;
+        border: 1px solid var(--fg);
+        background: var(--fg);
+        color: var(--bg);
+        cursor: pointer;
+      }
+
+  .yeti-diagram .compare-grid .head {
+        font-weight: 600;
+        text-align: center;
+      }
 `;
 
 export function injectDiagramStyles(doc: Document): void {
