@@ -57,6 +57,12 @@
         "title": "Select SQL Dialect",
         "category": "Yeti",
         "icon": "$(gear)"
+      },
+      {
+        "command": "yeti.exportDiagram",
+        "title": "Export Diagram as SVG",
+        "category": "Yeti",
+        "icon": "$(export)"
       }
     ],
     "configuration": {
@@ -92,22 +98,60 @@
             "snowflake",
             "vertical",
             "horizontal",
+            "force-directed",
             "manual"
           ],
           "enumItemLabels": [
             "Snowflake",
             "Vertical",
             "Horizontal",
+            "Force-directed",
             "Manual"
           ],
           "enumDescriptions": [
-            "Spread related tables around the canvas in a Snowflake-style layout.",
+            "Spread related tables around the canvas in a radial Snowflake-style layout.",
             "Stack parent tables above the tables they reference.",
             "Place parent tables to the left of the tables they reference.",
+            "Balance springs along relationships against repulsion between tables.",
             "Keep cards where you drag them and arrange new cards at the bottom."
           ],
           "default": "snowflake",
           "description": "Automatic layout for the Yeti diagram. Manual keeps your dragged positions. Workspace settings override user settings."
+        },
+        "yeti.diagram.spacing": {
+          "type": "number",
+          "default": 80,
+          "minimum": 24,
+          "maximum": 200,
+          "description": "Target gap between diagram tables in pixels. Applies to automatic layouts; Manual ignores it."
+        },
+        "yeti.diagram.notation": {
+          "type": "string",
+          "enum": [
+            "crows-foot",
+            "numeric"
+          ],
+          "enumItemLabels": [
+            "Crow’s Foot",
+            "Numeric"
+          ],
+          "default": "crows-foot",
+          "description": "Relationship symbol style in the Yeti diagram and exported SVGs."
+        },
+        "yeti.diagram.symbols": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always",
+            "hidden"
+          ],
+          "enumItemLabels": [
+            "On demand",
+            "Always",
+            "Hidden"
+          ],
+          "default": "auto",
+          "description": "When relationship symbols appear. On demand shows them for hovered or selected links; exports include all symbols."
         }
       }
     },
@@ -151,6 +195,11 @@
           "when": "resourceLangId == yeti"
         },
         {
+          "command": "yeti.exportDiagram",
+          "group": "navigation@2",
+          "when": "resourceLangId == yeti"
+        },
+        {
           "command": "yeti.regenerateSql",
           "group": "navigation@1",
           "when": "resourceScheme == yeti-sql"
@@ -165,6 +214,11 @@
         {
           "command": "yeti.openDiagram",
           "group": "yeti@1",
+          "when": "resourceLangId == yeti"
+        },
+        {
+          "command": "yeti.exportDiagram",
+          "group": "yeti@2",
           "when": "resourceLangId == yeti"
         },
         {
@@ -190,6 +244,10 @@
         },
         {
           "command": "yeti.generateSql",
+          "when": "editorLangId == yeti"
+        },
+        {
+          "command": "yeti.exportDiagram",
           "when": "editorLangId == yeti"
         },
         {
@@ -219,7 +277,8 @@
     "onCommand:yeti.generateSql",
     "onCommand:yeti.regenerateSql",
     "onCommand:yeti.saveGeneratedSql",
-    "onCommand:yeti.selectDialect"
+    "onCommand:yeti.selectDialect",
+    "onCommand:yeti.exportDiagram"
   ],
   "dependencies": {
     "@yeti-org/diagram": "workspace:*",

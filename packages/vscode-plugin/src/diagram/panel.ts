@@ -12,11 +12,19 @@ import { isDialect, type Dialect } from "../dialects";
 import { generateForDocument } from "../generate-action";
 import { buildDiagramData } from "@yeti-org/diagram/data";
 import type { DiagramLayout } from "@yeti-org/diagram";
+import type { Notation, SymbolsMode } from "@yeti-org/diagram/layout";
 import { getDiagramHtml } from "./html";
+import {
+  collapsedKey as collapsedStateKey,
+  colorsKey as colorsStateKey,
+  isNotation,
+  isSymbolsMode,
+  needsPositionMigration,
+  positionsKey as positionsStateKey,
+  STATE_VERSION,
+  stateVersionKey,
+} from "./state";
 
-const POSITIONS_KEY = "yeti.diagram.positions";
-const COLLAPSED_KEY = "yeti.diagram.collapsed";
-const COLORS_KEY = "yeti.diagram.colors";
 const UPDATE_DELAY_MS = 250;
 
 interface Position {
@@ -73,7 +81,8 @@ export class DiagramPanel implements vscode.Disposable {
     event: vscode.ConfigurationChangeEvent
   ): Promise<void> {
     if (
-      event.affectsConfiguration("yeti.diagram.layout") &&
+      (event.affectsConfiguration("yeti.diagram.layout") ||
+        event.affectsConfiguration("yeti.diagram.spacing")) &&
       this.layout() !== "manual" &&
       this.schemaUri
     ) {
@@ -158,8 +167,22 @@ export class DiagramPanel implements vscode.Disposable {
     }, UPDATE_DELAY_MS);
   }
 
+  private async migrateState(): Promise<void> {
+    if (!this.schemaUri) return;
+    const key = stateVersionKey(this.schemaUri.toString());
+    const stored = this.context.workspaceState.get<number>(key);
+    if (!needsPositionMigration(stored)) return;
+
+    await this.context.workspaceState.update(
+      this.positionsKey(this.schemaUri),
+      undefined
+    );
+    await this.context.workspaceState.update(key, STATE_VERSION);
+  }
+
   private async update(): Promise<void> {
     if (!this.panel) return;
+    await this.migrateState();
 
     if (!this.schemaUri) {
       this.post({
@@ -174,6 +197,9 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         colors: this.colors(),
+        spacing: this.spacing(),
+        notation: this.notation(),
+        symbols: this.symbols(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -197,6 +223,9 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         colors: this.colors(),
+        spacing: this.spacing(),
+        notation: this.notation(),
+        symbols: this.symbols(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -217,6 +246,9 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         colors: this.colors(),
+        spacing: this.spacing(),
+        notation: this.notation(),
+        symbols: this.symbols(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -263,6 +295,9 @@ export class DiagramPanel implements vscode.Disposable {
       positions: this.positions(),
       collapsed: this.collapsed(),
       colors: this.colors(),
+      spacing: this.spacing(),
+      notation: this.notation(),
+      symbols: this.symbols(),
       layout: this.layout(),
       fontSize: this.fontSize(),
       editorFontSize: this.editorFontSize(),
@@ -283,6 +318,7 @@ export class DiagramPanel implements vscode.Disposable {
         return "snowflake";
       case "vertical":
       case "horizontal":
+      case "force-directed":
       case "snowflake":
       case "manual":
         return value;
@@ -303,6 +339,29 @@ export class DiagramPanel implements vscode.Disposable {
       .get<number>("fontSize", 14);
   }
 
+  private spacing(): number {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<number>("diagram.spacing", 80);
+    return Number.isFinite(value)
+      ? Math.min(200, Math.max(24, value))
+      : 80;
+  }
+
+  private notation(): Notation {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<string>("diagram.notation", "crows-foot");
+    return isNotation(value) ? value : "crows-foot";
+  }
+
+  private symbols(): SymbolsMode {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<string>("diagram.symbols", "auto");
+    return isSymbolsMode(value) ? value : "auto";
+  }
+
   private positions(): Positions {
     if (!this.schemaUri) return {};
     return (
@@ -313,7 +372,7 @@ export class DiagramPanel implements vscode.Disposable {
   }
 
   private positionsKey(uri: vscode.Uri): string {
-    return `${POSITIONS_KEY}.${uri.toString()}`;
+    return positionsStateKey(uri.toString());
   }
 
   private collapsed(): string[] {
@@ -326,7 +385,7 @@ export class DiagramPanel implements vscode.Disposable {
   }
 
   private collapsedKey(uri: vscode.Uri): string {
-    return `${COLLAPSED_KEY}.${uri.toString()}`;
+    return collapsedStateKey(uri.toString());
   }
 
   private colors(): Record<string, string> {
@@ -339,7 +398,7 @@ export class DiagramPanel implements vscode.Disposable {
   }
 
   private colorsKey(uri: vscode.Uri): string {
-    return `${COLORS_KEY}.${uri.toString()}`;
+    return colorsStateKey(uri.toString());
   }
 
   private async handleMessage(message: unknown): Promise<void> {
@@ -371,6 +430,34 @@ export class DiagramPanel implements vscode.Disposable {
             data.layout,
             isPositions(data.positions) ? data.positions : undefined
           );
+          break;
+
+        case "setSpacing": {
+          if (typeof data.spacing !== "number" || !Number.isFinite(data.spacing)) {
+            return;
+          }
+          const spacing = Math.min(200, Math.max(24, data.spacing));
+          await this.updateSetting("diagram.spacing", spacing);
+          if (this.schemaUri && this.layout() !== "manual") {
+            await this.context.workspaceState.update(
+              this.positionsKey(this.schemaUri),
+              undefined
+            );
+          }
+          await this.update();
+          break;
+        }
+
+        case "setNotation":
+          if (!isNotation(data.notation)) return;
+          await this.updateSetting("diagram.notation", data.notation);
+          await this.update();
+          break;
+
+        case "setSymbols":
+          if (!isSymbolsMode(data.symbols)) return;
+          await this.updateSetting("diagram.symbols", data.symbols);
+          await this.update();
           break;
 
         case "savePositions":
@@ -430,6 +517,15 @@ export class DiagramPanel implements vscode.Disposable {
         message: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  private async updateSetting(key: string, value: unknown): Promise<void> {
+    const target = vscode.workspace.workspaceFolders?.length
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+    await vscode.workspace
+      .getConfiguration("yeti")
+      .update(key, value, target);
   }
 
   private async setLayout(
@@ -549,6 +645,7 @@ function isLayout(value: unknown): value is DiagramLayout {
     value === "snowflake" ||
     value === "vertical" ||
     value === "horizontal" ||
+    value === "force-directed" ||
     value === "manual"
   );
 }

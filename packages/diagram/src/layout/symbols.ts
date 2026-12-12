@@ -18,7 +18,7 @@ export function crowFootSymbol(
   color = "currentColor",
   background = "#ffffff"
 ): string {
-  if (!Object.hasOwn(CARDINALITY_LABELS, cardinality)) {
+  if (!Object.prototype.hasOwnProperty.call(CARDINALITY_LABELS, cardinality)) {
     throw Error("Unknown cardinality.");
   }
 

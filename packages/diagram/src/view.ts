@@ -1750,8 +1750,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     }
 
     for (const element of nodeEls.values()) {
-      for (const field of element.querySelectorAll<HTMLElement>(
-        ".field.is-traced"
+      for (const field of Array.from(
+        element.querySelectorAll<HTMLElement>(".field.is-traced")
       )) {
         field.classList.remove("is-traced");
       }
@@ -1766,7 +1766,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       const element = nodeEls.get(nodeId);
       if (!element) continue;
       const wanted = new Set(names);
-      for (const field of element.querySelectorAll<HTMLElement>(".field")) {
+      for (const field of Array.from(
+        element.querySelectorAll<HTMLElement>(".field")
+      )) {
         if (wanted.has(field.dataset.field ?? "")) {
           field.classList.add("is-traced");
         }
@@ -1838,15 +1840,15 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           .join("");
     }
 
-    for (const button of inspectorBody.querySelectorAll<HTMLElement>(
-      "[data-inspect-edge]"
+    for (const button of Array.from(
+      inspectorBody.querySelectorAll<HTMLElement>("[data-inspect-edge]")
     )) {
       button.addEventListener("click", () =>
         setSelectedEdge(button.dataset.inspectEdge ?? null)
       );
     }
-    for (const button of inspectorBody.querySelectorAll<HTMLElement>(
-      "[data-inspect-node]"
+    for (const button of Array.from(
+      inspectorBody.querySelectorAll<HTMLElement>("[data-inspect-node]")
     )) {
       button.addEventListener("click", () =>
         setSelectedNode(button.dataset.inspectNode ?? null)
@@ -2034,8 +2036,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         )
         .join("");
 
-    for (const button of compareGrid.querySelectorAll<HTMLButtonElement>(
-      "[data-compare-apply]"
+    for (const button of Array.from(
+      compareGrid.querySelectorAll<HTMLButtonElement>("[data-compare-apply]")
     )) {
       button.addEventListener("click", () => {
         const index = Number(button.dataset.compareApply);
