@@ -34,17 +34,16 @@ diagram.setData({
 });
 ```
 
-The viewer is only the canvas. It does not render a toolbar, footer, menus, or
-an inspector: layout, spacing, notation and export belong to the host. `setData`
-still accepts `positions`, `collapsed`, and `colors`; positions are used when
-present, collapsed cards render header-only, and colors override header fills.
-Clicking a table posts `{ type: "reveal", file, line, column }`.
-
 The UI infers the host font family and editor font size from the container's
 computed styles (`--vscode-*` variables when present) so it matches the VS Code
 webview or the surrounding web app. Pass `fontSize` in `setData` to override the
 inferred size, and `editorFontSize` as a fallback when the host does not expose
-the CSS variables. Call `diagram.destroy()` when the container is removed.
+the CSS variables.
+
+Pass `colors` (node id to CSS color) to restore per-table header colors. The UI
+posts `{ type: "saveColors", colors }` when a user picks a color. Call
+`diagram.destroy()` when the container is removed; the package disconnects its
+observers and removes its global listeners.
 
 ## Layout engine
 
@@ -72,13 +71,6 @@ const diagram = layout(schema, {
 const svg = renderSvg(diagram, {
   notation: "crows-foot", // or "numeric"
   symbols: "always", // or "auto", "hidden"
-});
-
-// The same cards and edges as an interactive SVG group for a pan/zoom canvas.
-const group = renderContent(diagram, {
-  notation: "crows-foot",
-  symbols: "auto",
-  interactive: true,
 });
 ```
 

@@ -63,36 +63,6 @@
         "title": "Export Diagram as SVG",
         "category": "Yeti",
         "icon": "$(export)"
-      },
-      {
-        "command": "yeti.diagram.layout",
-        "title": "Diagram Layout",
-        "category": "Yeti",
-        "icon": "$(layout)"
-      },
-      {
-        "command": "yeti.diagram.spacing",
-        "title": "Diagram Spacing",
-        "category": "Yeti",
-        "icon": "$(settings)"
-      },
-      {
-        "command": "yeti.diagram.notation",
-        "title": "Diagram Notation",
-        "category": "Yeti",
-        "icon": "$(symbol-relationship)"
-      },
-      {
-        "command": "yeti.diagram.symbols",
-        "title": "Diagram Symbols",
-        "category": "Yeti",
-        "icon": "$(eye)"
-      },
-      {
-        "command": "yeti.diagram.compare",
-        "title": "Compare Diagram Layouts",
-        "category": "Yeti",
-        "icon": "$(graph)"
       }
     ],
     "configuration": {
@@ -230,31 +200,6 @@
           "when": "resourceLangId == yeti"
         },
         {
-          "command": "yeti.diagram.layout",
-          "group": "yetiDiagram@1",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.spacing",
-          "group": "yetiDiagram@2",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.notation",
-          "group": "yetiDiagram@3",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.symbols",
-          "group": "yetiDiagram@4",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.compare",
-          "group": "yetiDiagram@5",
-          "when": "resourceLangId == yeti"
-        },
-        {
           "command": "yeti.regenerateSql",
           "group": "navigation@1",
           "when": "resourceScheme == yeti-sql"
@@ -274,31 +219,6 @@
         {
           "command": "yeti.exportDiagram",
           "group": "yeti@2",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.layout",
-          "group": "yetiDiagram@1",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.spacing",
-          "group": "yetiDiagram@2",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.notation",
-          "group": "yetiDiagram@3",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.symbols",
-          "group": "yetiDiagram@4",
-          "when": "resourceLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.compare",
-          "group": "yetiDiagram@5",
           "when": "resourceLangId == yeti"
         },
         {
@@ -331,26 +251,6 @@
           "when": "editorLangId == yeti"
         },
         {
-          "command": "yeti.diagram.layout",
-          "when": "editorLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.spacing",
-          "when": "editorLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.notation",
-          "when": "editorLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.symbols",
-          "when": "editorLangId == yeti"
-        },
-        {
-          "command": "yeti.diagram.compare",
-          "when": "editorLangId == yeti"
-        },
-        {
           "command": "yeti.regenerateSql",
           "when": "resourceScheme == yeti-sql"
         },
@@ -378,12 +278,7 @@
     "onCommand:yeti.regenerateSql",
     "onCommand:yeti.saveGeneratedSql",
     "onCommand:yeti.selectDialect",
-    "onCommand:yeti.exportDiagram",
-    "onCommand:yeti.diagram.layout",
-    "onCommand:yeti.diagram.spacing",
-    "onCommand:yeti.diagram.notation",
-    "onCommand:yeti.diagram.symbols",
-    "onCommand:yeti.diagram.compare"
+    "onCommand:yeti.exportDiagram"
   ],
   "dependencies": {
     "@yeti-org/diagram": "workspace:*",

@@ -5,12 +5,7 @@ import { exportDiagram } from "../export-diagram";
 import { generateForDocument } from "../generate-action";
 import { buildDiagramData } from "@yeti-org/diagram/data";
 import type { DiagramLayout } from "@yeti-org/diagram";
-import {
-  compareLayouts as compareDiagramLayouts,
-  toLayoutSchema,
-  type Notation,
-  type SymbolsMode,
-} from "@yeti-org/diagram/layout";
+import type { Notation, SymbolsMode } from "@yeti-org/diagram/layout";
 import { loadDiagramData } from "./data-source";
 import { getDiagramHtml } from "./html";
 import {
@@ -620,186 +615,13 @@ export class DiagramPanel implements vscode.Disposable {
     );
   }
 
-  private async currentDocument(): Promise<
-    vscode.TextDocument | undefined
-  > {
+  async export(): Promise<vscode.TextDocument | undefined> {
     if (!this.schemaUri) return undefined;
     try {
       return await vscode.workspace.openTextDocument(this.schemaUri);
     } catch {
       return undefined;
     }
-  }
-
-  async export(): Promise<vscode.TextDocument | undefined> {
-    return this.currentDocument();
-  }
-
-  async chooseLayout(): Promise<void> {
-    const options: Array<
-      vscode.QuickPickItem & { value: DiagramLayout }
-    > = [
-      {
-        label: "Snowflake",
-        description: "Radial rings around a central table",
-        value: "snowflake",
-      },
-      {
-        label: "Vertical",
-        description: "Parents above their dependents",
-        value: "vertical",
-      },
-      {
-        label: "Horizontal",
-        description: "Parents to the left of their dependents",
-        value: "horizontal",
-      },
-      {
-        label: "Force-directed",
-        description: "Springs along relationships, repulsion between tables",
-        value: "force-directed",
-      },
-    ];
-    const current = this.layout();
-    for (const option of options) {
-      if (option.value === current) option.description = `${option.description ?? ""} (current)`;
-    }
-    const picked = await vscode.window.showQuickPick(options, {
-      title: "Diagram layout",
-      placeHolder: "Choose a layout",
-    });
-    if (!picked) return;
-    await this.setLayout(picked.value, {});
-  }
-
-  async chooseSpacing(): Promise<void> {
-    const current = this.spacing();
-    const options = [40, 60, 80, 100, 120, 160, 200].map((value) => ({
-      label: `${value} px`,
-      description: value === current ? "current" : undefined,
-      value,
-    }));
-    const picked = await vscode.window.showQuickPick(options, {
-      title: "Diagram spacing",
-      placeHolder: "Target gap between tables",
-    });
-    if (!picked) return;
-    await this.updateSetting("diagram.spacing", picked.value);
-    if (this.schemaUri) {
-      await this.context.workspaceState.update(
-        this.positionsKey(this.schemaUri),
-        undefined
-      );
-    }
-    await this.update();
-  }
-
-  async chooseNotation(): Promise<void> {
-    const current = this.notation();
-    const picked = await vscode.window.showQuickPick(
-      [
-        {
-          label: "Crow’s Foot",
-          description:
-            current === "crows-foot" ? "current" : "Fork, bar and circle glyphs",
-          value: "crows-foot" as const,
-        },
-        {
-          label: "Numeric",
-          description:
-            current === "numeric" ? "current" : "1 or * at each endpoint",
-          value: "numeric" as const,
-        },
-      ],
-      {
-        title: "Relationship notation",
-        placeHolder: "Choose a symbol style",
-      }
-    );
-    if (!picked) return;
-    await this.updateSetting("diagram.notation", picked.value);
-    await this.update();
-  }
-
-  async chooseSymbols(): Promise<void> {
-    const current = this.symbols();
-    const picked = await vscode.window.showQuickPick(
-      [
-        {
-          label: "On demand",
-          description: current === "auto" ? "current" : "Hover a line to see its symbols",
-          value: "auto" as const,
-        },
-        {
-          label: "Always",
-          description: current === "always" ? "current" : "Show every relationship symbol",
-          value: "always" as const,
-        },
-        {
-          label: "Hidden",
-          description: current === "hidden" ? "current" : "Hide symbols in the diagram and exports",
-          value: "hidden" as const,
-        },
-      ],
-      {
-        title: "Relationship symbols",
-        placeHolder: "Choose when symbols appear",
-      }
-    );
-    if (!picked) return;
-    await this.updateSetting("diagram.symbols", picked.value);
-    await this.update();
-  }
-
-  async compareLayouts(): Promise<void> {
-    const document = await this.currentDocument();
-    if (!document) {
-      void vscode.window.showErrorMessage(
-        "Yeti: Open a Yeti schema or diagram first."
-      );
-      return;
-    }
-
-    const data = loadDiagramData(document);
-    if (data.nodes.length === 0) return;
-    const schema = toLayoutSchema(data, {
-      collapsed: new Set(this.collapsed()),
-      scale: 1,
-    });
-    const results = compareDiagramLayouts(schema, {
-      spacing: this.spacing(),
-    });
-    const labels: Record<string, string> = {
-      hierarchical: "Hierarchical",
-      radial: "Radial",
-      "force-directed": "Force-directed",
-    };
-    const current = this.layout();
-    const options = results.map((diagram) => {
-      const value: DiagramLayout =
-        diagram.algorithm === "radial"
-          ? "snowflake"
-          : diagram.algorithm === "force-directed"
-            ? "force-directed"
-            : diagram.orientation === "vertical"
-              ? "vertical"
-              : "horizontal";
-      return {
-        label: labels[diagram.algorithm] ?? diagram.algorithm,
-        description: `${diagram.crossings} crossings · ${diagram.overlaps} overlaps · ${diagram.width} × ${diagram.height}`,
-        detail:
-          value === current
-            ? "Current layout"
-            : "Press Enter to use this layout",
-        value,
-      };
-    });
-    const picked = await vscode.window.showQuickPick(options, {
-      title: "Compare diagram layouts",
-      placeHolder: "Choose a layout to apply",
-    });
-    if (!picked) return;
-    await this.setLayout(picked.value, {});
   }
 
   private post(message: unknown): void {
