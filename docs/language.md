@@ -743,6 +743,11 @@ ref employees.manager_id > employees.id [as: manager, inverse: reports]
 Top-level refs generate DDL, diff changes, and TypeScript/Zod relationship
 properties. They are the recommended relationship syntax.
 
+Run `yeti migrate refs <file>` to convert inline `@fk`, composite body `@fk`, and
+entity-typed relation fields in an existing schema. The command reports
+declarations it cannot migrate, such as `through:` relations and logical-only
+relations.
+
 ## Relation fields
 
 > **Deprecated:** prefer a top-level `ref`. Entity-typed relation fields remain
