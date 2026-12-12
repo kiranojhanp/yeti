@@ -4,13 +4,8 @@ import type { DiagramLayout } from "@yeti-org/diagram";
 import {
   layout,
   layoutModeToPlacement,
-  measure,
   renderSvg,
-  route,
   toLayoutSchema,
-  forest,
-  type Box,
-  type Diagram,
   type Notation,
   type SymbolsMode,
 } from "@yeti-org/diagram/layout";
@@ -20,7 +15,6 @@ import {
   colorsKey,
   isNotation,
   isSymbolsMode,
-  positionsKey,
   resolveStoredColor,
 } from "./diagram/state";
 
@@ -64,31 +58,6 @@ function readSymbols(): SymbolsMode {
   return isSymbolsMode(value) ? value : "auto";
 }
 
-function boxesFromPositions(
-  schema: ReturnType<typeof toLayoutSchema>,
-  data: ReturnType<typeof loadDiagramData>,
-  positions: Record<string, { x: number; y: number }>,
-  collapsed: ReadonlySet<string>
-): Box[] {
-  const boxes = data.nodes.map((node, id) => {
-    const table = schema.tables[id]!;
-    const position = positions[node.id] ?? { x: 0, y: 0 };
-    return {
-      ...table,
-      id,
-      x: position.x + table.w / 2,
-      y: position.y + table.h / 2,
-      w: table.w,
-      h: table.h,
-      depth: -1,
-      role: 0,
-      collapsed: collapsed.has(node.id),
-    };
-  });
-  forest(schema, boxes);
-  return boxes;
-}
-
 /** Render the current schema to a standalone SVG and ask where to save it. */
 export async function exportDiagram(
   context: vscode.ExtensionContext,
@@ -110,10 +79,6 @@ export async function exportDiagram(
   }
 
   const uri = document.uri.toString();
-  const positions =
-    context.workspaceState.get<Record<string, { x: number; y: number }>>(
-      positionsKey(uri)
-    ) ?? {};
   const collapsed = new Set(
     context.workspaceState.get<string[]>(collapsedKey(uri)) ?? []
   );
@@ -135,31 +100,14 @@ export async function exportDiagram(
   );
   const placement = layoutModeToPlacement(mode);
   const spacing = readSpacing();
-  const complete = data.nodes.every((node) => positions[node.id]);
-
-  let diagram: Diagram;
-  if (complete) {
-    const boxes = boxesFromPositions(schema, data, positions, collapsed);
-    const paths = route(boxes, schema.links, { full: true });
-    diagram = {
-      boxes,
-      paths,
-      links: schema.links,
-      algorithm: placement?.algorithm ?? "hierarchical",
-      spacing,
-      orientation: placement?.orientation ?? "horizontal",
-      ...measure(boxes, paths),
-    };
-  } else {
-    diagram = layout(schema, {
-      ...(placement ?? {
-        algorithm: "hierarchical" as const,
-        orientation: "horizontal" as const,
-      }),
-      spacing,
-      routing: "full",
-    });
-  }
+  const diagram = layout(schema, {
+    ...(placement ?? {
+      algorithm: "hierarchical" as const,
+      orientation: "horizontal" as const,
+    }),
+    spacing,
+    routing: "full",
+  });
 
   const svg = renderSvg(diagram, {
     notation: readNotation(),

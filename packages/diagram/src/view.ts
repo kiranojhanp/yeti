@@ -223,13 +223,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     const nextSpacing = payload.spacing ?? state.spacing;
     const spacingChanged = nextSpacing !== state.spacing;
 
-    const incoming = scalePositions(
-      payload.positions ?? {},
-      nextScale
-    );
-    if (Object.keys(incoming).length) {
-      state.positions = incoming;
-    } else if (fileChanged) {
+    // The viewer owns automatic placement. Persisted positions from the old
+    // draggable-card UI are intentionally ignored; only a font-scale change
+    // rescales the in-memory layout.
+    if (fileChanged) {
       state.positions = {};
     } else if (scaleChanged && Object.keys(state.positions).length) {
       state.positions = scalePositions(
