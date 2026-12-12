@@ -50,8 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@yeti-org/parse": "workspace:*",
-    "elkjs": "^0.12.2"
+    "@yeti-org/parse": "workspace:*"
   },
   "devDependencies": {
     "@yeti-org/typescript-config": "workspace:*",

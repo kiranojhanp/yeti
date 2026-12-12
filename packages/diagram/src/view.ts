@@ -6,6 +6,14 @@ import type {
   DiagramNode,
 } from "./data";
 import { createIcon, type DiagramIcon } from "./icons";
+import { toLayoutSchema } from "./layout/adapter";
+import { placementKey, samePlacement, type PlacementKey } from "./layout/cache";
+import { layout, type Diagram as EngineDiagram } from "./layout/layout";
+import { measure } from "./layout/measure";
+import { layoutModeToPlacement } from "./layout/modes";
+import type { Box, LayoutSchema } from "./layout/model";
+import { route } from "./layout/route";
+import type { Notation, SymbolsMode } from "./layout/symbols";
 import { diagramMarkup } from "./markup";
 import { injectDiagramStyles } from "./styles";
 import { applyTheme, resolveScale, type DiagramTheme } from "./theme";
@@ -27,6 +35,10 @@ export interface DiagramDataMessage {
   collapsed: string[];
   colors?: Record<string, string>;
   layout: DiagramLayout;
+  /** Target gap between cards in px. Defaults to 80. */
+  spacing?: number;
+  notation?: Notation;
+  symbols?: SymbolsMode;
   /** Fixed field font size in px. Omit or set to 0 to infer from the host. */
   fontSize?: number;
   /** Host editor font size, used when CSS variables are unavailable. */
@@ -49,6 +61,13 @@ interface State {
   renderedFile: string | null;
   hasRendered: boolean;
   layout: DiagramLayout;
+  spacing: number;
+  notation: Notation;
+  symbols: SymbolsMode;
+  schema: LayoutSchema | null;
+  diagram: EngineDiagram | null;
+  placementKey: PlacementKey | null;
+  pendingPlacement: boolean;
   uiScale: number;
   fontSizeOverride: number;
   editorFontSize: number;
@@ -123,6 +142,13 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     renderedFile: null,
     hasRendered: false,
     layout: "snowflake",
+    spacing: 80,
+    notation: "crows-foot",
+    symbols: "auto",
+    schema: null,
+    diagram: null,
+    placementKey: null,
+    pendingPlacement: false,
     uiScale: 1,
     fontSizeOverride: 0,
     editorFontSize: 0,
@@ -179,6 +205,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   let statusTimer: number | undefined;
 
   function applyData(payload: DiagramDataMessage): void {
+    const firstLoad = state.data === null;
     const fileChanged =
       state.data?.fileName !== payload.data.fileName ||
       state.data?.filePath !== payload.data.filePath;
@@ -189,6 +216,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     const scaleChanged = nextScale !== state.uiScale;
     const nextLayout = payload.layout ?? state.layout;
     const layoutChanged = nextLayout !== state.layout;
+    const nextSpacing = payload.spacing ?? state.spacing;
+    const spacingChanged = nextSpacing !== state.spacing;
 
     const incomingPositions = scalePositions(
       payload.positions ?? {},
@@ -203,6 +232,15 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     state.data = payload.data;
     state.dialect = payload.dialect;
     state.layout = nextLayout;
+    state.spacing = nextSpacing;
+    if (payload.notation) state.notation = payload.notation;
+    if (payload.symbols) state.symbols = payload.symbols;
+    state.pendingPlacement =
+      !firstLoad && (layoutChanged || spacingChanged);
+    if (fileChanged || state.pendingPlacement) {
+      state.placementKey = null;
+      state.diagram = null;
+    }
     if (keepManualPositions && scaleChanged) {
       state.positions = scalePositions(
         state.positions,
@@ -631,10 +669,61 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     });
   }
 
-  let renderToken = 0;
+  function positionsFromDiagram(diagram: EngineDiagram): Positions {
+    const positions: Positions = {};
+    for (const box of diagram.boxes) {
+      const node = state.data?.nodes[box.id];
+      if (!node) continue;
+      positions[node.id] = {
+        x: box.x - box.w / 2,
+        y: box.y - box.h / 2,
+      };
+    }
+    return positions;
+  }
+
+  function routeFromPositions(
+    schema: LayoutSchema,
+    full = true
+  ): EngineDiagram {
+    const data = state.data!;
+    const placement = layoutModeToPlacement(state.layout);
+    const boxes: Box[] = data.nodes.map((node, id) => {
+      const table = schema.tables[id]!;
+      const position = state.positions[node.id] ?? { x: 0, y: 0 };
+      const w = nodeWidth();
+      const h = heightFor(node);
+      return {
+        ...table,
+        id,
+        x: position.x + w / 2,
+        y: position.y + h / 2,
+        w,
+        h,
+        depth: 0,
+        role: 0,
+        collapsed: state.collapsed.has(node.id),
+      };
+    });
+    const paths = route(boxes, schema.links, { full });
+    return {
+      boxes,
+      paths,
+      links: schema.links,
+      algorithm: placement?.algorithm ?? "hierarchical",
+      spacing: state.spacing * state.uiScale,
+      orientation: placement?.orientation ?? "horizontal",
+      ...measure(boxes, paths),
+    };
+  }
+
+  function reroute(full: boolean): void {
+    if (state.schema) {
+      state.diagram = routeFromPositions(state.schema, full);
+    }
+  }
 
   async function render(): Promise<void> {
-    const token = ++renderToken;
     const data = state.data;
 
     if (!data || !data.hasSchema) {
@@ -688,11 +777,52 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     for (const node of data.nodes) nodeById.set(node.id, node);
 
     const needsLayout = !data.nodes.every((node) => state.positions[node.id]);
-    if (needsLayout) {
-      const positions = await layoutNodes();
-      if (token !== renderToken) return;
-      state.positions = positions;
+    const schema = toLayoutSchema(data, {
+      collapsed: state.collapsed,
+      scale: state.uiScale,
+    });
+    state.schema = schema;
+    const placement = layoutModeToPlacement(state.layout);
+    let placed = false;
+
+    if (placement) {
+      const key = placementKey(schema, placement, state.spacing);
+      const shouldPlace =
+        state.pendingPlacement ||
+        needsLayout ||
+        (state.placementKey !== null &&
+          !samePlacement(state.placementKey, key));
+
+      if (shouldPlace) {
+        try {
+          const diagram = layout(schema, {
+            ...placement,
+            spacing: state.spacing * state.uiScale,
+            routing: "full",
+          });
+          state.positions = positionsFromDiagram(diagram);
+          state.diagram = diagram;
+          state.placementKey = key;
+          placed = true;
+        } catch (error) {
+          console.error("Yeti diagram layout failed", error);
+          flash("Layout failed; keeping positions");
+          state.positions = manualLayout();
+          state.diagram = routeFromPositions(schema);
+        }
+      } else {
+        if (state.placementKey === null) state.placementKey = key;
+        state.diagram = routeFromPositions(schema);
+      }
+    } else {
+      if (state.pendingPlacement || needsLayout) {
+        state.positions = manualLayout();
+        placed = true;
+      }
+      state.placementKey = null;
+      state.diagram = routeFromPositions(schema);
     }
+    state.pendingPlacement = false;
 
     renderNodes();
     renderEdges();
@@ -718,7 +848,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     problems.textContent = problemLabel(data.errorCount);
     applyFilter();
 
-    if (!state.hasRendered || needsLayout) {
+    if (!state.hasRendered || placed) {
       fit();
       state.hasRendered = true;
       state.renderedFile = data.fileName;
@@ -1118,6 +1248,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         if (dragFrame) {
           cancelAnimationFrame(dragFrame);
           dragFrame = 0;
+          reroute(true);
           updateWorldSize();
           renderEdges();
           applyActiveClasses();
@@ -1138,6 +1269,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     if (dragFrame) return;
     dragFrame = requestAnimationFrame(() => {
       dragFrame = 0;
+      reroute(false);
       updateWorldSize();
       renderEdges();
       applyActiveClasses();
@@ -1472,20 +1604,6 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     void render();
   }
 
-  async function layoutNodes(): Promise<Positions> {
-    if (state.layout === "manual") {
-      return manualLayout();
-    }
-
-    try {
-      return await elkLayoutNodes();
-    } catch (error) {
-      console.error("ELK layout failed, falling back to manual", error);
-      flash("Layout failed; using manual positions");
-      return manualLayout();
-    }
-  }
-
   function manualLayout(): Positions {
     const data = state.data;
     if (!data) return {};
@@ -1506,86 +1624,6 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       if (next[node.id]) continue;
       next[node.id] = { x: margin(), y };
       y += heightFor(node) + scaleUnits(24);
-    }
-
-    return next;
-  }
-
-  function elkOptions(): Record<string, string> {
-    const common: Record<string, string> = {
-      "elk.edgeRouting": "ORTHOGONAL",
-      "elk.spacing.nodeNode": "36",
-      "elk.spacing.edgeNode": "20",
-      "elk.spacing.edgeEdge": "12",
-      "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-    };
-
-    if (state.layout === "snowflake") {
-      return {
-        ...common,
-        "elk.algorithm": "force",
-        "elk.force.iterations": "300",
-        "elk.force.repulsion": "4",
-        "elk.separateConnectedComponents": "true",
-      };
-    }
-
-    if (state.layout === "horizontal") {
-      return {
-        ...common,
-        "elk.algorithm": "layered",
-        "elk.direction": "RIGHT",
-        "elk.layered.spacing.nodeNodeBetweenLayers": "56",
-        "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-        "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-        "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-      };
-    }
-
-    return {
-      ...common,
-      "elk.algorithm": "layered",
-      "elk.direction": "DOWN",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "56",
-      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-      "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-    };
-  }
-
-  async function elkLayoutNodes(): Promise<Positions> {
-    const data = state.data;
-    if (!data) return {};
-
-    const { default: ELK } = await import("elkjs/lib/elk.bundled.js");
-    const elk = new ELK();
-    const ids = new Set(data.nodes.map((node) => node.id));
-
-    const graph = {
-      id: "root",
-      layoutOptions: elkOptions(),
-      children: data.nodes.map((node) => ({
-        id: node.id,
-        width: nodeWidth(),
-        height: heightFor(node),
-      })),
-      edges: data.edges
-        .filter((edge) => ids.has(edge.from) && ids.has(edge.to))
-        .map((edge, index) => ({
-          id: `edge-${index}`,
-          sources: [edge.from],
-          targets: [edge.to],
-        })),
-    };
-
-    const result = await elk.layout(graph);
-    const next: Positions = {};
-
-    for (const child of result.children ?? []) {
-      next[child.id] = {
-        x: (child.x ?? 0) + scaleUnits(24),
-        y: (child.y ?? 0) + scaleUnits(24),
-      };
     }
 
     return next;
