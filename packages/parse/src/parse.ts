@@ -353,8 +353,12 @@ export class YetiCstParser extends CstParser {
 
   public parsedRef = this.RULE("parsedRef", () => {
     this.CONSUME(RefKeyword);
-    this.OPTION(() => {
-      this.CONSUME(Identifier); // optional ref name
+    this.OPTION({
+      GATE: () =>
+        this.LA(2).tokenType === Colon || this.LA(2).tokenType === LBrace,
+      DEF: () => {
+        this.CONSUME(Identifier); // optional ref name
+      },
     });
     this.OR([
       {
@@ -370,6 +374,7 @@ export class YetiCstParser extends CstParser {
           this.SUBRULE2(this.parsedRefLine);
         },
       },
+      { ALT: () => this.SUBRULE3(this.parsedRefLine) },
     ]);
   });
 

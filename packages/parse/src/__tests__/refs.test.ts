@@ -201,4 +201,24 @@ namespace app:
       )
     ).toBe(true);
   });
+
+  test("parses unnamed refs", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref posts.author_id > users.id
+`).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0].refs![0]).toMatchObject({
+      name: undefined,
+      operator: ">",
+      left: { table: "posts", columns: ["author_id"] },
+      right: { table: "users", columns: ["id"] },
+    });
+  });
 });

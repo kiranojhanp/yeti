@@ -268,6 +268,31 @@ namespace app:
     expect(formatSource(once).code).toBe(once);
   });
 
+  it("formats unnamed refs without a name", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref posts.author_id>users.id [onDelete: cascade]
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+
+  ref posts.author_id > users.id [onDelete: cascade]
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("preserves and formats views", () => {
     const source = `namespace app:
   view active_users:
