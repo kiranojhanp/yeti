@@ -314,7 +314,12 @@ export async function introspectMySQL(
   );
   const foreignKeysByTable = new Map<
     string,
-    { column: string; reference: string; options: string[]; constraintName: string }[]
+    {
+      column: string;
+      reference: string;
+      options: string[];
+      constraintName: string;
+    }[]
   >();
   const compositeForeignKeysByTable = new Map<string, Ref[]>();
   const compositeFallbacksByTable = new Map<string, Attribute[]>();
@@ -445,7 +450,17 @@ export async function introspectMySQL(
 
   const foreignKeysBySchema = new Map<
     string,
-    Array<[string, { column: string; reference: string; options: string[]; constraintName: string }[]]>
+    Array<
+      [
+        string,
+        {
+          column: string;
+          reference: string;
+          options: string[];
+          constraintName: string;
+        }[],
+      ]
+    >
   >();
   for (const [key, foreignKeys] of foreignKeysByTable) {
     const [schema] = splitTableKey(key);

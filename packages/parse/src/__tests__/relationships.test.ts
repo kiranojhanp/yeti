@@ -337,10 +337,9 @@ namespace app:
   ref users.id <> users.id [as: follows, inverse: followers]
 `);
 
-    expect(properties(result, "users").map((property) => property.name)).toEqual([
-      "follows",
-      "followers",
-    ]);
+    expect(
+      properties(result, "users").map((property) => property.name)
+    ).toEqual(["follows", "followers"]);
     expect(result.errors).toEqual([]);
   });
 

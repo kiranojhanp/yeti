@@ -57,10 +57,7 @@ export interface MigrateOptions {
   json?: boolean;
 }
 
-export function runMigrate(
-  file: string,
-  options: MigrateOptions = {}
-): number {
+export function runMigrate(file: string, options: MigrateOptions = {}): number {
   if (options.write && options.outFile) {
     process.stderr.write("Cannot use --write with --out-file\n");
     return EXIT.USAGE;
@@ -214,10 +211,7 @@ export function migrateSource(source: string): MigrationResult {
   };
 }
 
-function migrateManyToMany(
-  namespace: Namespace,
-  state: MigrationState
-): void {
+function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
   const relations = analyzeRelations(namespace);
   const removed = new Set<Field>();
 
@@ -251,12 +245,7 @@ function migrateManyToMany(
         continue;
       }
 
-      const paired = findPairedField(
-        relations,
-        target,
-        entity.name,
-        relation
-      );
+      const paired = findPairedField(relations, target, entity.name, relation);
 
       if (hasComments(field) || (paired && hasComments(paired))) {
         state.skipped.push({
@@ -343,7 +332,8 @@ function migrateScalarRelationFields(
       if (removed.has(field)) continue;
 
       const relation = relations.get(field);
-      if (!relation || relation.kind === "manyToMany" || field.isArray) continue;
+      if (!relation || relation.kind === "manyToMany" || field.isArray)
+        continue;
 
       if (relation.through) {
         state.skipped.push({
@@ -536,8 +526,8 @@ function relationOptions(
 function hasComments(field: Field): boolean {
   return Boolean(
     field.docComment ||
-      field.trailingComment ||
-      (field.comments?.length ?? 0) > 0
+    field.trailingComment ||
+    (field.comments?.length ?? 0) > 0
   );
 }
 
@@ -732,10 +722,7 @@ function migrateInlineForeignKeys(
 function parseSingleReference(
   value: string
 ): { namespace?: string; table: string; column: string } | undefined {
-  const parts = value
-    .trim()
-    .replace(/^>\s*/, "")
-    .split(".");
+  const parts = value.trim().replace(/^>\s*/, "").split(".");
 
   if (!parts.every((part) => IDENTIFIER.test(part))) return undefined;
   if (parts.length === 2) {
