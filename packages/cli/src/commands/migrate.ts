@@ -1,6 +1,8 @@
 import { formatAst } from "@yeti-org/format";
 import {
   getEntityAttributes,
+  parseColumnTuple,
+  parseCompositeReference,
   splitAttributeParams,
   YetiParser,
 } from "@yeti-org/parse";
@@ -83,6 +85,7 @@ export function migrateSource(source: string): MigrationResult {
   const state: MigrationState = { migrated: 0, skipped: [] };
 
   for (const namespace of parsed.ast) {
+    migrateCompositeForeignKeys(namespace, state);
     migrateInlineForeignKeys(namespace, state);
   }
 
@@ -110,6 +113,68 @@ export function migrateSource(source: string): MigrationResult {
     skipped: state.skipped,
     errors: [],
   };
+}
+
+function migrateCompositeForeignKeys(
+  namespace: Namespace,
+  state: MigrationState
+): void {
+  for (const entity of namespace.entities) {
+    for (const attribute of getEntityAttributes(entity)) {
+      if (attribute.name.toLowerCase() !== "fk") continue;
+
+      const reference = attribute.params.find(
+        (param) => parseCompositeReference(param) !== undefined
+      );
+      if (!reference) continue;
+
+      const parsed = parseCompositeReference(reference)!;
+      const localTuple = attribute.params.find(
+        (param) => param.trim().startsWith("(") && param.trim().endsWith(")")
+      );
+      const localColumns = localTuple
+        ? (parseColumnTuple(localTuple) ?? parsed.columns)
+        : parsed.columns;
+
+      const options = attribute.params.filter(
+        (param) => param !== reference && param !== localTuple
+      );
+      const unique = isUniqueTuple(entity, localColumns);
+      const local = { table: entity.name, columns: localColumns };
+      const remote = {
+        namespace: parsed.namespace,
+        table: parsed.table,
+        columns: parsed.columns,
+      };
+
+      const ref: Ref = {
+        operator: unique ? "-" : ">",
+        left: unique ? remote : local,
+        right: unique ? local : remote,
+        attributes:
+          options.length > 0
+            ? [
+                {
+                  name: "ref",
+                  params: options,
+                  paramKinds: options.map(
+                    () => "keyValue" as AttributeParamKind
+                  ),
+                },
+              ]
+            : undefined,
+      };
+
+      entity.attributes = (entity.attributes ?? []).filter(
+        (candidate) => candidate !== attribute
+      );
+      entity.bodyAttributes = (entity.bodyAttributes ?? []).filter(
+        (candidate) => candidate !== attribute
+      );
+      namespace.refs = [...(namespace.refs ?? []), ref];
+      state.migrated += 1;
+    }
+  }
 }
 
 function migrateInlineForeignKeys(
@@ -210,5 +275,21 @@ function isUniqueField(entity: Entity, field: Field): boolean {
 
     const { positional } = splitAttributeParams(attribute);
     return positional.length === 1 && positional[0] === field.name;
+  });
+}
+
+function isUniqueTuple(entity: Entity, columns: string[]): boolean {
+  const target = [...columns].sort();
+
+  return getEntityAttributes(entity).some((attribute) => {
+    const name = attribute.name.toLowerCase();
+    if (name !== "unique" && name !== "primary_key") return false;
+
+    const { positional } = splitAttributeParams(attribute);
+    if (positional.length !== target.length) return false;
+
+    return [...positional]
+      .sort()
+      .every((column, index) => column === target[index]);
   });
 }

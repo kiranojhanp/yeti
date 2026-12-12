@@ -48,4 +48,47 @@ describe("migrateSource", () => {
     expect(result.code).toContain("ref users.id - profiles.user_id");
     expect(sql(result.code)).toBe(sql(source));
   });
+
+  it("migrates a composite body foreign key", () => {
+    const source = `namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    id: serial @pk
+    order_id: integer!
+    region: varchar!
+    @fk((order_id, region), > orders.(id, region), onDelete: cascade)
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain(
+      "ref order_items.(order_id, region) > orders.(id, region) [onDelete: cascade]"
+    );
+    expect(result.code).not.toContain("@fk");
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("uses the one-to-one operator for a unique composite key", () => {
+    const source = `namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @unique(order_id, region)
+    @fk((order_id, region), > orders.(id, region))
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain(
+      "ref orders.(id, region) - order_items.(order_id, region)"
+    );
+    expect(sql(result.code)).toBe(sql(source));
+  });
 });

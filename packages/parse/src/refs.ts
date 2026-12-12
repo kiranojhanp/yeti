@@ -200,11 +200,16 @@ function addCompositeRef(
   ];
 
   if (ref.operator === "-") {
-    const hasCompositeUnique = (source.entity.attributes ?? []).some(
-      (attr) =>
-        attr.name.toLowerCase() === "unique" &&
+    const hasCompositeUnique = [
+      ...(source.entity.attributes ?? []),
+      ...(source.entity.bodyAttributes ?? []),
+    ].some((attr) => {
+      const name = attr.name.toLowerCase();
+      return (
+        (name === "unique" || name === "primary_key") &&
         local.every((column) => attr.params.includes(column))
-    );
+      );
+    });
     if (!hasCompositeUnique) {
       source.entity.attributes = [
         ...(source.entity.attributes ?? []),

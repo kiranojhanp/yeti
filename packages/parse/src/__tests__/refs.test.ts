@@ -178,6 +178,27 @@ namespace app:
     });
   });
 
+  test("does not duplicate a primary key for one-to-one composite refs", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @primary_key(order_id, region)
+  ref OrderRef: orders.(id, region) - order_items.(order_id, region)
+`).parse();
+    const expanded = expandRefs(ast);
+    const entity = expanded.ast[0].entities[1]!;
+
+    expect(
+      entity.attributes?.some((attribute) => attribute.name === "unique")
+    ).toBe(false);
+  });
+
   test("reports unknown tables and columns", () => {
     const { ast } = new YetiParser(`
 namespace app:
