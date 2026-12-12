@@ -133,7 +133,8 @@ export function renderSvg(
         marks = tips
           .map(({ tip, next, end, box }) => {
             if (!box) return "";
-            const angle = Math.atan2(tip.y - next.y, tip.x - next.x);
+            // Point the glyph from the table toward the wire (away from the card).
+            const angle = Math.atan2(next.y - tip.y, next.x - tip.x);
             const available =
               Math.hypot(tip.x - next.x, tip.y - next.y) /
               (path.length === 2 ? 2 : 1);

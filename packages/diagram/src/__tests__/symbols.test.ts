@@ -75,4 +75,59 @@ describe("renderSvg", () => {
   it("drops symbols when hidden", () => {
     expect(renderSvg(diagram, { symbols: "hidden" })).not.toContain("cardinality");
   });
+
+  it("points endpoint glyphs away from their tables", () => {
+    const linked: Diagram = {
+      boxes: [
+        {
+          id: 0,
+          name: "left",
+          fields: [{ name: "id", type: "int", pk: true, fk: false, required: true, unique: false }],
+          w: 260,
+          h: 100,
+          x: 100,
+          y: 100,
+          depth: 0,
+          role: 0,
+        },
+        {
+          id: 1,
+          name: "right",
+          fields: [{ name: "id", type: "int", pk: true, fk: false, required: true, unique: false }],
+          w: 260,
+          h: 100,
+          x: 500,
+          y: 100,
+          depth: 1,
+          role: 1,
+        },
+      ],
+      paths: [[{ x: 230, y: 98 }, { x: 370, y: 98 }]],
+      links: [
+        {
+          a: { id: 0, fields: ["id"], many: true, relation: "0..*" },
+          b: { id: 1, fields: ["id"], many: false, relation: "1" },
+        },
+      ],
+      algorithm: "hierarchical",
+      spacing: 80,
+      orientation: "horizontal",
+      left: 0,
+      top: 0,
+      width: 500,
+      height: 200,
+      overlaps: 0,
+      crossings: 0,
+      intersections: [],
+    };
+
+    const svg = renderSvg(linked);
+    const transforms = Array.from(
+      svg.matchAll(/class="cardinality"[^>]*transform="([^"]+)"/g)
+    ).map((match) => match[1]!);
+
+    expect(transforms).toHaveLength(2);
+    expect(transforms[0]).toContain("rotate(0)");
+    expect(transforms[1]).toContain("rotate(180)");
+  });
 });
