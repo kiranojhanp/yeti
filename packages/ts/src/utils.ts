@@ -4,8 +4,10 @@ import type {
   Enum,
   Field,
   Namespace,
+  RelationshipProperty,
   TypeDeclaration,
 } from "@yeti-org/parse";
+import { resolveRelationships } from "@yeti-org/parse";
 import { applyValidation } from "./validation";
 
 const INTEGER_TYPES = new Set([
@@ -318,3 +320,27 @@ export function renderJsDoc(text: string): string[] {
 
   return ["/**", ...lines.map((line) => ` * ${escapeComment(line)}`), " */"];
 }
+
+/**
+ * Ref-origin relationship properties grouped by their owning entity. Legacy
+ * entity-typed relation fields are handled by the generators' existing loop.
+ */
+export function refPropertiesByEntity(
+  ast: Namespace[]
+): Map<string, RelationshipProperty[]> {
+  const properties = new Map<string, RelationshipProperty[]>();
+
+  for (const relationship of resolveRelationships(ast).relationships) {
+    if (relationship.origin !== "ref") continue;
+
+    for (const property of relationship.properties) {
+      const key = `${property.namespace}\u0000${property.entity}`;
+      const list = properties.get(key);
+      if (list) list.push(property);
+      else properties.set(key, [property]);
+    }
+  }
+
+  return properties;
+}
+
