@@ -95,6 +95,7 @@ export function migrateSource(source: string): MigrationResult {
 
   for (const namespace of parsed.ast) {
     migrateScalarRelationFields(namespace, state);
+    migrateManyToMany(namespace, state);
     migrateCompositeForeignKeys(namespace, state);
     migrateInlineForeignKeys(namespace, state);
     cleanupRedundantRelationFields(namespace, state);
@@ -124,6 +125,123 @@ export function migrateSource(source: string): MigrationResult {
     skipped: state.skipped,
     errors: [],
   };
+}
+
+function migrateManyToMany(
+  namespace: Namespace,
+  state: MigrationState
+): void {
+  const relations = analyzeRelations(namespace);
+  const removed = new Set<Field>();
+
+  for (const entity of namespace.entities) {
+    for (const field of [...entity.fields]) {
+      if (removed.has(field)) continue;
+
+      const relation = relations.get(field);
+      if (!relation || !field.isArray) continue;
+
+      if (relation.through) {
+        state.skipped.push({
+          reason: "through-unsupported",
+          message: `Cannot migrate relation "${entity.name}.${field.name}" with through:`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      if (relation.kind !== "manyToMany") continue;
+
+      const target = namespace.entities.find(
+        (candidate) => candidate.name === relation.target
+      );
+      if (!target) {
+        state.skipped.push({
+          reason: "unsupported-relation",
+          message: `Relation "${entity.name}.${field.name}" targets unknown entity "${relation.target}"`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      const paired = findPairedField(
+        relations,
+        target,
+        entity.name,
+        relation
+      );
+
+      if (hasComments(field) || (paired && hasComments(paired))) {
+        state.skipped.push({
+          reason: "comment",
+          message: `Cannot move comments from many-to-many relation "${entity.name}.${field.name}" onto a ref`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      const leftPk = findPrimaryKey(entity);
+      const rightPk = findPrimaryKey(target);
+
+      if (!leftPk || !rightPk) {
+        state.skipped.push({
+          reason: "unsupported-relation",
+          message: `Many-to-many relation "${entity.name}.${field.name}" needs single-column primary keys`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      const options = relation.map ? [`map: ${relation.map}`] : [];
+      const ref: Ref = {
+        operator: "<>",
+        left: { table: entity.name, columns: [leftPk] },
+        right: { table: target.name, columns: [rightPk] },
+        attributes:
+          options.length > 0
+            ? [
+                {
+                  name: "ref",
+                  params: options,
+                  paramKinds: options.map(
+                    () => "keyValue" as AttributeParamKind
+                  ),
+                },
+              ]
+            : undefined,
+      };
+
+      entity.fields = entity.fields.filter((candidate) => candidate !== field);
+      removed.add(field);
+
+      if (paired) {
+        target.fields = target.fields.filter(
+          (candidate) => candidate !== paired
+        );
+        removed.add(paired);
+      }
+
+      namespace.refs = [...(namespace.refs ?? []), ref];
+      state.migrated += 1;
+    }
+  }
+}
+
+function findPrimaryKey(entity: Entity): string | undefined {
+  const field = entity.fields.find((candidate) =>
+    candidate.attributes.some(
+      (attribute) => attribute.name.toLowerCase() === "pk"
+    )
+  );
+  if (field) return field.name;
+
+  for (const attribute of getEntityAttributes(entity)) {
+    if (attribute.name.toLowerCase() !== "primary_key") continue;
+    const { positional } = splitAttributeParams(attribute);
+    if (positional.length === 1) return positional[0];
+  }
+
+  return undefined;
 }
 
 function migrateScalarRelationFields(

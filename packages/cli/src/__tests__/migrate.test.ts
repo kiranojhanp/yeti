@@ -152,4 +152,42 @@ describe("migrateSource", () => {
     expect(result.code).toContain("author: users");
     expect(result.code).toContain("@fk(> users.id)");
   });
+
+  it("migrates an implicit many-to-many pair", () => {
+    const source = `namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[]
+  entity tags:
+    id: serial @pk
+    posts: posts[]
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain("ref posts.id <> tags.id");
+    expect(result.code).not.toContain("tags: tags[]");
+    expect(result.code).not.toContain("posts: posts[]");
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("skips a through relation", () => {
+    const source = `namespace app:
+  entity posts:
+    id: serial @pk
+    tags: tags[] @relation(through: post_tags)
+  entity tags:
+    id: serial @pk
+  entity post_tags:
+    post_id: integer! @fk(> posts.id)
+    tag_id: integer! @fk(> tags.id)
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({ reason: "through-unsupported" })
+    );
+    expect(result.code).toContain("through: post_tags");
+  });
 });
