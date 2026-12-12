@@ -490,6 +490,10 @@ export const DIAGRAM_STYLES = `
         font-weight: 600;
       }
 
+  .yeti-diagram .field.is-traced {
+        background: color-mix(in srgb, var(--node-accent) 22%, transparent);
+      }
+
   .yeti-diagram .edge .wire {
         fill: none;
         stroke: var(--edge);
@@ -770,6 +774,100 @@ export const DIAGRAM_STYLES = `
   .yeti-diagram #yeti-metrics {
         color: var(--muted);
         white-space: nowrap;
+      }
+
+  .yeti-diagram .inspector {
+        position: absolute;
+        top: calc(28px * var(--ui-scale));
+        right: 0;
+        bottom: calc(32px * var(--ui-scale));
+        z-index: 20;
+        width: calc(260px * var(--ui-scale));
+        overflow: auto;
+        padding: calc(8px * var(--ui-scale));
+        border-left: 1px solid var(--line);
+        background: var(--bg);
+        box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+      }
+
+  .yeti-diagram .inspector-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: calc(6px * var(--ui-scale));
+        border-bottom: 1px solid var(--line);
+      }
+
+  .yeti-diagram .inspector-head strong {
+        overflow: hidden;
+        font-family: var(--mono);
+        font-size: calc(11px * var(--ui-scale));
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+  .yeti-diagram .inspector-body h3 {
+        margin: calc(10px * var(--ui-scale)) 0 calc(4px * var(--ui-scale));
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(9px * var(--ui-scale));
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+  .yeti-diagram .inspector-sub {
+        margin: calc(6px * var(--ui-scale)) 0;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(9px * var(--ui-scale));
+        word-break: break-word;
+      }
+
+  .yeti-diagram .inspector-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        padding: calc(5px * var(--ui-scale));
+        border: 1px solid var(--line);
+        margin-bottom: calc(4px * var(--ui-scale));
+        text-align: left;
+      }
+
+  .yeti-diagram .inspector-item:hover {
+        background: var(--hover);
+      }
+
+  .yeti-diagram .inspector-item strong {
+        font-family: var(--mono);
+        font-size: calc(11px * var(--ui-scale));
+      }
+
+  .yeti-diagram .inspector-item span,
+  .yeti-diagram .inspector-between,
+  .yeti-diagram .inspector-field {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(9px * var(--ui-scale));
+      }
+
+  .yeti-diagram .inspector-between {
+        margin: calc(2px * var(--ui-scale)) 0 calc(4px * var(--ui-scale));
+        text-align: center;
+      }
+
+  .yeti-diagram .inspector-field {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: calc(2px * var(--ui-scale)) calc(4px * var(--ui-scale));
+      }
+
+  .yeti-diagram .inspector-empty {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: calc(10px * var(--ui-scale));
       }
 
   .yeti-diagram .notation-menu {

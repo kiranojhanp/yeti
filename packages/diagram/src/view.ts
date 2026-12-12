@@ -65,6 +65,8 @@ interface State {
   colors: Record<string, string>;
   selectedNode: string | null;
   hoveredNode: string | null;
+  selectedEdge: string | null;
+  hoveredEdge: string | null;
   filter: string;
   busy: boolean;
   scale: number;
@@ -147,6 +149,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     colors: {},
     selectedNode: null,
     hoveredNode: null,
+    selectedEdge: null,
+    hoveredEdge: null,
     filter: "",
     busy: false,
     scale: 1,
@@ -192,6 +196,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const compareGrid = byId("compareGrid") as HTMLElement;
   const compareNote = byId("compareNote") as HTMLElement;
   const compareClose = byId("compareClose") as HTMLButtonElement;
+  const inspector = byId("inspector") as HTMLElement;
+  const inspectorTitle = byId("inspectorTitle") as HTMLElement;
+  const inspectorBody = byId("inspectorBody") as HTMLElement;
+  const inspectorClose = byId("inspectorClose") as HTMLButtonElement;
   const zoomLabel = byId("zoom") as HTMLElement;
   const generate = byId("generate") as HTMLButtonElement;
   const dialectSelect = byId("dialect") as HTMLSelectElement;
@@ -295,6 +303,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     }
     if (fileChanged) {
       state.selectedNode = null;
+      state.selectedEdge = null;
       state.filter = "";
       filterInput.value = "";
     }
@@ -485,6 +494,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   compareDialog.addEventListener("click", (event) => {
     if (event.target === compareDialog) compareDialog.close();
   });
+  inspectorClose.addEventListener("click", () => clearSelection());
 
   zoomIn.addEventListener("click", () => zoomBy(1.2));
   zoomOut.addEventListener("click", () => zoomBy(1 / 1.2));
@@ -581,8 +591,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     if (event.button !== 0) return;
     if ((event.target as HTMLElement).closest(".node")) return;
 
-    state.selectedNode = null;
-    applyActiveClasses();
+    clearSelection();
 
     const start = {
       x: event.clientX,
@@ -611,7 +620,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     window.addEventListener("pointerup", up, { signal: controller.signal });
   });
 
-  canvas.addEventListener("pointerleave", () => setHoveredNode(null));
+  canvas.addEventListener("pointerleave", () => {
+    setHoveredNode(null);
+    setHoveredEdge(null);
+  });
 
   function scaleUnits(value: number): number {
     return value * state.uiScale;
@@ -933,6 +945,18 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     ) {
       state.hoveredNode = null;
     }
+    if (
+      state.selectedEdge &&
+      !data.edges.some((edge) => edge.id === state.selectedEdge)
+    ) {
+      state.selectedEdge = null;
+    }
+    if (
+      state.hoveredEdge &&
+      !data.edges.some((edge) => edge.id === state.hoveredEdge)
+    ) {
+      state.hoveredEdge = null;
+    }
 
     nodeById.clear();
     for (const node of data.nodes) nodeById.set(node.id, node);
@@ -989,6 +1013,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     renderEdges();
     updateWorldSize();
     renderMetrics();
+    renderInspector();
 
     const entityCount = data.nodes.filter(
       (node) => node.kind === "entity"
@@ -1187,9 +1212,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     toggle.replaceChildren(createIcon(collapsed ? "caretRight" : "caretDown"));
     toggle.setAttribute("aria-expanded", String(!collapsed));
 
-    element.addEventListener("pointerenter", () =>
-      setHoveredNode(view.node.id)
-    );
+    element.addEventListener("pointerenter", () => {
+      setHoveredEdge(null);
+      setHoveredNode(view.node.id);
+    });
     element.addEventListener("pointerleave", () => setHoveredNode(null));
     element.addEventListener("click", (event) => {
       if (element.dataset.moved === "true") {
@@ -1295,6 +1321,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     for (const field of node.fields) {
       const item = document.createElement("li");
       item.className = "field";
+      item.dataset.field = field.name;
       item.tabIndex = 0;
       item.setAttribute("role", "button");
       item.setAttribute(
@@ -1474,6 +1501,25 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         );
         group.setAttribute("class", "edge");
         group.dataset.id = edge.id;
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("role", "button");
+        group.addEventListener("pointerenter", () =>
+          setHoveredEdge(edge.id)
+        );
+        group.addEventListener("pointerleave", () =>
+          setHoveredEdge(null)
+        );
+        group.addEventListener("click", (event) => {
+          event.stopPropagation();
+          setSelectedEdge(edge.id);
+        });
+        group.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setSelectedEdge(edge.id);
+          }
+          if (event.key === "Escape") clearSelection();
+        });
 
         const title = document.createElementNS(
           "http://www.w3.org/2000/svg",
@@ -1507,6 +1553,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         edge.toField ?? "?"
       } · ${edge.cardinality}`;
       if (view.title.textContent !== title) view.title.textContent = title;
+      view.group.setAttribute("aria-label", title);
 
       const points = path.map((point) => `${point.x},${point.y}`).join(" ");
       view.wire.setAttribute(
@@ -1581,7 +1628,24 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
   function setSelectedNode(id: string | null): void {
     state.selectedNode = id;
+    if (id) state.selectedEdge = null;
     applyActiveClasses();
+    renderInspector();
+  }
+
+  function setSelectedEdge(id: string | null): void {
+    state.selectedEdge = id;
+    if (id) state.selectedNode = null;
+    applyActiveClasses();
+    renderInspector();
+  }
+
+  function clearSelection(): void {
+    state.selectedNode = null;
+    state.selectedEdge = null;
+    state.hoveredEdge = null;
+    applyActiveClasses();
+    renderInspector();
   }
 
   function setHoveredNode(id: string | null): void {
@@ -1589,21 +1653,150 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     applyActiveClasses();
   }
 
+  function setHoveredEdge(id: string | null): void {
+    state.hoveredEdge = id;
+    applyActiveClasses();
+  }
+
+  function fieldNames(text: string | undefined): string[] {
+    return text ? text.split(/\s*,\s*/).filter(Boolean) : [];
+  }
+
   function applyActiveClasses(): void {
-    const active = state.hoveredNode ?? state.selectedNode;
+    const activeNode = state.hoveredNode ?? state.selectedNode;
+    const activeEdgeId = state.hoveredEdge ?? state.selectedEdge;
+    const activeEdge = activeEdgeId
+      ? edgeById.get(activeEdgeId)
+      : undefined;
+    const pinned = Boolean(state.selectedNode || state.selectedEdge);
+    const activeNodes = new Set<string>();
+
+    if (activeNode) activeNodes.add(activeNode);
+    if (activeEdge) {
+      activeNodes.add(activeEdge.from);
+      activeNodes.add(activeEdge.to);
+    }
 
     for (const [id, element] of nodeEls) {
-      element.classList.toggle("is-active", active === id);
-      element.classList.toggle("is-dim", Boolean(active && active !== id));
+      const active = activeNodes.has(id);
+      element.classList.toggle("is-active", active);
+      element.classList.toggle("is-dim", pinned && !active);
     }
 
     for (const [id, element] of edgeEls) {
       const edge = edgeById.get(id);
       const connected = Boolean(
-        active && edge && (edge.from === active || edge.to === active)
+        edge &&
+          (activeEdgeId === id ||
+            (activeNode &&
+              (edge.from === activeNode || edge.to === activeNode)))
       );
       element.classList.toggle("is-active", connected);
-      element.classList.toggle("is-dim", Boolean(active && !connected));
+      element.classList.toggle("is-dim", pinned && !connected);
+    }
+
+    for (const element of nodeEls.values()) {
+      for (const field of element.querySelectorAll<HTMLElement>(
+        ".field.is-traced"
+      )) {
+        field.classList.remove("is-traced");
+      }
+    }
+
+    if (!activeEdge) return;
+
+    for (const [nodeId, names] of [
+      [activeEdge.from, fieldNames(activeEdge.fromField)],
+      [activeEdge.to, fieldNames(activeEdge.toField)],
+    ] as const) {
+      const element = nodeEls.get(nodeId);
+      if (!element) continue;
+      const wanted = new Set(names);
+      for (const field of element.querySelectorAll<HTMLElement>(".field")) {
+        if (wanted.has(field.dataset.field ?? "")) {
+          field.classList.add("is-traced");
+        }
+      }
+    }
+  }
+
+  function escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function renderInspector(): void {
+    const edge = state.selectedEdge
+      ? edgeById.get(state.selectedEdge)
+      : undefined;
+    const node = state.selectedNode
+      ? nodeById.get(state.selectedNode)
+      : undefined;
+
+    if (!edge && !node) {
+      inspector.hidden = true;
+      return;
+    }
+    inspector.hidden = false;
+
+    if (edge) {
+      const from = nodeById.get(edge.from);
+      const to = nodeById.get(edge.to);
+      const index =
+        state.data?.edges.findIndex((item) => item.id === edge.id) ?? -1;
+      const link =
+        index >= 0 ? state.diagram?.links[index] : undefined;
+      const [fallbackA, fallbackB] = edge.cardinality.split(":");
+      const aRelation = link?.a.relation ?? fallbackA ?? "";
+      const bRelation = link?.b.relation ?? fallbackB ?? "";
+
+      inspectorTitle.textContent = "Relationship";
+      inspectorBody.innerHTML = `
+        <p class="inspector-sub">${escapeHtml(from?.name ?? edge.from)}.${escapeHtml(edge.fromField ?? "")} → ${escapeHtml(to?.name ?? edge.to)}.${escapeHtml(edge.toField ?? "")}</p>
+        <button class="inspector-item" type="button" data-inspect-node="${escapeHtml(edge.from)}"><strong>${escapeHtml(from?.name ?? edge.from)}</strong><span>${escapeHtml(edge.fromField ?? "")} · ${escapeHtml(aRelation)}</span></button>
+        <div class="inspector-between">${escapeHtml(aRelation)} : ${escapeHtml(bRelation)}</div>
+        <button class="inspector-item" type="button" data-inspect-node="${escapeHtml(edge.to)}"><strong>${escapeHtml(to?.name ?? edge.to)}</strong><span>${escapeHtml(edge.toField ?? "")} · ${escapeHtml(bRelation)}</span></button>`;
+    } else if (node) {
+      const relationships = (state.data?.edges ?? []).filter(
+        (item) => item.from === node.id || item.to === node.id
+      );
+      inspectorTitle.textContent = node.name;
+      inspectorBody.innerHTML =
+        `<h3>Relationships (${relationships.length})</h3>` +
+        (relationships.length
+          ? relationships
+              .map((item) => {
+                const outgoing = item.from === node.id;
+                const other = nodeById.get(outgoing ? item.to : item.from);
+                return `<button class="inspector-item" type="button" data-inspect-edge="${escapeHtml(item.id)}"><strong>${escapeHtml(other?.name ?? "?")}</strong><span>${escapeHtml(outgoing ? item.toField ?? "?" : item.fromField ?? "?")} · ${escapeHtml(item.cardinality)}</span></button>`;
+              })
+              .join("")
+          : `<p class="inspector-empty">No relationships.</p>`) +
+        `<h3>Columns (${node.fields.length})</h3>` +
+        node.fields
+          .map(
+            (field) =>
+              `<div class="inspector-field"><span>${escapeHtml(field.name)}</span><span>${escapeHtml(field.type)}</span></div>`
+          )
+          .join("");
+    }
+
+    for (const button of inspectorBody.querySelectorAll<HTMLElement>(
+      "[data-inspect-edge]"
+    )) {
+      button.addEventListener("click", () =>
+        setSelectedEdge(button.dataset.inspectEdge ?? null)
+      );
+    }
+    for (const button of inspectorBody.querySelectorAll<HTMLElement>(
+      "[data-inspect-node]"
+    )) {
+      button.addEventListener("click", () =>
+        setSelectedNode(button.dataset.inspectNode ?? null)
+      );
     }
   }
 

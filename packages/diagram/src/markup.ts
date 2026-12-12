@@ -44,6 +44,14 @@ export function diagramMarkup(): string {
       </div>
     </main>
 
+    <aside class="inspector" id="yeti-inspector" hidden aria-label="Inspector">
+      <div class="inspector-head">
+        <strong id="yeti-inspectorTitle">Inspector</strong>
+        <button class="quiet" id="yeti-inspectorClose" type="button" aria-label="Close inspector">×</button>
+      </div>
+      <div class="inspector-body" id="yeti-inspectorBody"></div>
+    </aside>
+
     <footer class="foot">
       <span id="yeti-meta">&mdash;</span>
       <span id="yeti-metrics">&mdash;</span>
