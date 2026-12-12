@@ -1,8 +1,10 @@
 import { formatAst } from "@yeti-org/format";
 import {
+  analyzeRelations,
   getEntityAttributes,
   parseColumnTuple,
   parseCompositeReference,
+  resolveRelationships,
   splitAttributeParams,
   YetiParser,
 } from "@yeti-org/parse";
@@ -13,6 +15,7 @@ import type {
   Location,
   Namespace,
   Ref,
+  RelationInfo,
   YetiError,
 } from "@yeti-org/parse";
 
@@ -33,6 +36,8 @@ export interface MigrationSkip {
 export interface MigrationState {
   migrated: number;
   skipped: MigrationSkip[];
+  /** Fields a skipped relation is protecting from the FK passes. */
+  claimed: Set<Field>;
 }
 
 export interface MigrationResult {
@@ -82,11 +87,17 @@ export function migrateSource(source: string): MigrationResult {
     };
   }
 
-  const state: MigrationState = { migrated: 0, skipped: [] };
+  const state: MigrationState = {
+    migrated: 0,
+    skipped: [],
+    claimed: new Set(),
+  };
 
   for (const namespace of parsed.ast) {
+    migrateScalarRelationFields(namespace, state);
     migrateCompositeForeignKeys(namespace, state);
     migrateInlineForeignKeys(namespace, state);
+    cleanupRedundantRelationFields(namespace, state);
   }
 
   const body = formatAst(parsed.ast);
@@ -113,6 +124,276 @@ export function migrateSource(source: string): MigrationResult {
     skipped: state.skipped,
     errors: [],
   };
+}
+
+function migrateScalarRelationFields(
+  namespace: Namespace,
+  state: MigrationState
+): void {
+  const relations = analyzeRelations(namespace);
+  const removed = new Set<Field>();
+
+  for (const entity of namespace.entities) {
+    for (const field of [...entity.fields]) {
+      if (removed.has(field)) continue;
+
+      const relation = relations.get(field);
+      if (!relation || relation.kind === "manyToMany" || field.isArray) continue;
+
+      if (relation.through) {
+        state.skipped.push({
+          reason: "through-unsupported",
+          message: `Cannot migrate relation "${entity.name}.${field.name}" with through:`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      if (hasComments(field)) {
+        claimRelation(entity, field, relation, null, state);
+        state.skipped.push({
+          reason: "comment",
+          message: `Cannot move comments from relation field "${entity.name}.${field.name}" onto a ref`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      const fkField = findBackingField(entity, field, relation);
+      const fkAttr = fkField?.attributes.find(
+        (attribute) => attribute.name.toLowerCase() === "fk"
+      );
+
+      if (!fkField || !fkAttr) {
+        state.skipped.push({
+          reason: "logical-only",
+          message: `Relation "${entity.name}.${field.name}" has no backing foreign key`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      const reference = fkAttr.params.find((param) =>
+        SINGLE_REFERENCE.test(param.trim())
+      );
+      const parsed = reference ? parseSingleReference(reference) : undefined;
+
+      if (!parsed) {
+        claimRelation(entity, field, relation, null, state);
+        state.skipped.push({
+          reason: "unsupported-relation",
+          message: `Relation "${entity.name}.${field.name}" does not use a single-column foreign key`,
+          loc: field.loc,
+        });
+        continue;
+      }
+
+      const target = namespace.entities.find(
+        (candidate) => candidate.name === relation.target
+      );
+      const paired = target
+        ? findPairedField(relations, target, entity.name, relation)
+        : undefined;
+
+      if (paired && hasComments(paired)) {
+        claimRelation(entity, field, relation, paired, state);
+        state.skipped.push({
+          reason: "comment",
+          message: `Cannot move comments from relation field "${target?.name}.${paired.name}" onto a ref`,
+          loc: paired.loc,
+        });
+        continue;
+      }
+
+      const options = relationOptions(
+        fkAttr.params.filter((param) => param !== reference),
+        relation,
+        field.name,
+        paired?.name
+      );
+      const unique = isUniqueField(entity, fkField);
+      const local = { table: entity.name, columns: [fkField.name] };
+      const remote = {
+        namespace: parsed.namespace,
+        table: parsed.table,
+        columns: [parsed.column],
+      };
+      const ref: Ref = {
+        operator: unique ? "-" : ">",
+        left: unique ? remote : local,
+        right: unique ? local : remote,
+        attributes: [
+          {
+            name: "ref",
+            params: options,
+            paramKinds: options.map(() => "keyValue" as AttributeParamKind),
+          },
+        ],
+      };
+
+      fkField.attributes = fkField.attributes.filter(
+        (attribute) => attribute !== fkAttr
+      );
+      entity.fields = entity.fields.filter((candidate) => candidate !== field);
+      removed.add(field);
+      state.claimed.add(field);
+      state.claimed.add(fkField);
+
+      if (paired && target) {
+        target.fields = target.fields.filter(
+          (candidate) => candidate !== paired
+        );
+        removed.add(paired);
+        state.claimed.add(paired);
+      }
+
+      namespace.refs = [...(namespace.refs ?? []), ref];
+      state.migrated += 1;
+    }
+  }
+}
+
+function claimRelation(
+  entity: Entity,
+  field: Field,
+  relation: RelationInfo,
+  paired: Field | null,
+  state: MigrationState
+): void {
+  const fkField = findBackingField(entity, field, relation);
+  state.claimed.add(field);
+  if (fkField) state.claimed.add(fkField);
+  if (paired) state.claimed.add(paired);
+}
+
+function findBackingField(
+  entity: Entity,
+  field: Field,
+  relation: RelationInfo
+): Field | undefined {
+  const name = relation.from ?? `${field.name}_id`;
+  return entity.fields.find((candidate) => candidate.name === name);
+}
+
+function findPairedField(
+  relations: Map<Field, RelationInfo>,
+  target: Entity,
+  sourceEntity: string,
+  relation: RelationInfo
+): Field | undefined {
+  for (const candidate of target.fields) {
+    if (!candidate.isArray) continue;
+
+    const paired = relations.get(candidate);
+    if (!paired || paired.target !== sourceEntity) continue;
+    if (relation.name) {
+      if (paired.name?.toLowerCase() === relation.name.toLowerCase()) {
+        return candidate;
+      }
+      continue;
+    }
+    if (paired.kind === relation.kind) return candidate;
+  }
+
+  return undefined;
+}
+
+function relationOptions(
+  base: string[],
+  relation: RelationInfo,
+  forward: string,
+  inverse?: string
+): string[] {
+  const overridesDdl = relation.from !== undefined;
+  const overridden = new Set<string>();
+  if (overridesDdl && relation.map) overridden.add("map");
+  if (overridesDdl && relation.onDelete) overridden.add("ondelete");
+  if (overridesDdl && relation.onUpdate) overridden.add("onupdate");
+
+  const kept = base.filter((param) => {
+    const match = param.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:/);
+    return !match || !overridden.has(match[1]!.toLowerCase());
+  });
+
+  const options = [`as: ${forward}`];
+  if (inverse) options.push(`inverse: ${inverse}`);
+  options.push(...kept);
+  if (overridesDdl && relation.map) options.push(`map: ${relation.map}`);
+  if (overridesDdl && relation.onDelete) {
+    options.push(`onDelete: ${relation.onDelete}`);
+  }
+  if (overridesDdl && relation.onUpdate) {
+    options.push(`onUpdate: ${relation.onUpdate}`);
+  }
+  return options;
+}
+
+function hasComments(field: Field): boolean {
+  return Boolean(
+    field.docComment ||
+      field.trailingComment ||
+      (field.comments?.length ?? 0) > 0
+  );
+}
+
+function cleanupRedundantRelationFields(
+  namespace: Namespace,
+  state: MigrationState
+): void {
+  const relations = analyzeRelations(namespace);
+  const remaining = namespace.entities.flatMap((entity) =>
+    entity.fields.filter((field) => relations.has(field))
+  );
+  if (remaining.length === 0) return;
+
+  const copy: Namespace = {
+    ...namespace,
+    entities: namespace.entities.map((entity) => ({
+      ...entity,
+      fields: entity.fields.filter((field) => !relations.has(field)),
+    })),
+  };
+  const refProperties = resolveRelationships([copy])
+    .relationships.flatMap((relationship) => relationship.properties)
+    .filter(
+      (property) =>
+        property.namespace === namespace.name && property.origin === "ref"
+    );
+
+  const namesByEntity = new Map<string, Set<string>>();
+  for (const property of refProperties) {
+    const names = namesByEntity.get(property.entity) ?? new Set<string>();
+    names.add(property.name);
+    namesByEntity.set(property.entity, names);
+  }
+
+  for (const entity of namespace.entities) {
+    for (const field of [...entity.fields]) {
+      if (!relations.has(field)) continue;
+      if (state.claimed.has(field)) continue;
+
+      if (namesByEntity.get(entity.name)?.has(field.name)) {
+        if (hasComments(field)) {
+          state.skipped.push({
+            reason: "comment",
+            message: `Cannot remove commented relation field "${entity.name}.${field.name}"`,
+            loc: field.loc,
+          });
+          continue;
+        }
+        entity.fields = entity.fields.filter(
+          (candidate) => candidate !== field
+        );
+        continue;
+      }
+
+      state.skipped.push({
+        reason: "logical-only",
+        message: `Relation "${entity.name}.${field.name}" has no backing foreign key`,
+        loc: field.loc,
+      });
+    }
+  }
 }
 
 function migrateCompositeForeignKeys(
@@ -183,6 +464,8 @@ function migrateInlineForeignKeys(
 ): void {
   for (const entity of namespace.entities) {
     for (const field of entity.fields) {
+      if (state.claimed.has(field)) continue;
+
       const attribute = field.attributes.find(
         (candidate) => candidate.name.toLowerCase() === "fk"
       );

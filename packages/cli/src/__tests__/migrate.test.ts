@@ -91,4 +91,65 @@ describe("migrateSource", () => {
     );
     expect(sql(result.code)).toBe(sql(source));
   });
+
+  it("migrates a relation field and its paired back-relation", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[]
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain(
+      "ref posts.author_id > users.id [as: author, inverse: posts]"
+    );
+    expect(result.code).not.toContain("author: users");
+    expect(result.code).not.toContain("posts: posts[]");
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("carries @relation metadata onto the ref", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[] @relation('PostAuthor', <)
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users @relation('PostAuthor', >, from: author_id, map: 'posts_author_fk', onDelete: restrict)
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain("as: author");
+    expect(result.code).toContain("inverse: posts");
+    expect(result.code).toContain("map: 'posts_author_fk'");
+    expect(result.code).toContain("onDelete: restrict");
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("skips a relation field with a doc comment", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    /// Author of the post.
+    author: users
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({ reason: "comment" })
+    );
+    expect(result.code).toContain("author: users");
+    expect(result.code).toContain("@fk(> users.id)");
+  });
 });
