@@ -14,6 +14,11 @@
       "types": "./src/data.ts",
       "import": "./src/data.ts",
       "default": "./src/data.ts"
+    },
+    "./layout": {
+      "types": "./src/layout/index.ts",
+      "import": "./src/layout/index.ts",
+      "default": "./src/layout/index.ts"
     }
   },
   "main": "./src/index.ts",
