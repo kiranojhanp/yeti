@@ -63,6 +63,7 @@ export function diagramMarkup(): string {
       <span id="yeti-zoom">100%</span>
       <button class="quiet" id="yeti-zoom-in" type="button" aria-label="Zoom in"><span data-icon="plus"></span></button>
       <button class="quiet icon-label" id="yeti-fit" type="button"><span data-icon="arrowsOut"></span>Fit</button>
+      <button class="quiet icon-label" id="yeti-export" type="button"><span data-icon="download"></span>Export</button>
       <button class="quiet icon-label" id="yeti-notationButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="yeti-notationMenu" title="Relationship symbols"><span data-icon="relation"></span>Symbols</button>
       <button class="quiet icon-label" id="yeti-layoutButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="yeti-layoutMenu" title="Diagram layout"><span data-icon="treeStructure"></span>Layout</button>
     </footer>

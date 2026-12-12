@@ -225,6 +225,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const zoomIn = byId("zoom-in") as HTMLButtonElement;
   const zoomOut = byId("zoom-out") as HTMLButtonElement;
   const fitButton = byId("fit") as HTMLButtonElement;
+  const exportButton = byId("export") as HTMLButtonElement;
   const toolbar = byId("toolbar") as HTMLElement;
   const toolbarToggle = byId("toolbarToggle") as HTMLButtonElement;
   const dialectMeta = byId("dialectMeta") as HTMLElement;
@@ -499,6 +500,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   zoomIn.addEventListener("click", () => zoomBy(1.2));
   zoomOut.addEventListener("click", () => zoomBy(1 / 1.2));
   fitButton.addEventListener("click", () => fit());
+  exportButton.addEventListener("click", () => {
+    postMessage({ type: "exportSvg" });
+  });
 
   function resetDiagram(): void {
     state.positions = {};
@@ -512,6 +516,19 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   filterInput.addEventListener("input", () => {
     state.filter = filterInput.value;
     applyFilter();
+  });
+
+  filterInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const query = state.filter.trim().toLowerCase();
+    if (!query) return;
+    const match = state.data?.nodes.find((node) =>
+      nodeMatches(node, query)
+    );
+    if (!match) return;
+    setSelectedNode(match.id);
+    fitToNode(match.id);
   });
 
   let resizeTimer: number | undefined;
@@ -538,6 +555,17 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         return;
       }
 
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setToolbarOpen(true);
+        filterInput.focus();
+        filterInput.select();
+        return;
+      }
+
       if (event.key === "Escape") {
         if (!colorPicker.hidden) {
           closeColorPicker();
@@ -556,8 +584,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           state.filter = "";
           applyFilter();
         } else {
-          state.selectedNode = null;
-          applyActiveClasses();
+          clearSelection();
         }
         return;
       }
@@ -570,6 +597,33 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         event.preventDefault();
         setToolbarOpen(true);
         filterInput.focus();
+        return;
+      }
+
+      if (
+        document.activeElement instanceof HTMLInputElement ||
+        document.activeElement instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      if (event.key === "f" || event.key === "F") {
+        event.preventDefault();
+        fit();
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        zoomBy(1.2);
+        return;
+      }
+      if (event.key === "-") {
+        event.preventDefault();
+        zoomBy(1 / 1.2);
+        return;
+      }
+      if (event.key === "0") {
+        event.preventDefault();
+        zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / state.scale);
       }
     },
     { signal: controller.signal }
@@ -1800,6 +1854,19 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     }
   }
 
+  function nodeMatches(node: DiagramNode, query: string): boolean {
+    return (
+      !query ||
+      node.name.toLowerCase().includes(query) ||
+      node.namespace.toLowerCase().includes(query) ||
+      node.fields.some(
+        (field) =>
+          field.name.toLowerCase().includes(query) ||
+          field.type.toLowerCase().includes(query)
+      )
+    );
+  }
+
   function applyFilter(): void {
     const query = state.filter.trim().toLowerCase();
     const matches = new Map<string, boolean>();
@@ -1807,15 +1874,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     toolbarToggle.dataset.filtered = String(Boolean(query));
 
     for (const node of state.data?.nodes ?? []) {
-      const match =
-        !query ||
-        node.name.toLowerCase().includes(query) ||
-        node.namespace.toLowerCase().includes(query) ||
-        node.fields.some(
-          (field) =>
-            field.name.toLowerCase().includes(query) ||
-            field.type.toLowerCase().includes(query)
-        );
+      const match = nodeMatches(node, query);
 
       matches.set(node.id, match);
       nodeEls.get(node.id)?.classList.toggle("is-filtered", !match);
@@ -2124,6 +2183,31 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     edgesEl.setAttribute("height", String(height));
     edgesEl.style.width = `${width}px`;
     edgesEl.style.height = `${height}px`;
+  }
+
+  function fitToNode(id: string): void {
+    const node = nodeById.get(id);
+    const position = state.positions[id];
+    if (!node || !position) return;
+
+    const width = nodeWidth();
+    const height = heightFor(node);
+    const rect = canvas.getBoundingClientRect();
+    const padding = scaleUnits(BASE_FIT_PADDING);
+    const scale = clamp(
+      Math.min(
+        (rect.width - padding * 2) / (width * 2.2),
+        (rect.height - padding * 2) / (height * 2.2),
+        1.4
+      ),
+      MIN_SCALE,
+      MAX_SCALE
+    );
+
+    state.scale = scale;
+    state.tx = rect.width / 2 - (position.x + width / 2) * scale;
+    state.ty = rect.height / 2 - (position.y + height / 2) * scale;
+    applyTransform();
   }
 
   function fit(): void {
