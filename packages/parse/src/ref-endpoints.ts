@@ -51,6 +51,20 @@ export function buildRefIndex(ast: Namespace[]): RefIndex {
   };
 }
 
+export function isRefEndpoint(endpoint: unknown): endpoint is RefEndpoint {
+  if (!endpoint || typeof endpoint !== "object") return false;
+  const candidate = endpoint as Partial<RefEndpoint>;
+  return (
+    typeof candidate.table === "string" &&
+    candidate.table.length > 0 &&
+    Array.isArray(candidate.columns) &&
+    candidate.columns.length > 0 &&
+    candidate.columns.every(
+      (column) => typeof column === "string" && column.length > 0
+    )
+  );
+}
+
 /**
  * Resolve a ref endpoint to its namespace, entity, and fields. Relation fields
  * are not valid foreign-key columns.

@@ -1,6 +1,7 @@
 import { splitAttributeParams } from "./attribute";
 import {
   buildRefIndex,
+  isRefEndpoint,
   resolveRefEndpoint,
   type ResolvedRefEndpoint,
 } from "./ref-endpoints";
@@ -9,7 +10,6 @@ import type {
   Field,
   Namespace,
   Ref,
-  RefEndpoint,
   YetiError,
 } from "./types";
 
@@ -126,20 +126,6 @@ function cloneNamespace(namespace: Namespace): Namespace {
       })),
     })),
   };
-}
-
-function isRefEndpoint(endpoint: unknown): endpoint is RefEndpoint {
-  if (!endpoint || typeof endpoint !== "object") return false;
-  const candidate = endpoint as Partial<RefEndpoint>;
-  return (
-    typeof candidate.table === "string" &&
-    candidate.table.length > 0 &&
-    Array.isArray(candidate.columns) &&
-    candidate.columns.length > 0 &&
-    candidate.columns.every(
-      (column) => typeof column === "string" && column.length > 0
-    )
-  );
 }
 
 function refOptions(ref: Ref): RefOptions {
