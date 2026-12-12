@@ -9,7 +9,7 @@ import {
   tableKey,
   type BuiltColumn,
 } from "./build";
-import { buildRef } from "./relations";
+import { buildRef, disambiguateInverses } from "./relations";
 
 export interface MySQLQueryable {
   query<T = Record<string, unknown>>(
@@ -317,6 +317,7 @@ export async function introspectMySQL(
     { column: string; reference: string; options: string[] }[]
   >();
   const compositeForeignKeysByTable = new Map<string, Ref[]>();
+  const compositeFallbacksByTable = new Map<string, Attribute[]>();
 
   for (const rows of foreignKeyGroups.values()) {
     if (rows.length !== 1) {
@@ -339,24 +340,47 @@ export async function introspectMySQL(
       if (rule?.update_rule && rule.update_rule !== "NO ACTION") {
         options.push(`onUpdate: ${normalizeRule(rule.update_rule)}`);
       }
-      options.push(`map: ${first.constraint_name}`);
 
       const key = tableKey(first.table_schema, first.table_name);
-      const list = compositeForeignKeysByTable.get(key) ?? [];
-      list.push(
-        buildRef({
-          sourceTable: first.table_name,
-          sourceColumns: localColumns,
-          targetNamespace:
-            first.foreign_table_schema === first.table_schema
-              ? undefined
-              : first.foreign_table_schema,
-          targetTable: first.foreign_table_name,
-          targetColumns,
-          options,
-        })
-      );
-      compositeForeignKeysByTable.set(key, list);
+      const resolvable =
+        schemaSet.has(first.foreign_table_schema) &&
+        columnsByTable.has(
+          tableKey(first.foreign_table_schema, first.foreign_table_name)
+        );
+
+      if (resolvable) {
+        const list = compositeForeignKeysByTable.get(key) ?? [];
+        list.push(
+          buildRef({
+            sourceTable: first.table_name,
+            sourceColumns: localColumns,
+            targetNamespace:
+              first.foreign_table_schema === first.table_schema
+                ? undefined
+                : first.foreign_table_schema,
+            targetTable: first.foreign_table_name,
+            targetColumns,
+            options: [...options, `map: ${first.constraint_name}`],
+          })
+        );
+        compositeForeignKeysByTable.set(key, list);
+      } else {
+        const target =
+          first.foreign_table_schema === first.table_schema
+            ? first.foreign_table_name
+            : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+        const list = compositeFallbacksByTable.get(key) ?? [];
+        list.push({
+          name: "fk",
+          params: [
+            `(${localColumns.join(", ")})`,
+            `> ${target}.(${targetColumns.join(", ")})`,
+            ...options,
+            `name: ${first.constraint_name}`,
+          ],
+        });
+        compositeFallbacksByTable.set(key, list);
+      }
       continue;
     }
 
@@ -403,6 +427,17 @@ export async function introspectMySQL(
     else compositeFksBySchema.set(schema, [[key, refs]]);
   }
 
+  const compositeFallbacksBySchema = new Map<
+    string,
+    Array<[string, Attribute[]]>
+  >();
+  for (const [key, attributes] of compositeFallbacksByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = compositeFallbacksBySchema.get(schema);
+    if (entries) entries.push([key, attributes]);
+    else compositeFallbacksBySchema.set(schema, [[key, attributes]]);
+  }
+
   const foreignKeysBySchema = new Map<
     string,
     Array<[string, { column: string; reference: string; options: string[] }[]]>
@@ -438,6 +473,17 @@ export async function introspectMySQL(
         };
       });
 
+      const fallbackForeignKeys = (foreignKeysByTable.get(key) ?? []).filter(
+        (foreignKey) => {
+          const target = parseReferenceTarget(foreignKey.reference, schemaName);
+          return (
+            !target ||
+            !schemaSet.has(target.namespace) ||
+            !columnsByTable.has(tableKey(target.namespace, target.table))
+          );
+        }
+      );
+
       entities.push(
         buildEntity({
           tableName,
@@ -446,11 +492,25 @@ export async function introspectMySQL(
           uniqueConstraints: uniqueConstraints.get(key) ?? [],
           uniqueIndexes: uniqueIndexes.get(key) ?? [],
           indexes: plainIndexes.get(key) ?? [],
-          foreignKeys: [],
+          foreignKeys: fallbackForeignKeys,
           tableNote: tableComments.get(key),
           columnNotes,
         })
       );
+    }
+
+    const entityByName = new Map(
+      entities.map((entity) => [entity.name, entity])
+    );
+
+    for (const [key, attributes] of compositeFallbacksBySchema.get(
+      schemaName
+    ) ?? []) {
+      const [, sourceTable] = splitTableKey(key);
+      const entity = entityByName.get(sourceTable);
+      if (!entity) continue;
+
+      entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
     const refs: Ref[] = (compositeFksBySchema.get(schemaName) ?? []).flatMap(
@@ -482,6 +542,7 @@ export async function introspectMySQL(
       }
     }
 
+    disambiguateInverses(refs);
     namespaces.push(
       buildNamespace(schemaName, entities, [...enumMap.values()], refs)
     );

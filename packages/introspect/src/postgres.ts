@@ -8,7 +8,7 @@ import type {
   Ref,
   View,
 } from "@yeti-org/parse";
-import { buildRef } from "./relations";
+import { buildRef, disambiguateInverses } from "./relations";
 
 export interface PostgresQueryable {
   query<T = Record<string, unknown>>(
@@ -460,6 +460,7 @@ export async function introspectPostgres(
     }[]
   >();
   const compositeForeignKeysByTable = new Map<string, Ref[]>();
+  const compositeFallbacksByTable = new Map<string, Attribute[]>();
 
   for (const rows of fkGroups.values()) {
     if (rows.length !== 1) {
@@ -479,24 +480,47 @@ export async function introspectPostgres(
       if (first.update_rule !== "NO ACTION") {
         options.push(`onUpdate: ${normalizeRule(first.update_rule)}`);
       }
-      options.push(`map: ${first.constraint_name}`);
 
       const key = tableKey(first.table_schema, first.table_name);
-      const list = compositeForeignKeysByTable.get(key) ?? [];
-      list.push(
-        buildRef({
-          sourceTable: first.table_name,
-          sourceColumns: localColumns,
-          targetNamespace:
-            first.foreign_table_schema === first.table_schema
-              ? undefined
-              : first.foreign_table_schema,
-          targetTable: first.foreign_table_name,
-          targetColumns,
-          options,
-        })
-      );
-      compositeForeignKeysByTable.set(key, list);
+      const resolvable =
+        schemaSet.has(first.foreign_table_schema) &&
+        columnsByTable.has(
+          tableKey(first.foreign_table_schema, first.foreign_table_name)
+        );
+
+      if (resolvable) {
+        const list = compositeForeignKeysByTable.get(key) ?? [];
+        list.push(
+          buildRef({
+            sourceTable: first.table_name,
+            sourceColumns: localColumns,
+            targetNamespace:
+              first.foreign_table_schema === first.table_schema
+                ? undefined
+                : first.foreign_table_schema,
+            targetTable: first.foreign_table_name,
+            targetColumns,
+            options: [...options, `map: ${first.constraint_name}`],
+          })
+        );
+        compositeForeignKeysByTable.set(key, list);
+      } else {
+        const target =
+          first.foreign_table_schema === first.table_schema
+            ? first.foreign_table_name
+            : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+        const list = compositeFallbacksByTable.get(key) ?? [];
+        list.push({
+          name: "fk",
+          params: [
+            `(${localColumns.join(", ")})`,
+            `> ${target}.(${targetColumns.join(", ")})`,
+            ...options,
+            `name: ${first.constraint_name}`,
+          ],
+        });
+        compositeFallbacksByTable.set(key, list);
+      }
       continue;
     }
 
@@ -572,6 +596,17 @@ export async function introspectPostgres(
     const entries = compositeFksBySchema.get(schema);
     if (entries) entries.push([key, refs]);
     else compositeFksBySchema.set(schema, [[key, refs]]);
+  }
+
+  const compositeFallbacksBySchema = new Map<
+    string,
+    Array<[string, Attribute[]]>
+  >();
+  for (const [key, attributes] of compositeFallbacksByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = compositeFallbacksBySchema.get(schema);
+    if (entries) entries.push([key, attributes]);
+    else compositeFallbacksBySchema.set(schema, [[key, attributes]]);
   }
 
   const foreignKeysBySchema = new Map<
@@ -681,6 +716,20 @@ export async function introspectPostgres(
       });
     }
 
+    const entityByName = new Map(
+      entities.map((entity) => [entity.name, entity])
+    );
+
+    for (const [key, attributes] of compositeFallbacksBySchema.get(
+      schemaName
+    ) ?? []) {
+      const [, sourceTable] = splitTableKey(key);
+      const entity = entityByName.get(sourceTable);
+      if (!entity) continue;
+
+      entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
+    }
+
     const refs: Ref[] = (compositeFksBySchema.get(schemaName) ?? []).flatMap(
       ([, compositeRefs]) => compositeRefs
     );
@@ -691,8 +740,20 @@ export async function introspectPostgres(
 
       for (const foreignKey of foreignKeys) {
         const target = parseReferenceTarget(foreignKey.reference, schemaName);
-        if (!target) continue;
-        if (!columnsByTable.has(tableKey(target.namespace, target.table))) {
+        if (
+          !target ||
+          !schemaSet.has(target.namespace) ||
+          !columnsByTable.has(tableKey(target.namespace, target.table))
+        ) {
+          const field = entityByName
+            .get(sourceTable)
+            ?.fields.find((candidate) => candidate.name === foreignKey.column);
+          if (field) {
+            field.attributes.push({
+              name: "fk",
+              params: [foreignKey.reference, ...foreignKey.options],
+            });
+          }
           continue;
         }
 
@@ -717,6 +778,8 @@ export async function introspectPostgres(
         );
       }
     }
+
+    disambiguateInverses(refs);
 
     const viewKeys = viewKeysBySchema.get(schemaName) ?? [];
     const views: View[] = viewKeys.map((key) => {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import Database from "better-sqlite3";
-import { YetiParser } from "@yeti-org/parse";
+import { YetiParser, resolveRelationships } from "@yeti-org/parse";
 import { introspectPostgres } from "../postgres";
 import { introspectSQLite } from "../sqlite";
 import { introspectMySQL } from "../mysql";
@@ -95,6 +95,103 @@ describe("PostgreSQL introspection", () => {
       await db.close();
     }
   }, 30_000);
+
+  it("disambiguates two foreign keys to the same target", async () => {
+    const db = new PGlite();
+
+    try {
+      await db.exec(`
+        CREATE SCHEMA app;
+        CREATE TABLE app.users (id SERIAL PRIMARY KEY);
+        CREATE TABLE app.posts (
+          id SERIAL PRIMARY KEY,
+          author_id INTEGER NOT NULL REFERENCES app.users(id),
+          editor_id INTEGER REFERENCES app.users(id)
+        );
+      `);
+
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
+      expect(source).toContain("inverse:");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
+
+      const names = resolveRelationships(parsed.ast)
+        .relationships.flatMap((relationship) => relationship.properties)
+        .filter((property) => property.entity === "users")
+        .map((property) => property.name);
+
+      expect(names).toHaveLength(2);
+      expect(new Set(names).size).toBe(2);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("keeps a foreign key to a table outside the introspected schemas", async () => {
+    const db = new PGlite();
+
+    try {
+      await db.exec(`
+        CREATE SCHEMA app;
+        CREATE SCHEMA other;
+        CREATE TABLE other.accounts (id SERIAL PRIMARY KEY);
+        CREATE TABLE app.posts (
+          id SERIAL PRIMARY KEY,
+          account_id INTEGER NOT NULL,
+          CONSTRAINT posts_account_fk FOREIGN KEY (account_id)
+            REFERENCES other.accounts(id) ON DELETE CASCADE
+        );
+      `);
+
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
+
+      expect(source).toContain("@fk(> other.accounts.id, onDelete: cascade)");
+      expect(source).not.toContain("ref posts.account_id");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("keeps a composite foreign key to a table outside the introspected schemas", async () => {
+    const db = new PGlite();
+
+    try {
+      await db.exec(`
+        CREATE SCHEMA app;
+        CREATE SCHEMA other;
+        CREATE TABLE other.pairs (a INTEGER, b TEXT, PRIMARY KEY (a, b));
+        CREATE TABLE app.shipments (
+          id SERIAL PRIMARY KEY,
+          order_id INTEGER NOT NULL,
+          region TEXT NOT NULL,
+          CONSTRAINT shipments_pair_fk FOREIGN KEY (order_id, region)
+            REFERENCES other.pairs(a, b) ON DELETE CASCADE
+        );
+      `);
+
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
+
+      expect(source).toContain(
+        "@fk((order_id, region), > other.pairs.(a, b), onDelete: cascade, name: 'shipments_pair_fk')"
+      );
+      expect(source).not.toContain("ref shipments.(order_id, region)");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
 });
 
 describe("SQLite introspection", () => {
@@ -145,6 +242,31 @@ describe("SQLite introspection", () => {
 
       const parsed = new YetiParser(source).parse();
       expect(parsed.errors).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("keeps a foreign key to a missing table", () => {
+    const db = new Database(":memory:");
+
+    try {
+      db.exec(`
+        CREATE TABLE posts (
+          id INTEGER PRIMARY KEY,
+          ghost_id INTEGER REFERENCES ghosts(id)
+        );
+      `);
+
+      const ast = introspectSQLite(db);
+      const source = renderSchema(ast);
+
+      expect(source).toContain("@fk(> ghosts.id");
+      expect(source).not.toContain("ref posts.ghost_id");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
     } finally {
       db.close();
     }

@@ -1,5 +1,5 @@
 import type { Attribute, Entity, Field, Namespace, Ref } from "@yeti-org/parse";
-import { buildRef } from "./relations";
+import { buildRef, disambiguateInverses } from "./relations";
 
 export interface SQLiteQueryable {
   prepare(sql: string): {
@@ -173,6 +173,7 @@ export function introspectSQLite(
       .prepare(`PRAGMA foreign_key_list(${quoteSqliteIdentifier(table.name)})`)
       .all() as ForeignKeyRow[];
     const foreignKeyGroups = groupBy(foreignKeys, (row) => String(row.id));
+    const fallbackBodyAttributes: Attribute[] = [];
 
     for (const rows of foreignKeyGroups.values()) {
       if (rows.length !== 1) {
@@ -195,15 +196,26 @@ export function introspectSQLite(
           options.push(`onUpdate: ${normalizeRule(first.on_update)}`);
         }
 
-        refs.push(
-          buildRef({
-            sourceTable: table.name,
-            sourceColumns: localColumns,
-            targetTable: first.table,
-            targetColumns,
-            options,
-          })
-        );
+        if (tableInfo.has(first.table)) {
+          refs.push(
+            buildRef({
+              sourceTable: table.name,
+              sourceColumns: localColumns,
+              targetTable: first.table,
+              targetColumns,
+              options,
+            })
+          );
+        } else {
+          fallbackBodyAttributes.push({
+            name: "fk",
+            params: [
+              `(${localColumns.join(", ")})`,
+              `> ${first.table}.(${targetColumns.join(", ")})`,
+              ...options,
+            ],
+          });
+        }
         continue;
       }
 
@@ -226,6 +238,14 @@ export function introspectSQLite(
 
       const field = fieldByName.get(foreignKey.from);
       if (field) {
+        if (!tableInfo.has(foreignKey.table)) {
+          field.attributes.push({
+            name: "fk",
+            params: [`> ${foreignKey.table}.${targetColumn}`, ...options],
+          });
+          continue;
+        }
+
         refs.push(
           buildRef({
             sourceTable: table.name,
@@ -242,8 +262,12 @@ export function introspectSQLite(
       name: table.name,
       fields,
       attributes: entityAttributes,
+      bodyAttributes:
+        fallbackBodyAttributes.length > 0 ? fallbackBodyAttributes : undefined,
     });
   }
+
+  disambiguateInverses(refs);
 
   return [{ name: namespaceName, entities, enums: [], refs }];
 }
