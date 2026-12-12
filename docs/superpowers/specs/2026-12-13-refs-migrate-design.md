@@ -7,7 +7,9 @@
 
 Give users a mechanical way to move a schema from legacy relationship syntax
 (inline `@fk`, composite body `@fk`, entity-typed relation fields, `@relation`)
-to top-level refs, without changing the generated DDL or TypeScript/Zod output.
+to top-level refs. Generated DDL is unchanged. Property names declared by
+relation fields are preserved with `as:`/`inverse:`; bare foreign keys gain the
+ref-inferred TypeScript/Zod relationship properties.
 
 This is the migration tooling that gates deprecation warnings and eventual
 removal of the legacy syntax.
@@ -18,8 +20,8 @@ removal of the legacy syntax.
 - Migrate one file at a time; imported files are left alone.
 - Preserve DDL: generate SQL from the original and migrated ASTs and require the
   same output.
-- Preserve TypeScript/Zod property names by carrying existing relation-field
-  names into `as:`/`inverse:`.
+- Preserve TypeScript/Zod property names declared by relation fields by carrying
+  them into `as:`/`inverse:`. Bare foreign keys gain the ref-inferred properties.
 - Be idempotent: a migrated file is unchanged by a second run.
 - Report every declaration that cannot be migrated instead of guessing.
 - Never run automatically from `yeti format`.

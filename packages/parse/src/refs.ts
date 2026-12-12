@@ -1,11 +1,12 @@
 import { splitAttributeParams } from "./attribute";
+import { getEntityAttributes } from "./relations";
 import {
   buildRefIndex,
   isRefEndpoint,
   resolveRefEndpoint,
   type ResolvedRefEndpoint,
 } from "./ref-endpoints";
-import type { Field, Namespace, Ref, YetiError } from "./types";
+import type { Entity, Field, Namespace, Ref, YetiError } from "./types";
 
 interface RefOptions {
   onDelete?: string;
@@ -159,7 +160,7 @@ function addSingleColumnRef(
     params: [referenceFor(target), ...optionParams(options)],
   });
 
-  if (ref.operator === "-" && !hasUnique(field)) {
+  if (ref.operator === "-" && !hasUnique(field, source.entity)) {
     field.attributes.push({ name: "unique", params: [] });
   }
 }
@@ -200,15 +201,20 @@ function addCompositeRef(
   ];
 
   if (ref.operator === "-") {
+    const target = [...local].sort();
     const hasCompositeUnique = [
       ...(source.entity.attributes ?? []),
       ...(source.entity.bodyAttributes ?? []),
     ].some((attr) => {
       const name = attr.name.toLowerCase();
-      return (
-        (name === "unique" || name === "primary_key") &&
-        local.every((column) => attr.params.includes(column))
-      );
+      if (name !== "unique" && name !== "primary_key") return false;
+
+      const { positional } = splitAttributeParams(attr);
+      if (positional.length !== target.length) return false;
+
+      return [...positional]
+        .sort()
+        .every((column, index) => column === target[index]);
     });
     if (!hasCompositeUnique) {
       source.entity.attributes = [
@@ -309,10 +315,22 @@ function optionParams(options: RefOptions): string[] {
   return params;
 }
 
-function hasUnique(field: Field): boolean {
-  return field.attributes.some((attr) => {
+function hasUnique(field: Field, entity: Entity): boolean {
+  if (
+    field.attributes.some((attr) => {
+      const name = attr.name.toLowerCase();
+      return name === "unique" || name === "pk";
+    })
+  ) {
+    return true;
+  }
+
+  return getEntityAttributes(entity).some((attr) => {
     const name = attr.name.toLowerCase();
-    return name === "unique" || name === "pk";
+    if (name !== "unique" && name !== "primary_key") return false;
+
+    const { positional } = splitAttributeParams(attr);
+    return positional.length === 1 && positional[0] === field.name;
   });
 }
 

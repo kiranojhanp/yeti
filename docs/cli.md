@@ -155,6 +155,11 @@ without guessing:
 - relation fields with doc or trailing comments
 - malformed targets and property-name collisions
 
+A ref is the relationship source, so migrating a bare `@fk` also adds the
+inferred TypeScript/Zod relationship properties (for example `author` and
+`posts`). Names already declared on relation fields are preserved with
+`as:`/`inverse:`.
+
 Warnings do not change the exit code. Parse errors exit `3`.
 
 With `--json`, the result includes `migrated`, `skipped`, `changed`, and the

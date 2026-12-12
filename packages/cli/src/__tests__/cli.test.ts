@@ -310,6 +310,25 @@ describe("yeti migrate refs", () => {
     expect(payload.ok).toBe(false);
     expect(payload.errors.length).toBeGreaterThan(0);
   });
+
+  it("rejects --json with --write or -o", () => {
+    const file = writeLegacy("migrate-flags.yeti", legacySchema);
+
+    const withWrite = run(["migrate", "refs", file, "--json", "--write"]);
+    expect(withWrite.status).toBe(2);
+    expect(withWrite.stderr).toContain("Cannot use --json");
+
+    const withOut = run([
+      "migrate",
+      "refs",
+      file,
+      "--json",
+      "-o",
+      join(dir, "unused.yeti"),
+    ]);
+    expect(withOut.status).toBe(2);
+    expect(withOut.stderr).toContain("Cannot use --json");
+  });
 });
 
 describe("plugins", () => {

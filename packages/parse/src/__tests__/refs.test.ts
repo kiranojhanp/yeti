@@ -199,6 +199,65 @@ namespace app:
     ).toBe(false);
   });
 
+  test("does not duplicate an entity-level unique for one-to-one refs", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity profiles:
+    id: serial @pk
+    user_id: integer!
+    @unique(user_id)
+  ref UserProfile: users.id - profiles.user_id
+`).parse();
+    const expanded = expandRefs(ast);
+    const field = expanded.ast[0].entities[1]!.fields[1]!;
+
+    expect(
+      field.attributes.some((attribute) => attribute.name === "unique")
+    ).toBe(false);
+  });
+
+  test("does not duplicate an entity-level primary key for one-to-one refs", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity profiles @primary_key(user_id):
+    user_id: integer!
+  ref UserProfile: users.id - profiles.user_id
+`).parse();
+    const expanded = expandRefs(ast);
+    const field = expanded.ast[0].entities[1]!.fields[0]!;
+
+    expect(
+      field.attributes.some((attribute) => attribute.name === "unique")
+    ).toBe(false);
+  });
+
+  test("adds a unique when a one-to-one composite ref is only part of a key", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    line: integer!
+    @primary_key(order_id, region, line)
+  ref OrderRef: orders.(id, region) - order_items.(order_id, region)
+`).parse();
+    const expanded = expandRefs(ast);
+    const entity = expanded.ast[0].entities[1]!;
+
+    expect(entity.attributes).toContainEqual({
+      name: "unique",
+      params: ["order_id", "region"],
+    });
+  });
+
   test("reports unknown tables and columns", () => {
     const { ast } = new YetiParser(`
 namespace app:
