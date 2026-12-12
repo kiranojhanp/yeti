@@ -505,6 +505,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     snowflake: "Snowflake",
     vertical: "Vertical",
     horizontal: "Horizontal",
+    "force-directed": "Force-directed",
     manual: "Manual",
   };
 

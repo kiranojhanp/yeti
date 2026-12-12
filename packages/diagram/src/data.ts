@@ -19,6 +19,7 @@ export interface DiagramField {
   kind: DiagramFieldKind;
   pk: boolean;
   fk: boolean;
+  required: boolean;
   unique: boolean;
   file?: string;
   line?: number;
@@ -38,7 +39,12 @@ export interface DiagramNode {
 
 export type DiagramCardinality = "1:1" | "1:N" | "N:1" | "N:N";
 
-export type DiagramLayout = "snowflake" | "vertical" | "horizontal" | "manual";
+export type DiagramLayout =
+  | "snowflake"
+  | "vertical"
+  | "horizontal"
+  | "force-directed"
+  | "manual";
 
 export interface DiagramEdge {
   id: string;
@@ -329,6 +335,7 @@ function toDiagramField(
       primaryKeys.has(field.name) ||
       [...PRIMARY_KEY].some((name) => attributes.has(name)),
     fk: [...FOREIGN_KEY].some((name) => attributes.has(name)),
+    required: field.nullability === "not_null",
     unique: [...UNIQUE].some((name) => attributes.has(name)),
     file: loc?.file,
     line: loc?.startLine,
