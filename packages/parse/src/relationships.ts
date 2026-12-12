@@ -48,7 +48,6 @@ interface RefOptions {
   onDelete?: string;
   onUpdate?: string;
   map?: string;
-  name?: string;
 }
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -165,7 +164,8 @@ export function resolveRelationships(ast: Namespace[]): {
         source,
         target,
         ref.operator,
-        options.inverse
+        options.inverse,
+        sameEntity(source, target)
       );
 
       if (forwardName === undefined) {
@@ -356,7 +356,6 @@ function inferForwardName(
     const column = columns[0]!.name;
     if (column.toLowerCase() !== "id") {
       const stripped = column.replace(/_id$/, "");
-      if (stripped.length > 0 && stripped !== column) return stripped;
       if (stripped.length > 0) return stripped;
     }
   }
@@ -369,12 +368,11 @@ function inferInverseName(
   source: { entity: { name: string } },
   target: { entity: { name: string } },
   operator: Ref["operator"],
-  explicit?: string
+  explicit?: string,
+  selfReference = false
 ): string | undefined {
   if (explicit) return explicit;
-  if (source.entity.name.toLowerCase() === target.entity.name.toLowerCase()) {
-    return undefined;
-  }
+  if (selfReference) return undefined;
   return operator === "-"
     ? singularize(source.entity.name)
     : source.entity.name;
@@ -420,7 +418,6 @@ function refOptions(ref: Ref): RefOptions {
     onDelete: options.ondelete,
     onUpdate: options.onupdate,
     map: options.map,
-    name: options.name,
   };
 }
 

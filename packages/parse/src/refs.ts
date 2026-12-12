@@ -5,7 +5,7 @@ import {
   resolveRefEndpoint,
   type ResolvedRefEndpoint,
 } from "./ref-endpoints";
-import type { Attribute, Field, Namespace, Ref, YetiError } from "./types";
+import type { Field, Namespace, Ref, YetiError } from "./types";
 
 interface RefOptions {
   onDelete?: string;

@@ -288,6 +288,30 @@ namespace app:
     );
   });
 
+  test("infers an inverse for same-named entities in different namespaces", () => {
+    const result = resolve(`
+namespace auth:
+  entity users:
+    id: serial @pk
+namespace app:
+  entity users:
+    id: serial @pk
+    author_id: integer!
+  ref users.author_id > auth.users.id
+`);
+
+    expect(properties(result, "users", "app")).toContainEqual(
+      expect.objectContaining({ name: "author", array: false })
+    );
+    expect(properties(result, "users", "auth")).toContainEqual(
+      expect.objectContaining({
+        name: "users",
+        targetNamespace: "app",
+        array: true,
+      })
+    );
+  });
+
   test("mirrors the FK side for the < operator", () => {
     const result = resolve(`
 namespace app:
