@@ -408,9 +408,9 @@ export async function introspectMSSQL(
       );
     }
 
-    const refs: Ref[] = (
-      compositeFksBySchema.get(schemaName) ?? []
-    ).flatMap(([, compositeRefs]) => compositeRefs);
+    const refs: Ref[] = (compositeFksBySchema.get(schemaName) ?? []).flatMap(
+      ([, compositeRefs]) => compositeRefs
+    );
 
     for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
       []) {

@@ -343,4 +343,3 @@ export function refPropertiesByEntity(
 
   return properties;
 }
-

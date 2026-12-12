@@ -71,12 +71,12 @@ namespace app:
   ref posts.author_id > users.id [as: writer, inverse: written_posts]
 `);
 
-    expect(properties(result, "posts").map((property) => property.name)).toEqual([
-      "writer",
-    ]);
-    expect(properties(result, "users").map((property) => property.name)).toEqual([
-      "written_posts",
-    ]);
+    expect(
+      properties(result, "posts").map((property) => property.name)
+    ).toEqual(["writer"]);
+    expect(
+      properties(result, "users").map((property) => property.name)
+    ).toEqual(["written_posts"]);
   });
 
   test("infers one-to-one properties from the - operator", () => {
@@ -176,10 +176,9 @@ namespace app:
   ref employees.manager_id > employees.id [as: manager, inverse: reports]
 `);
 
-    expect(properties(result, "employees").map((property) => property.name)).toEqual([
-      "manager",
-      "reports",
-    ]);
+    expect(
+      properties(result, "employees").map((property) => property.name)
+    ).toEqual(["manager", "reports"]);
     expect(
       properties(result, "employees").find(
         (property) => property.name === "reports"
@@ -196,9 +195,9 @@ namespace app:
   ref employees.manager_id > employees.id [as: manager]
 `);
 
-    expect(properties(result, "employees").map((property) => property.name)).toEqual([
-      "manager",
-    ]);
+    expect(
+      properties(result, "employees").map((property) => property.name)
+    ).toEqual(["manager"]);
     expect(hasCode(result.errors, "VALIDATE.SELF_REF_INVERSE_MISSING")).toBe(
       true
     );

@@ -155,7 +155,9 @@ describe("completion", () => {
     expect(items.find((item) => item.label === "fk")?.tags).toContain(
       CompletionItemTag.Deprecated
     );
-    expect(items.find((item) => item.label === "relation")?.tags).toBeUndefined();
+    expect(
+      items.find((item) => item.label === "relation")?.tags
+    ).toBeUndefined();
   });
 
   it("suggests FK targets after >", () => {

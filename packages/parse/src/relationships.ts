@@ -5,13 +5,7 @@ import {
   resolveRefEndpoint,
 } from "./ref-endpoints";
 import { analyzeRelations } from "./relations-analysis";
-import type {
-  Field,
-  Location,
-  Namespace,
-  Ref,
-  YetiError,
-} from "./types";
+import type { Field, Location, Namespace, Ref, YetiError } from "./types";
 
 export type RelationshipOrigin = "ref" | "relation-field";
 
@@ -106,7 +100,10 @@ export function resolveRelationships(ast: Namespace[]): {
       if (ref.operator === "<>") {
         const forward = addProperty({
           owner: { namespace: left.namespace.name, entity: left.entity.name },
-          target: { namespace: right.namespace.name, entity: right.entity.name },
+          target: {
+            namespace: right.namespace.name,
+            entity: right.entity.name,
+          },
           name: options.as ?? right.entity.name,
           array: true,
           origin: "ref",
@@ -159,8 +156,17 @@ export function resolveRelationships(ast: Namespace[]): {
         continue;
       }
 
-      const forwardName = inferForwardName(source.columns, target.entity.name, options.as);
-      const inverseName = inferInverseName(source, target, ref.operator, options.inverse);
+      const forwardName = inferForwardName(
+        source.columns,
+        target.entity.name,
+        options.as
+      );
+      const inverseName = inferInverseName(
+        source,
+        target,
+        ref.operator,
+        options.inverse
+      );
 
       if (forwardName === undefined) {
         errors.push({
@@ -171,10 +177,7 @@ export function resolveRelationships(ast: Namespace[]): {
         });
       }
 
-      if (
-        options.inverse === undefined &&
-        sameEntity(source, target)
-      ) {
+      if (options.inverse === undefined && sameEntity(source, target)) {
         errors.push({
           message: `Ref "${label}" is a self-reference; add inverse: to emit a back-relation`,
           severity: "warning",

@@ -1,11 +1,5 @@
 import { analyzeRelations } from "./relations-analysis";
-import type {
-  Entity,
-  Field,
-  Namespace,
-  RefEndpoint,
-  YetiError,
-} from "./types";
+import type { Entity, Field, Namespace, RefEndpoint, YetiError } from "./types";
 
 export interface RefIndex {
   namespaces: Map<string, Namespace>;
@@ -43,10 +37,7 @@ export function buildRefIndex(ast: Namespace[]): RefIndex {
     entities,
     fields: new WeakMap<Entity, Map<string, Field>>(),
     relations: new Map(
-      ast.map((namespace) => [
-        namespace.name,
-        analyzeRelations(namespace),
-      ])
+      ast.map((namespace) => [namespace.name, analyzeRelations(namespace)])
     ),
   };
 }

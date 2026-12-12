@@ -1,10 +1,4 @@
-import type {
-  Attribute,
-  Entity,
-  Field,
-  Namespace,
-  Ref,
-} from "@yeti-org/parse";
+import type { Attribute, Entity, Field, Namespace, Ref } from "@yeti-org/parse";
 
 export interface BuiltColumn {
   name: string;

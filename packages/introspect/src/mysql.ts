@@ -453,9 +453,9 @@ export async function introspectMySQL(
       );
     }
 
-    const refs: Ref[] = (
-      compositeFksBySchema.get(schemaName) ?? []
-    ).flatMap(([, compositeRefs]) => compositeRefs);
+    const refs: Ref[] = (compositeFksBySchema.get(schemaName) ?? []).flatMap(
+      ([, compositeRefs]) => compositeRefs
+    );
 
     for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
       []) {
@@ -483,12 +483,7 @@ export async function introspectMySQL(
     }
 
     namespaces.push(
-      buildNamespace(
-        schemaName,
-        entities,
-        [...enumMap.values()],
-        refs
-      )
+      buildNamespace(schemaName, entities, [...enumMap.values()], refs)
     );
   }
 
