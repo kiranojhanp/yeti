@@ -296,16 +296,17 @@ the previous one. See [Plugins](plugins.md).
 The JSON shapes are stable enough for scripts, but they are not a versioned API
 before 1.0.
 
-| Command                     | Shape                                          |
-| --------------------------- | ---------------------------------------------- |
-| `generate --json` (success) | `{ ok: true, dialect, sql, diagnostics }`      |
-| `generate --json` (errors)  | `{ ok: false, errors }`                        |
-| `validate --json`           | `{ ok, errors }`                               |
-| `format --json`             | `{ ok, code, changed }` or `{ ok, errors }`    |
-| `format --check --json`     | `{ ok, formatted }`                            |
-| `parse`                     | AST array, or `{ ok: false, ast, errors }`     |
-| `pull --json`               | AST array                                      |
-| `diff --json`               | `{ ok, destructive, statements, diagnostics }` |
+| Command                     | Shape                                              |
+| --------------------------- | -------------------------------------------------- |
+| `generate --json` (success) | `{ ok: true, dialect, sql, diagnostics }`          |
+| `generate --json` (errors)  | `{ ok: false, errors }`                            |
+| `validate --json`           | `{ ok, errors }`                                   |
+| `format --json`             | `{ ok, code, changed }` or `{ ok, errors }`        |
+| `format --check --json`     | `{ ok, formatted }`                                |
+| `migrate refs --json`       | `{ ok, code, changed, migrated, skipped, errors }` |
+| `parse`                     | AST array, or `{ ok: false, ast, errors }`         |
+| `pull --json`               | AST array                                          |
+| `diff --json`               | `{ ok, destructive, statements, diagnostics }`     |
 
 Every diagnostic has `message`, `severity` (`error` or `warning`), and usually
 `code` and `loc` with `startLine`, `startColumn`, `endLine`, and `endColumn`.
