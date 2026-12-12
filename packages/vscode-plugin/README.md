@@ -48,6 +48,11 @@ CLI on your `PATH`.
 | `Yeti: Save SQL As…`       | Write the generated SQL to a `.sql` file                           |
 | `Yeti: Select SQL Dialect` | Choose PostgreSQL, MySQL, SQLite, or SQL Server for this workspace |
 | `Yeti: Export Diagram as SVG` | Save the current diagram as a standalone SVG |
+| `Yeti: Diagram Layout` | Choose Snowflake, Vertical, Horizontal, or Force-directed |
+| `Yeti: Diagram Spacing` | Set the target gap between tables |
+| `Yeti: Diagram Notation` | Choose Crow’s Foot or Numeric symbols |
+| `Yeti: Diagram Symbols` | Show symbols on demand, always, or never |
+| `Yeti: Compare Diagram Layouts` | Compare metrics and apply a layout |
 
 ## Settings
 
@@ -66,51 +71,33 @@ Open the preview with **Yeti: Open Diagram** from the editor title bar or the
 command palette. It opens in a tab beside the active `.yeti` file, follows that
 file, and resolves imports.
 
-- Entity and view cards show fields with Phosphor type icons, `PK`/`FK` tags, and colored headers
+The preview contains only the diagram. Layout, spacing, notation, symbols and
+export are VS Code commands in the editor title bar, context menu, and command
+palette; their values live in VS Code settings.
+
+- The canvas uses the Schema Orbit card design: depth-colored headers,
+  namespace, compact name/type rows, and `PK`/`FK`/`U` markers
 - Foreign keys, entity-typed relations, composite keys, and top-level refs draw
-  as edges with cardinality
-- Auto-layout on open. The **Layout** button in the footer offers **Snowflake**
-  (radial), **Vertical**, **Horizontal**, **Force-directed**, and **Manual**,
-  plus a spacing slider and **Compare layouts…**. Views are grouped after
-  entities; pan, zoom, and fit are in the footer
-- **Symbols** in the footer switches between **Crow’s Foot** and **Numeric**
-  notation and between **On demand**, **Always**, and **Hidden**. The same menu
-  carries the four-cardinality legend
-- The footer shows edge crossings, node overlaps, and diagram dimensions. The
-  eye button marks every crossing; **Compare layouts…** previews all three
-  algorithms with their metrics and lets you apply one
-- Select a table or a line to open the inspector with relationships, columns,
-  and endpoint cardinalities. Hovering a line previews it; clicking pins it
-  and traces the linked field rows. `Ctrl/Cmd+K` focuses the filter, `Enter`
-  jumps to the first match, and `F`, `+`, `-`, `0` control zoom
-- **Export** in the footer or **Yeti: Export Diagram as SVG** writes a complete
-  standalone SVG at 100% scale, including all symbols unless **Hidden** is
-  selected
-- **Manual** keeps your arranged cards and puts newly added tables at the bottom;
-  drag any card to fine-tune its position and it is remembered per schema
-- Click a card to pin its relationships; press Escape or click the canvas to
-  clear. Hover also highlights relationships and shows cardinality
-- Primary keys use a filled key icon and `PK` tag; foreign keys use an outlined
-  key and `FK` tag; enums and entity relations have their own icons
-- Click the color dot in a card header to pick a table color. Colors are saved
-  per schema
-- Double-click a card header, click its `↗` action, or activate a column to jump
-  to its source
-- Collapse a card with the chevron to save vertical space; the state is saved
-- Filter tables and fields with the search box (`/` focuses it)
-- `Ctrl+Enter` / `Cmd+Enter` generates from the preview
-- With no schema open, the preview offers an **Open a .yeti file…** action
-- The **Tools** row collapses the dialect, Generate, and filter controls so the
-  diagram gets the full preview height. The current dialect and layout stay
-  visible
-  in the top bar
-- The diagram scales with your editor font size, or set `yeti.diagram.fontSize`
-  to a fixed pixel size. Fit keeps a readable minimum; drag to pan or use the
-  zoom controls for schemas larger than the preview. Workspace settings override
+  as routed orthogonal edges with crow’s-foot or numeric endpoint symbols
+- Drag to pan and scroll to zoom. The diagram fits when it first opens
+- Click a table to open its source. Hover a line to preview its symbols in
+  **On demand** mode
+- **Yeti: Diagram Layout** switches between Snowflake (radial), Vertical,
+  Horizontal, and Force-directed
+- **Yeti: Diagram Spacing** sets the target gap (40–200 px)
+- **Yeti: Diagram Notation** switches between Crow’s Foot and Numeric;
+  **Yeti: Diagram Symbols** switches between On demand, Always, and Hidden
+- **Yeti: Compare Diagram Layouts** runs all three algorithms and shows their
+  crossings, overlaps, and dimensions in a native quick pick; choosing one
+  applies it
+- **Yeti: Export Diagram as SVG** writes a complete standalone SVG at 100%
+  scale, including all symbols unless **Hidden** is selected
+- `Ctrl+Enter` / `Cmd+Enter` generates SQL from the preview
+- The diagram scales with your editor font size, or set
+  `yeti.diagram.fontSize` to a fixed pixel size. Workspace settings override
   user settings, so each project can choose its own size and layout
 
-The dialect selector and **Generate SQL** live in the preview's **Tools** row. The
-generated SQL opens in a native editor beside the schema, so it keeps syntax
+The generated SQL opens in a native editor beside the schema, so it keeps syntax
 highlighting, find, folding, and your theme. Diagram placement, routing and SVG
 export come from the DOM-free `@yeti-org/diagram/layout` engine.
 

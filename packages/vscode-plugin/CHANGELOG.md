@@ -4,6 +4,12 @@ All notable changes to the Yeti VS Code extension are documented here.
 
 ## [Unreleased]
 
+- The diagram preview is now only the diagram. The in-panel tools row, toolbar,
+  footer, layout/notation menus, inspector, compare dialog, color picker, and
+  filter are gone. Layout, spacing, notation, symbols, comparison, and export
+  are native VS Code commands in the editor title, context menu, and command
+  palette, with values in VS Code settings. The live canvas now uses the Schema
+  Orbit SVG card renderer, the same design the SVG export uses.
 - Replaced the ELK diagram layout with the Schema Orbit engine. The diagram now
   uses deterministic hierarchical, radial and force-directed placement,
   collision separation, orthogonal routing with an A* fallback and shared-field

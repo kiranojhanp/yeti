@@ -8,6 +8,7 @@ import {
   renderSvg,
   route,
   toLayoutSchema,
+  forest,
   type Box,
   type Diagram,
   type Notation,
@@ -69,7 +70,7 @@ function boxesFromPositions(
   positions: Record<string, { x: number; y: number }>,
   collapsed: ReadonlySet<string>
 ): Box[] {
-  return data.nodes.map((node, id) => {
+  const boxes = data.nodes.map((node, id) => {
     const table = schema.tables[id]!;
     const position = positions[node.id] ?? { x: 0, y: 0 };
     return {
@@ -79,11 +80,13 @@ function boxesFromPositions(
       y: position.y + table.h / 2,
       w: table.w,
       h: table.h,
-      depth: 0,
+      depth: -1,
       role: 0,
       collapsed: collapsed.has(node.id),
     };
   });
+  forest(schema, boxes);
+  return boxes;
 }
 
 /** Render the current schema to a standalone SVG and ask where to save it. */
@@ -135,7 +138,7 @@ export async function exportDiagram(
   const complete = data.nodes.every((node) => positions[node.id]);
 
   let diagram: Diagram;
-  if (complete || !placement) {
+  if (complete) {
     const boxes = boxesFromPositions(schema, data, positions, collapsed);
     const paths = route(boxes, schema.links, { full: true });
     diagram = {
@@ -149,7 +152,10 @@ export async function exportDiagram(
     };
   } else {
     diagram = layout(schema, {
-      ...placement,
+      ...(placement ?? {
+        algorithm: "hierarchical" as const,
+        orientation: "horizontal" as const,
+      }),
       spacing,
       routing: "full",
     });

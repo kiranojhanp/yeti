@@ -83,6 +83,22 @@ export async function activate(
     diagram,
     vscode.commands.registerCommand("yeti.openDiagram", () => diagram.open()),
 
+    vscode.commands.registerCommand("yeti.diagram.layout", () =>
+      diagram.chooseLayout()
+    ),
+    vscode.commands.registerCommand("yeti.diagram.spacing", () =>
+      diagram.chooseSpacing()
+    ),
+    vscode.commands.registerCommand("yeti.diagram.notation", () =>
+      diagram.chooseNotation()
+    ),
+    vscode.commands.registerCommand("yeti.diagram.symbols", () =>
+      diagram.chooseSymbols()
+    ),
+    vscode.commands.registerCommand("yeti.diagram.compare", () =>
+      diagram.compareLayouts()
+    ),
+
     vscode.commands.registerCommand("yeti.exportDiagram", async () => {
       const tracked = await diagram.export();
       const active = vscode.window.activeTextEditor;
