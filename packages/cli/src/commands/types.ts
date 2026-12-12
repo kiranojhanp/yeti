@@ -1,5 +1,6 @@
 import { generateTypes, generateZod } from "@yeti-org/ts";
 import { applyAstPlugins } from "@yeti-org/plugins";
+import { resolveRelationships } from "@yeti-org/parse";
 import {
   collectDiagnostics,
   hasErrors,
@@ -47,11 +48,16 @@ export async function runTypes(
     return EXIT.INTERNAL;
   }
 
-  const diagnostics = collectDiagnostics(
-    applied.ast,
-    parsed.errors,
-    applied.diagnostics
+  const relationDiagnostics = resolveRelationships(applied.ast).errors.filter(
+    (error) =>
+      error.code?.startsWith("VALIDATE.RELATION_") ||
+      error.code === "VALIDATE.SELF_REF_INVERSE_MISSING"
   );
+
+  const diagnostics = collectDiagnostics(applied.ast, parsed.errors, [
+    ...applied.diagnostics,
+    ...relationDiagnostics,
+  ]);
 
   if (hasErrors(diagnostics)) {
     reportDiagnostics(file, diagnostics, options.json);
