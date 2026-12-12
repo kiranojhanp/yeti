@@ -40,6 +40,7 @@ describe("renderSvg", () => {
       {
         id: 0,
         name: "users <admin>",
+        namespace: "core",
         fields: [{ name: "id", type: "int", pk: true, fk: false, required: true, unique: false }],
         w: 260,
         h: 66,
@@ -67,6 +68,8 @@ describe("renderSvg", () => {
     const svg = renderSvg(diagram);
     expect(svg).toContain('viewBox="-32 -32 324 130"');
     expect(svg).toContain("users &lt;admin&gt;");
+    expect(svg).toContain("core");
+    expect(svg).toContain(">PK<");
   });
 
   it("drops symbols when hidden", () => {

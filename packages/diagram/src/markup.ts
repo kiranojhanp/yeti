@@ -39,7 +39,7 @@ export function diagramMarkup(): string {
         <button class="empty-action icon-label" id="yeti-openSchema" type="button"><span data-icon="folderOpen"></span>Open a .yeti file…</button>
       </div>
       <div class="world" id="yeti-world" hidden>
-        <svg class="edges" id="yeti-edges" aria-hidden="true"></svg>
+        <svg class="edges" id="yeti-edges" role="group" aria-label="Relationships"></svg>
         <div class="nodes" id="yeti-nodes"></div>
       </div>
     </main>

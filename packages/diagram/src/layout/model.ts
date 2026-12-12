@@ -45,6 +45,8 @@ export interface LayoutTable {
   w: number;
   h: number;
   collapsed?: boolean;
+  /** Scale applied to HEAD/ROW when the card was measured. Defaults to 1. */
+  scale?: number;
 }
 
 export interface LayoutEnd {
@@ -60,6 +62,8 @@ export interface LayoutLink {
   b: LayoutEnd;
   name?: string;
   inactive?: boolean;
+  /** Index of the source `DiagramEdge` when the adapter built this link. */
+  source?: number;
 }
 
 export interface LayoutSchema {
@@ -74,13 +78,25 @@ export interface Box extends LayoutTable, Point {
 }
 
 /**
+ * Row centre measured from the top of the card, in the card's scaled pixel
+ * space. Collapsed cards and unknown fields use the header centre. The DOM,
+ * the router and the SVG exporter all consume this function.
+ */
+export function rowCenterFromTop(
+  b: Pick<LayoutTable, "scale" | "collapsed">,
+  index: number
+): number {
+  const scale = b.scale ?? 1;
+  if (b.collapsed || index < 0) return (HEAD * scale) / 2;
+  return (HEAD + ROW * (0.5 + index)) * scale;
+}
+
+/**
  * Vertical offset of a relationship port from the box centre. Field rows start
  * below the header; collapsed cards and unknown fields attach to the header
  * centre.
  */
 export function offset(b: Box, e: LayoutEnd): number {
-  if (b.collapsed) return -b.h / 2 + HEAD / 2;
   const index = b.fields.findIndex((field) => field.name === e.fields[0]);
-  if (index < 0) return -b.h / 2 + HEAD / 2;
-  return -b.h / 2 + HEAD + ROW * (0.5 + index);
+  return -b.h / 2 + rowCenterFromTop(b, index);
 }

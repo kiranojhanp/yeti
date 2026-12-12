@@ -129,11 +129,12 @@ export function toLayoutSchema(
       w: size.width,
       h: size.height,
       collapsed: options.collapsed.has(node.id),
+      scale: options.scale,
     };
   });
 
   const links: LayoutLink[] = [];
-  for (const edge of data.edges) {
+  for (const [source, edge] of data.edges.entries()) {
     const a = ids.get(edge.from);
     const b = ids.get(edge.to);
     if (a === undefined || b === undefined) continue;
@@ -146,6 +147,7 @@ export function toLayoutSchema(
 
     const relation = mapCardinality(edge, from, to);
     links.push({
+      source,
       a: {
         id: a,
         fields: aFields,

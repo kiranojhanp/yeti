@@ -383,7 +383,7 @@ export const DIAGRAM_STYLES = `
 
   .yeti-diagram .fields {
         margin: 0;
-        padding: calc(2px * var(--ui-scale)) 0;
+        padding: 0;
         list-style: none;
       }
 

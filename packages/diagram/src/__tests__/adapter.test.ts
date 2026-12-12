@@ -1,5 +1,11 @@
+import { expandPartials, YetiParser } from "@yeti-org/parse";
 import { describe, expect, it } from "vitest";
-import type { DiagramData, DiagramEdge, DiagramNode } from "../data";
+import {
+  buildDiagramData,
+  type DiagramData,
+  type DiagramEdge,
+  type DiagramNode,
+} from "../data";
 import { CARD, mapCardinality, measureCard, toLayoutSchema } from "../layout/adapter";
 
 function node(
@@ -129,6 +135,21 @@ describe("toLayoutSchema", () => {
     expect(schema.links).toHaveLength(0);
   });
 
+  it("records the source edge index when an earlier link is skipped", () => {
+    const schema = toLayoutSchema(
+      data(
+        [users, posts],
+        [
+          edge(posts.id, users.id, "nope", "id", "N:1"),
+          edge(posts.id, users.id, "author_id", "id", "N:1"),
+        ]
+      ),
+      { collapsed: new Set(), scale: 1 }
+    );
+    expect(schema.links).toHaveLength(1);
+    expect(schema.links[0]!.source).toBe(1);
+  });
+
   it("keeps fields for collapsed cards and measures the header only", () => {
     const schema = toLayoutSchema(data([posts], []), {
       collapsed: new Set([posts.id]),
@@ -137,6 +158,41 @@ describe("toLayoutSchema", () => {
     expect(schema.tables[0]!.fields).toHaveLength(2);
     expect(schema.tables[0]!.collapsed).toBe(true);
     expect(schema.tables[0]!.h).toBe(CARD.header);
+  });
+});
+
+describe("real parser cardinality", () => {
+  it("treats unannotated fields as required", () => {
+    const source = [
+      "namespace app:",
+      "  entity a:",
+      "    id: serial @pk",
+      "    b_id: integer @fk(> b.id)",
+      "  entity b:",
+      "    id: serial @pk",
+      "  entity c:",
+      "    id: serial @pk",
+      "  ref One: c.id - a.b_id",
+    ].join("\n");
+    const parsed = new YetiParser(source).parse();
+    const expanded = expandPartials(parsed.ast);
+    const data = buildDiagramData(expanded.ast, {
+      hasSchema: true,
+      fileName: "schema.yeti",
+      filePath: null,
+      errorCount: parsed.errors.length + expanded.errors.length,
+    });
+    const nodes = new Map(data.nodes.map((item) => [item.id, item]));
+
+    const many = data.edges.find((item) => item.cardinality === "N:1")!;
+    expect(
+      mapCardinality(many, nodes.get(many.from)!, nodes.get(many.to)!)
+    ).toEqual({ a: "0..*", b: "1" });
+
+    const one = data.edges.find((item) => item.cardinality === "1:1")!;
+    expect(
+      mapCardinality(one, nodes.get(one.from)!, nodes.get(one.to)!)
+    ).toEqual({ a: "1", b: "1" });
   });
 });
 

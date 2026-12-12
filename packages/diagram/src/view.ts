@@ -1065,6 +1065,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
     renderNodes();
     renderEdges();
+    if (state.selectedEdge && !edgeById.has(state.selectedEdge)) {
+      state.selectedEdge = null;
+    }
     updateWorldSize();
     renderMetrics();
     renderInspector();
@@ -1491,13 +1494,13 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         if (dragFrame) {
           cancelAnimationFrame(dragFrame);
           dragFrame = 0;
+        }
+        if (element.dataset.moved === "true") {
           reroute(true);
           updateWorldSize();
           renderEdges();
           renderMetrics();
           applyActiveClasses();
-        }
-        if (element.dataset.moved === "true") {
           persistPositions();
         }
       };
@@ -1539,7 +1542,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       : new Map();
     const seen = new Set<string>();
 
-    for (const [index, edge] of data.edges.entries()) {
+    for (const [index, link] of (diagram?.links ?? []).entries()) {
+      const edge = data.edges[link.source ?? index];
+      if (!edge) continue;
       const from = nodeById.get(edge.from);
       const to = nodeById.get(edge.to);
       const path = diagram?.paths[index];
@@ -1620,10 +1625,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           .join(" ")
       );
       view.hit.setAttribute("points", points);
-      view.cardinalities.innerHTML =
-        diagram && diagram.links[index]
-          ? cardinalityMarkup(path, diagram, index, shifts)
-          : "";
+      view.cardinalities.innerHTML = cardinalityMarkup(
+        path,
+        diagram!,
+        index,
+        shifts
+      );
 
       edgeById.set(edge.id, edge);
     }
@@ -1801,10 +1808,13 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     if (edge) {
       const from = nodeById.get(edge.from);
       const to = nodeById.get(edge.to);
-      const index =
-        state.data?.edges.findIndex((item) => item.id === edge.id) ?? -1;
-      const link =
-        index >= 0 ? state.diagram?.links[index] : undefined;
+      const link = state.diagram?.links.find((item) => {
+        const source = item.source;
+        return (
+          source !== undefined &&
+          state.data?.edges[source]?.id === edge.id
+        );
+      });
       const [fallbackA, fallbackB] = edge.cardinality.split(":");
       const aRelation = link?.a.relation ?? fallbackA ?? "";
       const bRelation = link?.b.relation ?? fallbackB ?? "";
@@ -1919,6 +1929,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     );
     group.id = "yeti-crossingMarks";
     group.setAttribute("pointer-events", "none");
+    group.setAttribute("aria-hidden", "true");
 
     for (const point of state.diagram.intersections) {
       const circle = document.createElementNS(

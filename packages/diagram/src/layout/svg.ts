@@ -1,4 +1,4 @@
-import { HEAD, PAD, ROW, type Box } from "./model";
+import { HEAD, ROW, rowCenterFromTop, type Box } from "./model";
 import type { Diagram } from "./layout";
 import { portOffsets } from "./route";
 import {
@@ -55,6 +55,8 @@ function shorten(text: string, limit: number): string {
 
 function card(box: Box): string {
   const { id, name, fields, x, y, w, h } = box;
+  const scale = box.scale ?? 1;
+  const headerHeight = HEAD * scale;
   const header = tableColor(box);
   const [red, green, blue] = rgb(header);
   const title =
@@ -66,24 +68,34 @@ function card(box: Box): string {
     ? ""
     : fields
         .map((field, index) => {
-          const centerY = HEAD + PAD + (index + 0.5) * ROW;
+          const centerY = rowCenterFromTop(box, index);
+          const rowHeight = (box.scale ?? 1) * ROW;
+          const marker = field.pk ? "PK" : field.fk ? "FK" : field.unique ? "U" : "";
+          const markerColor = field.pk
+            ? "#ce8b13"
+            : field.fk
+              ? "#5471d6"
+              : "#7a8289";
           const available = w - 36;
+          const nameX = marker ? 32 : 12;
           const nameWidth = Math.max(
             available * 0.48,
             available - field.type.length * 7.2
           );
           return `<g data-row="${index}">
       <title>${esc(field.name)} · ${esc(field.type)}${field.pk ? " · Primary key" : ""}${field.fk ? " · Foreign key" : ""}</title>
-      <rect y="${centerY - ROW / 2}" width="${w}" height="${ROW}" fill="#f5f5f5"/>
-      <text x="12" y="${centerY + 5}" font-size="15" fill="#505860">${shorten(field.name, nameWidth / 7.8)}</text>
+      <rect y="${centerY - rowHeight / 2}" width="${w}" height="${rowHeight}" fill="#f5f5f5"/>
+      ${marker ? `<text x="12" y="${centerY + 4}" font-size="10" font-weight="700" fill="${markerColor}">${marker}</text>` : ""}
+      <text x="${nameX}" y="${centerY + 5}" font-size="15" fill="#505860">${shorten(field.name, nameWidth / 7.8)}</text>
       <text x="${w - 12}" y="${centerY + 5}" text-anchor="end" font-size="14.2" fill="#7a8289">${shorten(field.type, Math.max(12, (available - Math.min(nameWidth, field.name.length * 7.8)) / 7.2))}</text>
     </g>`;
         })
         .join("");
 
   return `<g class="node" data-node="${id}" transform="translate(${x - w / 2} ${y - h / 2})">
-    <rect width="${w}" height="${HEAD}" fill="${header}"/>
-    <text x="12" y="${HEAD / 2 + 5.5}" font-size="16.5" font-weight="700" fill="${title}">${shorten(name, (w - 24) / 9.3)}</text>
+    <rect width="${w}" height="${headerHeight}" fill="${header}"/>
+    <text x="12" y="${headerHeight / 2 + 5.5}" font-size="16.5" font-weight="700" fill="${title}">${shorten(name, (w - 24) / 9.3)}</text>
+    ${box.namespace ? `<text x="${w - 12}" y="${headerHeight / 2 + 4}" text-anchor="end" font-size="10" fill="${title}" opacity="0.75">${shorten(box.namespace, (w - 24) / 6)}</text>` : ""}
     ${rows}
     <rect class="border" width="${w}" height="${h}" stroke="none" fill="none"/>
   </g>`;

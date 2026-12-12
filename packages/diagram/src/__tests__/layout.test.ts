@@ -60,6 +60,6 @@ describe("layout", () => {
     const started = performance.now();
     const result = layout(schema(100, pairs), { algorithm: "hierarchical", spacing: 80 });
     expect(result.boxes).toHaveLength(100);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

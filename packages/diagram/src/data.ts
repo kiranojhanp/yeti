@@ -335,7 +335,7 @@ function toDiagramField(
       primaryKeys.has(field.name) ||
       [...PRIMARY_KEY].some((name) => attributes.has(name)),
     fk: [...FOREIGN_KEY].some((name) => attributes.has(name)),
-    required: field.nullability === "not_null",
+    required: field.nullability !== "nullable",
     unique: [...UNIQUE].some((name) => attributes.has(name)),
     file: loc?.file,
     line: loc?.startLine,
