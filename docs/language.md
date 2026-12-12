@@ -771,6 +771,10 @@ That is all you need. Yeti infers:
 
 `@relation` is optional. Use it when you need metadata or disambiguation:
 
+> **Deprecated:** prefer a top-level `ref` with `as:`/`inverse:`. `@relation`
+> remains supported for compatibility, and `through:` still has no ref
+> equivalent.
+
 ```yeti
 author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk', onDelete: restrict)
 posts: posts[] @relation('PostAuthor', <)
@@ -794,6 +798,9 @@ A relation field cannot also use column attributes such as `@pk`, `@unique`,
 `@default`, `@fk`, or validation attributes. The scalar FK remains separate.
 
 ### Composite foreign keys
+
+> **Deprecated:** prefer `ref order_items.(order_id, region) > orders.(id, region)`.
+> A composite body `@fk` remains supported for compatibility.
 
 Write a composite `@fk` on its own line inside the entity:
 
@@ -870,6 +877,9 @@ entity post_tags:
   tag_id: integer! @fk(> tags.id)
   @primary_key(post_id, tag_id)
 ```
+
+`through:` has no top-level ref equivalent yet. Keep using `@relation` for an
+explicit join entity with extra columns.
 
 Self relations use `source_id` and `target_id` columns. Implicit many-to-many
 needs a single-column primary key on both entities. Relation fields are still
@@ -968,22 +978,26 @@ String literals use single quotes. These escapes are supported:
 
 `yeti validate` runs the parser and the semantic checks. Common codes:
 
-| Code                                  | Meaning                                      |
-| ------------------------------------- | -------------------------------------------- |
-| `VALIDATE.DUPLICATE_ENTITY`           | Two entities share a name in a namespace     |
-| `VALIDATE.DUPLICATE_FIELD`            | Two fields share a name in an entity         |
-| `VALIDATE.DUPLICATE_ENUM`             | Two enums share a name                       |
-| `VALIDATE.DUPLICATE_ENUM_VALUE`       | An enum repeats a value                      |
-| `VALIDATE.UNKNOWN_TYPE`               | Warning: type is not in the known list       |
-| `VALIDATE.UNKNOWN_ATTRIBUTE`          | Attribute name is not recognized             |
-| `VALIDATE.MISSING_FK_REFERENCE`       | `@fk` has no `> table.column` target         |
-| `VALIDATE.UNKNOWN_FK_TARGET`          | Foreign-key target does not exist            |
-| `VALIDATE.UNKNOWN_FK_COLUMN`          | Foreign-key column does not exist            |
-| `VALIDATE.INVALID_REFERENTIAL_ACTION` | `onDelete`/`onUpdate` value is not valid     |
-| `VALIDATE.EMPTY_ENUM`                 | Enum has no values                           |
-| `VALIDATE.MULTIPLE_PRIMARY_KEYS`      | More than one primary key on an entity       |
-| `VALIDATE.UNKNOWN_COLUMN`             | A composite constraint names a missing field |
-| `VALIDATE.RELATION_COLUMN`            | A constraint/index names a relation field    |
+| Code                                      | Meaning                                         |
+| ----------------------------------------- | ----------------------------------------------- |
+| `VALIDATE.DUPLICATE_ENTITY`               | Two entities share a name in a namespace        |
+| `VALIDATE.DUPLICATE_FIELD`                | Two fields share a name in an entity            |
+| `VALIDATE.DUPLICATE_ENUM`                 | Two enums share a name                          |
+| `VALIDATE.DUPLICATE_ENUM_VALUE`           | An enum repeats a value                         |
+| `VALIDATE.UNKNOWN_TYPE`                   | Warning: type is not in the known list          |
+| `VALIDATE.UNKNOWN_ATTRIBUTE`              | Attribute name is not recognized                |
+| `VALIDATE.MISSING_FK_REFERENCE`           | `@fk` has no `> table.column` target            |
+| `VALIDATE.UNKNOWN_FK_TARGET`              | Foreign-key target does not exist               |
+| `VALIDATE.UNKNOWN_FK_COLUMN`              | Foreign-key column does not exist               |
+| `VALIDATE.INVALID_REFERENTIAL_ACTION`     | `onDelete`/`onUpdate` value is not valid        |
+| `VALIDATE.EMPTY_ENUM`                     | Enum has no values                              |
+| `VALIDATE.MULTIPLE_PRIMARY_KEYS`          | More than one primary key on an entity          |
+| `VALIDATE.UNKNOWN_COLUMN`                 | A composite constraint names a missing field    |
+| `VALIDATE.RELATION_COLUMN`                | A constraint/index names a relation field       |
+| `VALIDATE.RELATION_PROPERTY_COLLISION`    | Two relationships would use the same property   |
+| `VALIDATE.RELATION_NAME_REQUIRED`         | A relationship property name cannot be inferred |
+| `VALIDATE.INVALID_RELATION_PROPERTY_NAME` | `as:`/`inverse:` is not a valid identifier      |
+| `VALIDATE.SELF_REF_INVERSE_MISSING`       | Warning: a self-ref has no `inverse:`           |
 
 Unknown types are warnings so native database types can pass. Everything else
 in the table is an error and makes the CLI exit with code `3`.
