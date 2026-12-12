@@ -14,6 +14,7 @@ import {
   uriForSchema,
 } from "./generated";
 import { DiagramPanel } from "./diagram/panel";
+import { exportDiagram } from "./export-diagram";
 import { currentDialect, selectDialect as pickDialect } from "./dialect-state";
 import { DIALECT_LABELS } from "./dialects";
 import { generateActive } from "./generate-action";
@@ -81,6 +82,25 @@ export async function activate(
 
     diagram,
     vscode.commands.registerCommand("yeti.openDiagram", () => diagram.open()),
+
+    vscode.commands.registerCommand("yeti.exportDiagram", async () => {
+      const tracked = await diagram.export();
+      const active = vscode.window.activeTextEditor;
+      const document =
+        tracked ??
+        (active?.document.languageId === "yeti"
+          ? active.document
+          : undefined);
+
+      if (!document) {
+        void vscode.window.showErrorMessage(
+          "Yeti: Open a Yeti schema or diagram first."
+        );
+        return;
+      }
+
+      await exportDiagram(context, document);
+    }),
 
     vscode.commands.registerCommand("yeti.generateSql", async () => {
       const result = await generateActive(currentDialect(context));

@@ -1,18 +1,12 @@
-import { basename, resolve } from "node:path";
 import * as vscode from "vscode";
-import {
-  expandPartials,
-  YetiParser,
-  type Namespace,
-  type YetiError,
-} from "@yeti-org/parse";
-import { loadProject } from "@yeti-org/project";
 import { currentDialect, setDialect } from "../dialect-state";
 import { isDialect, type Dialect } from "../dialects";
+import { exportDiagram } from "../export-diagram";
 import { generateForDocument } from "../generate-action";
 import { buildDiagramData } from "@yeti-org/diagram/data";
 import type { DiagramLayout } from "@yeti-org/diagram";
 import type { Notation, SymbolsMode } from "@yeti-org/diagram/layout";
+import { loadDiagramData } from "./data-source";
 import { getDiagramHtml } from "./html";
 import {
   collapsedKey as collapsedStateKey,
@@ -256,37 +250,7 @@ export class DiagramPanel implements vscode.Disposable {
       return;
     }
 
-    const filePath =
-      document.uri.scheme === "file" ? document.uri.fsPath : null;
-    const openText = new Map<string, string>();
-    for (const open of vscode.workspace.textDocuments) {
-      if (open.uri.scheme === "file") {
-        openText.set(resolve(open.uri.fsPath), open.getText());
-      }
-    }
-
-    let ast: Namespace[];
-    let errors: YetiError[];
-
-    if (filePath) {
-      const project = loadProject(filePath, {
-        readFile: (file) => openText.get(resolve(file)),
-      });
-      ast = project.ast;
-      errors = project.errors;
-    } else {
-      const parsed = new YetiParser(document.getText()).parse();
-      ast = parsed.ast;
-      errors = parsed.errors;
-    }
-
-    const expanded = expandPartials(ast);
-    const data = buildDiagramData(expanded.ast, {
-      hasSchema: true,
-      fileName: basename(document.fileName) || "schema.yeti",
-      filePath,
-      errorCount: errors.length + expanded.errors.length,
-    });
+    const data = loadDiagramData(document);
 
     this.post({
       type: "data",
@@ -459,6 +423,22 @@ export class DiagramPanel implements vscode.Disposable {
           await this.updateSetting("diagram.symbols", data.symbols);
           await this.update();
           break;
+
+        case "exportSvg": {
+          const document = await this.export();
+          if (!document) {
+            this.post({
+              type: "status",
+              message: "Open a Yeti schema or diagram first.",
+            });
+            return;
+          }
+          const exported = await exportDiagram(this.context, document);
+          if (exported) {
+            this.post({ type: "status", message: "Exported SVG" });
+          }
+          break;
+        }
 
         case "savePositions":
           if (!this.schemaUri || !isPositions(data.positions)) return;
@@ -633,6 +613,15 @@ export class DiagramPanel implements vscode.Disposable {
       new vscode.Range(position, position),
       vscode.TextEditorRevealType.InCenter
     );
+  }
+
+  async export(): Promise<vscode.TextDocument | undefined> {
+    if (!this.schemaUri) return undefined;
+    try {
+      return await vscode.workspace.openTextDocument(this.schemaUri);
+    } catch {
+      return undefined;
+    }
   }
 
   private post(message: unknown): void {
