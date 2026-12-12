@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { DiagnosticSeverity } from "vscode-languageserver/node";
+import {
+  CompletionItemTag,
+  DiagnosticSeverity,
+} from "vscode-languageserver/node";
 import { YetiParser } from "@yeti-org/parse";
 import { getCompletions } from "../completion";
 import { toLspDiagnostics } from "../diagnostics";
@@ -144,6 +147,15 @@ describe("completion", () => {
     expect(labels).toContain("on_create");
     expect(labels).toContain("email");
     expect(labels).toContain("relation");
+  });
+
+  it("marks inline @fk completions deprecated", () => {
+    const items = getCompletions("@", 0, 1);
+
+    expect(items.find((item) => item.label === "fk")?.tags).toContain(
+      CompletionItemTag.Deprecated
+    );
+    expect(items.find((item) => item.label === "relation")?.tags).toBeUndefined();
   });
 
   it("suggests FK targets after >", () => {

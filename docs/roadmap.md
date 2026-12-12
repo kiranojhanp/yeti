@@ -377,23 +377,31 @@ other relation, and TypeScript/Zod expose relation fields.
 
 ### 3.5 Top-level refs (done)
 
-Status: `ref` declarations support short and block forms, `<`, `>`, `-`, `<>`,
-composite endpoints, namespace-qualified endpoints, and bracket settings. Refs
-expand into the same FK attributes and join entities as field-level declarations
-for generation and diffing. They are DDL-only; relation fields still control
-TypeScript/Zod.
+Status: `ref` declarations support short and block forms, optional names,
+`as`/`inverse` property overrides, `<`, `>`, `-`, `<>`, composite endpoints,
+namespace-qualified endpoints, and bracket settings. Refs expand into the same FK
+attributes and join entities as field-level declarations for SQL and diffing, and
+`resolveRelationships` now drives TypeScript/Zod properties. They are the
+recommended relationship syntax; inline `@fk`, `@relation`, and entity-typed
+relation fields are deprecated but still supported.
 
 ```yeti
-ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+ref posts.author_id > users.id
+ref posts.editor_id > users.id [as: editor, inverse: edited_posts]
 ref UserProfile { users.id - profiles.user_id }
 ref PostTags: posts.id <> tags.id
 ```
 
 - Short and block syntax. (done)
+- Optional ref names and `as`/`inverse` inference. (done)
+- TypeScript/Zod relationship properties from refs. (done)
+- Introspection emits refs instead of back-relation fields. (done)
 - One-to-one `-` adds a unique constraint. (done)
 - Composite and namespaced endpoints. (done)
 - Settings: `map`, `name`, `onDelete`, `onUpdate`. (done)
 - Formatter, validation, diff, and generation. (done)
+- Grouped `refs:` blocks, `yeti migrate refs`, and consumer migration to the
+  relationship resolver. (pending)
 
 ## Phase 4 — Application semantics
 
