@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/yeti.png" alt="Yeti: Write your schema once. Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server." width="100%" />
+<img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/yeti-jojo.png" alt="Yeti striking a JoJo pose: Write your schema once. Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server." width="100%" />
 
 [![CI](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml/badge.svg)](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

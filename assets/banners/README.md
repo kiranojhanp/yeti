@@ -31,7 +31,7 @@ default font. Clone the repo first and run from the clone.
 
 | Group      | Files                                                                                         | Gradient              | Accent    |
 | ---------- | --------------------------------------------------------------------------------------------- | --------------------- | --------- |
-| Main       | `yeti.png`                                                                                    | `#101826` → `#3b2f5e` | `#22d3ee` |
+| Main       | `yeti.png`, `yeti-jojo.png`                                                                   | `#101826` → `#3b2f5e` | `#22d3ee` |
 | Core       | `parse.png`, `validate.png`, `generator.png`                                                  | `#0f172a` → `#312e81` | `#a5b4fc` |
 | Generators | `pg-generator.png`, `mysql-generator.png`, `sqlite-generator.png`, `mssql-generator.png`      | `#0b1f1a` → `#115e59` | `#5eead4` |
 | Tooling    | `cli.png`, `diff.png`, `introspect.png`, `ts.png`, `project.png`, `format.png`, `plugins.png` | `#1a1024` → `#5b2168` | `#f0abfc` |
@@ -45,6 +45,9 @@ All banners use:
 - `dots:white:14` pattern
 - `#f8fafc` text
 - 24px rounded corners
+
+The repo header uses `yeti-jojo.png`: the main palette and text with
+`yeti-jojo-pose.png` placed on the right in place of the circular icon.
 
 ## README links
 
