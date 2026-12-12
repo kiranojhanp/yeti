@@ -174,6 +174,49 @@ describe("yeti types", () => {
     expect(readFileSync(out, "utf8")).toContain("export interface Users");
   });
 
+  it("returns exit code 3 for invalid relationship names", () => {
+    const bad = join(dir, "types-bad-ref.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref posts.author_id > users.id [as: "bad-name"]
+`
+    );
+
+    const result = run(["types", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("VALIDATE.INVALID_RELATION_PROPERTY_NAME");
+  });
+
+  it("reports collisions introduced by partials", () => {
+    const bad = join(dir, "types-partial-collision.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity users:
+    id: serial @pk
+  partial authored:
+    author: text
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    ~authored
+  ref posts.author_id > users.id
+`
+    );
+
+    const result = run(["types", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("VALIDATE.RELATION_PROPERTY_COLLISION");
+  });
+
   it("returns exit code 3 for invalid schemas", () => {
     const bad = join(dir, "types-bad.yeti");
     writeFileSync(
@@ -245,12 +288,7 @@ describe("plugins", () => {
   );
 
   it("transforms ASTs during generation", () => {
-    const result = run([
-      "generate",
-      schema,
-      "--plugin",
-      transformPlugin,
-    ]);
+    const result = run(["generate", schema, "--plugin", transformPlugin]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(
@@ -259,36 +297,21 @@ describe("plugins", () => {
   });
 
   it("includes plugin diagnostics in validation", () => {
-    const result = run([
-      "validate",
-      schema,
-      "--plugin",
-      validatePlugin,
-    ]);
+    const result = run(["validate", schema, "--plugin", validatePlugin]);
 
     expect(result.status).toBe(3);
     expect(result.stderr).toContain("PLUGIN.NO");
   });
 
   it("applies generation plugins", () => {
-    const result = run([
-      "generate",
-      schema,
-      "--plugin",
-      generatePlugin,
-    ]);
+    const result = run(["generate", schema, "--plugin", generatePlugin]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("-- extra");
   });
 
   it("applies plugins to generated TypeScript types", () => {
-    const result = run([
-      "types",
-      schema,
-      "--plugin",
-      transformPlugin,
-    ]);
+    const result = run(["types", schema, "--plugin", transformPlugin]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("created_at: string;");
@@ -547,12 +570,7 @@ describe("yeti diff", () => {
   });
 
   it("wraps output in a transaction", () => {
-    const result = run([
-      "diff",
-      oldSchema,
-      newSchema,
-      "--transaction",
-    ]);
+    const result = run(["diff", oldSchema, newSchema, "--transaction"]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("BEGIN;");
@@ -579,13 +597,7 @@ describe("yeti diff", () => {
 `
     );
 
-    const result = run([
-      "diff",
-      sqliteOld,
-      sqliteNew,
-      "--dialect",
-      "sqlite",
-    ]);
+    const result = run(["diff", sqliteOld, sqliteNew, "--dialect", "sqlite"]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(
