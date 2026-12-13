@@ -1,22 +1,30 @@
-import { basename, resolve } from "node:path";
 import * as vscode from "vscode";
-import {
-  expandPartials,
-  YetiParser,
-  type Namespace,
-  type YetiError,
-} from "@yeti-org/parse";
-import { loadProject } from "@yeti-org/project";
 import { currentDialect, setDialect } from "../dialect-state";
 import { isDialect, type Dialect } from "../dialects";
+import { exportDiagram } from "../export-diagram";
 import { generateForDocument } from "../generate-action";
 import { buildDiagramData } from "@yeti-org/diagram/data";
 import type { DiagramLayout } from "@yeti-org/diagram";
+import type { Notation, SymbolsMode } from "@yeti-org/diagram/layout";
+import { loadDiagramData } from "./data-source";
 import { getDiagramHtml } from "./html";
+import {
+  layoutItems,
+  layoutStatusText,
+  symbolItems,
+  symbolsStatusText,
+} from "./status";
+import {
+  collapsedKey as collapsedStateKey,
+  colorsKey as colorsStateKey,
+  isNotation,
+  isSymbolsMode,
+  needsPositionMigration,
+  positionsKey as positionsStateKey,
+  STATE_VERSION,
+  stateVersionKey,
+} from "./state";
 
-const POSITIONS_KEY = "yeti.diagram.positions";
-const COLLAPSED_KEY = "yeti.diagram.collapsed";
-const COLORS_KEY = "yeti.diagram.colors";
 const UPDATE_DELAY_MS = 250;
 
 interface Position {
@@ -36,17 +44,35 @@ export class DiagramPanel implements vscode.Disposable {
   private schemaUri: vscode.Uri | undefined;
   private updateTimer: NodeJS.Timeout | undefined;
   private busy = false;
+  private readonly layoutStatus: vscode.StatusBarItem;
+  private readonly symbolsStatus: vscode.StatusBarItem;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly options: DiagramPanelOptions
   ) {
+    this.layoutStatus = vscode.window.createStatusBarItem(
+      vscode.StatusBarAlignment.Right,
+      99
+    );
+    this.layoutStatus.name = "Yeti diagram layout";
+    this.layoutStatus.command = "yeti.selectDiagramLayout";
+
+    this.symbolsStatus = vscode.window.createStatusBarItem(
+      vscode.StatusBarAlignment.Right,
+      98
+    );
+    this.symbolsStatus.name = "Yeti relationship symbols";
+    this.symbolsStatus.command = "yeti.selectDiagramSymbols";
+
     const editor = vscode.window.activeTextEditor;
     if (editor?.document.languageId === "yeti") {
       this.schemaUri = editor.document.uri;
     }
 
     this.context.subscriptions.push(
+      this.layoutStatus,
+      this.symbolsStatus,
       vscode.window.onDidChangeActiveTextEditor((next) => {
         if (next?.document.languageId === "yeti") {
           this.schemaUri = next.document.uri;
@@ -72,8 +98,13 @@ export class DiagramPanel implements vscode.Disposable {
   private async handleConfigurationChange(
     event: vscode.ConfigurationChangeEvent
   ): Promise<void> {
+    if (event.affectsConfiguration("yeti.diagram")) {
+      this.refreshStatus();
+    }
+
     if (
-      event.affectsConfiguration("yeti.diagram.layout") &&
+      (event.affectsConfiguration("yeti.diagram.layout") ||
+        event.affectsConfiguration("yeti.diagram.spacing")) &&
       this.layout() !== "manual" &&
       this.schemaUri
     ) {
@@ -96,6 +127,7 @@ export class DiagramPanel implements vscode.Disposable {
     if (this.panel) {
       this.panel.reveal(undefined, false);
       void this.update();
+      this.refreshStatusVisibility();
       return;
     }
 
@@ -127,12 +159,16 @@ export class DiagramPanel implements vscode.Disposable {
       panel.webview.onDidReceiveMessage((message) => {
         void this.handleMessage(message);
       }),
+      panel.onDidChangeViewState(() => {
+        this.refreshStatusVisibility();
+      }),
       panel.onDidDispose(() => {
         this.disposePanel();
       })
     );
 
     void this.update();
+    this.refreshStatusVisibility();
   }
 
   dispose(): void {
@@ -144,10 +180,134 @@ export class DiagramPanel implements vscode.Disposable {
     this.panel = undefined;
     for (const disposable of this.panelDisposables) disposable.dispose();
     this.panelDisposables = [];
+    this.refreshStatusVisibility();
   }
 
   setDialect(dialect: Dialect): void {
     this.post({ type: "dialect", dialect });
+  }
+
+  private refreshStatus(): void {
+    this.layoutStatus.text = layoutStatusText(this.layout());
+    this.layoutStatus.tooltip =
+      "Yeti diagram layout. Click to change.";
+    this.symbolsStatus.text = symbolsStatusText(
+      this.notation(),
+      this.symbols()
+    );
+    this.symbolsStatus.tooltip =
+      "Yeti relationship notation and symbols. Click to change.";
+  }
+
+  private refreshStatusVisibility(): void {
+    const visible = Boolean(this.panel?.visible);
+    for (const item of [this.layoutStatus, this.symbolsStatus]) {
+      if (visible) item.show();
+      else item.hide();
+    }
+  }
+
+  async pickLayout(): Promise<void> {
+    if (!this.panel) return;
+
+    const items = layoutItems({
+      layout: this.layout(),
+      spacing: this.spacing(),
+    });
+    const picked = await vscode.window.showQuickPick(items, {
+      placeHolder: "Diagram layout",
+      matchOnDescription: true,
+    });
+    if (!picked) return;
+
+    switch (picked.action) {
+      case "layout":
+        await this.setLayout(picked.value as DiagramLayout);
+        break;
+      case "spacing":
+        await this.pickSpacing();
+        break;
+      case "compare":
+        this.post({ type: "compare" });
+        break;
+      case "reset":
+        await this.resetLayout();
+        break;
+    }
+  }
+
+  async pickSymbols(): Promise<void> {
+    if (!this.panel) return;
+
+    const items = symbolItems({
+      notation: this.notation(),
+      symbols: this.symbols(),
+    });
+    const picked = await vscode.window.showQuickPick(items, {
+      placeHolder: "Relationship symbols",
+      matchOnDescription: true,
+    });
+    if (!picked) return;
+
+    if (picked.action === "notation") {
+      if (!isNotation(picked.value)) return;
+      await this.updateSetting("diagram.notation", picked.value);
+      if (this.symbols() === "auto") {
+        await this.updateSetting("diagram.symbols", "always");
+      }
+    } else if (picked.action === "symbols") {
+      if (!isSymbolsMode(picked.value)) return;
+      await this.updateSetting("diagram.symbols", picked.value);
+    }
+
+    await this.update();
+  }
+
+  private async pickSpacing(): Promise<void> {
+    const value = await vscode.window.showInputBox({
+      value: String(this.spacing()),
+      prompt: "Spacing in pixels (24–200)",
+      validateInput: (input) => {
+        const spacing = Number(input);
+        return Number.isFinite(spacing) && spacing >= 24 && spacing <= 200
+          ? undefined
+          : "Enter a number from 24 to 200.";
+      },
+    });
+    if (value === undefined) return;
+    await this.setSpacingSetting(Number(value));
+  }
+
+  private async setSpacingSetting(spacing: number): Promise<void> {
+    const clamped = Math.min(200, Math.max(24, spacing));
+    await this.updateSetting("diagram.spacing", clamped);
+    if (this.schemaUri && this.layout() !== "manual") {
+      await this.context.workspaceState.update(
+        this.positionsKey(this.schemaUri),
+        undefined
+      );
+    }
+    await this.update();
+    this.refreshStatus();
+  }
+
+  private async resetLayout(): Promise<void> {
+    if (!this.schemaUri) {
+      void vscode.window.showWarningMessage(
+        "Yeti: Open a Yeti schema first."
+      );
+      return;
+    }
+    await this.context.workspaceState.update(
+      this.positionsKey(this.schemaUri),
+      undefined
+    );
+    await this.context.workspaceState.update(
+      this.collapsedKey(this.schemaUri),
+      undefined
+    );
+    await this.update();
+    this.post({ type: "reset" });
   }
 
   private scheduleUpdate(): void {
@@ -158,8 +318,23 @@ export class DiagramPanel implements vscode.Disposable {
     }, UPDATE_DELAY_MS);
   }
 
+  private async migrateState(): Promise<void> {
+    if (!this.schemaUri) return;
+    const key = stateVersionKey(this.schemaUri.toString());
+    const stored = this.context.workspaceState.get<number>(key);
+    if (!needsPositionMigration(stored)) return;
+
+    await this.context.workspaceState.update(
+      this.positionsKey(this.schemaUri),
+      undefined
+    );
+    await this.context.workspaceState.update(key, STATE_VERSION);
+  }
+
   private async update(): Promise<void> {
     if (!this.panel) return;
+    this.refreshStatus();
+    await this.migrateState();
 
     if (!this.schemaUri) {
       this.post({
@@ -174,6 +349,9 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         colors: this.colors(),
+        spacing: this.spacing(),
+        notation: this.notation(),
+        symbols: this.symbols(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -197,6 +375,9 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         colors: this.colors(),
+        spacing: this.spacing(),
+        notation: this.notation(),
+        symbols: this.symbols(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -217,6 +398,9 @@ export class DiagramPanel implements vscode.Disposable {
         positions: {},
         collapsed: [],
         colors: this.colors(),
+        spacing: this.spacing(),
+        notation: this.notation(),
+        symbols: this.symbols(),
         layout: this.layout(),
         fontSize: this.fontSize(),
         editorFontSize: this.editorFontSize(),
@@ -224,37 +408,7 @@ export class DiagramPanel implements vscode.Disposable {
       return;
     }
 
-    const filePath =
-      document.uri.scheme === "file" ? document.uri.fsPath : null;
-    const openText = new Map<string, string>();
-    for (const open of vscode.workspace.textDocuments) {
-      if (open.uri.scheme === "file") {
-        openText.set(resolve(open.uri.fsPath), open.getText());
-      }
-    }
-
-    let ast: Namespace[];
-    let errors: YetiError[];
-
-    if (filePath) {
-      const project = loadProject(filePath, {
-        readFile: (file) => openText.get(resolve(file)),
-      });
-      ast = project.ast;
-      errors = project.errors;
-    } else {
-      const parsed = new YetiParser(document.getText()).parse();
-      ast = parsed.ast;
-      errors = parsed.errors;
-    }
-
-    const expanded = expandPartials(ast);
-    const data = buildDiagramData(expanded.ast, {
-      hasSchema: true,
-      fileName: basename(document.fileName) || "schema.yeti",
-      filePath,
-      errorCount: errors.length + expanded.errors.length,
-    });
+    const data = loadDiagramData(document);
 
     this.post({
       type: "data",
@@ -263,6 +417,9 @@ export class DiagramPanel implements vscode.Disposable {
       positions: this.positions(),
       collapsed: this.collapsed(),
       colors: this.colors(),
+      spacing: this.spacing(),
+      notation: this.notation(),
+      symbols: this.symbols(),
       layout: this.layout(),
       fontSize: this.fontSize(),
       editorFontSize: this.editorFontSize(),
@@ -283,6 +440,7 @@ export class DiagramPanel implements vscode.Disposable {
         return "snowflake";
       case "vertical":
       case "horizontal":
+      case "force-directed":
       case "snowflake":
       case "manual":
         return value;
@@ -303,6 +461,29 @@ export class DiagramPanel implements vscode.Disposable {
       .get<number>("fontSize", 14);
   }
 
+  private spacing(): number {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<number>("diagram.spacing", 80);
+    return Number.isFinite(value)
+      ? Math.min(200, Math.max(24, value))
+      : 80;
+  }
+
+  private notation(): Notation {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<string>("diagram.notation", "crows-foot");
+    return isNotation(value) ? value : "crows-foot";
+  }
+
+  private symbols(): SymbolsMode {
+    const value = vscode.workspace
+      .getConfiguration("yeti")
+      .get<string>("diagram.symbols", "always");
+    return isSymbolsMode(value) ? value : "always";
+  }
+
   private positions(): Positions {
     if (!this.schemaUri) return {};
     return (
@@ -313,7 +494,7 @@ export class DiagramPanel implements vscode.Disposable {
   }
 
   private positionsKey(uri: vscode.Uri): string {
-    return `${POSITIONS_KEY}.${uri.toString()}`;
+    return positionsStateKey(uri.toString());
   }
 
   private collapsed(): string[] {
@@ -326,7 +507,7 @@ export class DiagramPanel implements vscode.Disposable {
   }
 
   private collapsedKey(uri: vscode.Uri): string {
-    return `${COLLAPSED_KEY}.${uri.toString()}`;
+    return collapsedStateKey(uri.toString());
   }
 
   private colors(): Record<string, string> {
@@ -339,7 +520,7 @@ export class DiagramPanel implements vscode.Disposable {
   }
 
   private colorsKey(uri: vscode.Uri): string {
-    return `${COLORS_KEY}.${uri.toString()}`;
+    return colorsStateKey(uri.toString());
   }
 
   private async handleMessage(message: unknown): Promise<void> {
@@ -373,6 +554,45 @@ export class DiagramPanel implements vscode.Disposable {
           );
           break;
 
+        case "setSpacing": {
+          if (
+            typeof data.spacing !== "number" ||
+            !Number.isFinite(data.spacing)
+          ) {
+            return;
+          }
+          await this.setSpacingSetting(data.spacing);
+          break;
+        }
+
+        case "setNotation":
+          if (!isNotation(data.notation)) return;
+          await this.updateSetting("diagram.notation", data.notation);
+          await this.update();
+          break;
+
+        case "setSymbols":
+          if (!isSymbolsMode(data.symbols)) return;
+          await this.updateSetting("diagram.symbols", data.symbols);
+          await this.update();
+          break;
+
+        case "exportSvg": {
+          const document = await this.export();
+          if (!document) {
+            this.post({
+              type: "status",
+              message: "Open a Yeti schema or diagram first.",
+            });
+            return;
+          }
+          const exported = await exportDiagram(this.context, document);
+          if (exported) {
+            this.post({ type: "status", message: "Exported SVG" });
+          }
+          break;
+        }
+
         case "savePositions":
           if (!this.schemaUri || !isPositions(data.positions)) return;
           await this.context.workspaceState.update(
@@ -382,16 +602,7 @@ export class DiagramPanel implements vscode.Disposable {
           break;
 
         case "resetLayout":
-          if (!this.schemaUri) return;
-          await this.context.workspaceState.update(
-            this.positionsKey(this.schemaUri),
-            undefined
-          );
-          await this.context.workspaceState.update(
-            this.collapsedKey(this.schemaUri),
-            undefined
-          );
-          await this.update();
+          await this.resetLayout();
           break;
 
         case "saveColors":
@@ -418,6 +629,13 @@ export class DiagramPanel implements vscode.Disposable {
           await this.revealSymbol(data);
           break;
 
+        case "notify": {
+          const message =
+            typeof data.message === "string" ? data.message : "";
+          if (message) void vscode.window.showWarningMessage(message);
+          break;
+        }
+
         case "showProblems":
           await vscode.commands.executeCommand(
             "workbench.actions.view.problems"
@@ -430,6 +648,15 @@ export class DiagramPanel implements vscode.Disposable {
         message: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  private async updateSetting(key: string, value: unknown): Promise<void> {
+    const target = vscode.workspace.workspaceFolders?.length
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+    await vscode.workspace
+      .getConfiguration("yeti")
+      .update(key, value, target);
   }
 
   private async setLayout(
@@ -539,6 +766,15 @@ export class DiagramPanel implements vscode.Disposable {
     );
   }
 
+  async export(): Promise<vscode.TextDocument | undefined> {
+    if (!this.schemaUri) return undefined;
+    try {
+      return await vscode.workspace.openTextDocument(this.schemaUri);
+    } catch {
+      return undefined;
+    }
+  }
+
   private post(message: unknown): void {
     void this.panel?.webview.postMessage(message);
   }
@@ -549,6 +785,7 @@ function isLayout(value: unknown): value is DiagramLayout {
     value === "snowflake" ||
     value === "vertical" ||
     value === "horizontal" ||
+    value === "force-directed" ||
     value === "manual"
   );
 }

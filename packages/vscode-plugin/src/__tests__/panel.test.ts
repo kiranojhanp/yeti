@@ -217,7 +217,10 @@ describe("DiagramPanel", () => {
     await flush();
     expect(ctx.workspaceState.update).toHaveBeenCalledWith("yeti.dialect", "sqlite");
     expect(onDialectChanged).toHaveBeenCalledWith("sqlite");
-    expect(lastPosted()).toEqual({ type: "dialect", dialect: "sqlite" });
+    expect((state.webviewPanels[0] as any).webview.postMessage).toHaveBeenCalledWith({
+      type: "dialect",
+      dialect: "sqlite",
+    });
 
     (state.webviewPanels[0] as any).send({ type: "selectDialect", dialect: "bad" });
     await flush();

@@ -4,6 +4,17 @@ All notable changes to the Yeti VS Code extension are documented here.
 
 ## [Unreleased]
 
+- Replaced the ELK diagram layout with the Schema Orbit engine. The diagram now
+  uses deterministic hierarchical, radial and force-directed placement,
+  collision separation, orthogonal routing with an A* fallback and shared-field
+  port splitting, proper crossing and overlap metrics, crow’s-foot or numeric
+  relationship symbols, a spacing control, a compare-layouts dialog, a
+  relationship/column inspector, row tracing, and standalone SVG export.
+  `elkjs` is no longer a dependency.
+- Added `yeti.diagram.spacing`, `yeti.diagram.notation`,
+  `yeti.diagram.symbols`, and the `force-directed` layout value. Exports are
+  available from the diagram footer and the `Yeti: Export Diagram as SVG`
+  command.
 - Added a Yeti diagram preview in an editor tab beside the schema: entity and
   view cards, FK and relation edges, automatic layout with ELK, pan/zoom/fit,
   draggable nodes with saved positions, hover highlighting, and click-to-source.

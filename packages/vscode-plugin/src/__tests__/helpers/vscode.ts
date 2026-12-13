@@ -104,9 +104,13 @@ export interface FakeWebviewPanel {
     onDidReceiveMessage(listener: (message: unknown) => void): FakeDisposable;
     postMessage(message: unknown): Promise<boolean>;
   };
+  visible: boolean;
+  onDidChangeViewState(listener: () => void): FakeDisposable;
   onDidDispose(listener: () => void): FakeDisposable;
   reveal: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
+  /** Fire the view-state listeners after mutating `visible`. */
+  viewState(): void;
 }
 
 export interface VscodeMockState {
@@ -115,6 +119,8 @@ export interface VscodeMockState {
   workspaceFolders: { uri: UriImpl; name: string }[] | undefined;
   configuration: Record<string, Record<string, unknown>>;
   quickPickResult: unknown;
+  inputBoxResult: string | undefined;
+  inputBoxOptions: any;
   warningResult: string | undefined;
   errorResult: string | undefined;
   openDialogResult: UriImpl[] | undefined;
@@ -126,6 +132,12 @@ export interface VscodeMockState {
   watchedEvents: Map<string, Listener<any>>;
   providers: Map<string, any>;
   writtenFiles: { uri: UriImpl; content: Uint8Array }[];
+  configurationUpdates: {
+    section: string;
+    key: string;
+    value: unknown;
+    target: unknown;
+  }[];
 }
 
 export const Uri: any = UriImpl;
@@ -139,6 +151,8 @@ function createState(): VscodeMockState {
     workspaceFolders: undefined,
     configuration: {},
     quickPickResult: undefined,
+    inputBoxResult: undefined,
+    inputBoxOptions: undefined,
     warningResult: undefined,
     errorResult: undefined,
     openDialogResult: undefined,
@@ -150,6 +164,7 @@ function createState(): VscodeMockState {
     watchedEvents: new Map(),
     providers: new Map(),
     writtenFiles: [],
+    configurationUpdates: [],
   };
 }
 
@@ -165,8 +180,9 @@ function configurationFor(section: string) {
     get<T>(key: string, fallback?: T): T {
       return (key in values ? values[key] : fallback) as T;
     },
-    update: vi.fn(async (key: string, value: unknown) => {
+    update: vi.fn(async (key: string, value: unknown, target?: unknown) => {
       values[key] = value;
+      state.configurationUpdates.push({ section, key, value, target });
     }),
   };
 }
@@ -259,6 +275,10 @@ export const vscodeMock = {
     showErrorMessage: vi.fn(async () => state.errorResult),
     showInformationMessage: vi.fn(async () => undefined),
     showQuickPick: vi.fn(async () => state.quickPickResult),
+    showInputBox: vi.fn(async (options?: any) => {
+      state.inputBoxOptions = options;
+      return state.inputBoxResult;
+    }),
     showOpenDialog: vi.fn(async () => state.openDialogResult),
     showSaveDialog: vi.fn(async () => state.saveDialogResult),
     showTextDocument: vi.fn(async (document: FakeDocument) => ({
@@ -282,6 +302,7 @@ export const vscodeMock = {
     createWebviewPanel: vi.fn(() => {
       const messageListeners: ((message: unknown) => void)[] = [];
       const disposeListeners: (() => void)[] = [];
+      const viewStateListeners: (() => void)[] = [];
       const panel: FakeWebviewPanel = {
         webview: {
           html: "",
@@ -293,12 +314,18 @@ export const vscodeMock = {
           },
           postMessage: vi.fn(async () => true),
         },
+        visible: true,
+        onDidChangeViewState: (listener) => {
+          viewStateListeners.push(listener);
+          return new FakeDisposable();
+        },
         onDidDispose: (listener) => {
           disposeListeners.push(listener);
           return new FakeDisposable();
         },
         reveal: vi.fn(),
         dispose: vi.fn(() => disposeListeners.forEach((listener) => listener())),
+        viewState: () => viewStateListeners.forEach((listener) => listener()),
       };
       (panel as any).send = (message: unknown) =>
         messageListeners.forEach((listener) => listener(message));

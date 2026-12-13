@@ -25,8 +25,9 @@ CLI on your `PATH`.
 - **Snippets** for namespaces, entities, enums, partials, views, types, refs,
   and fields
 - **Diagram preview** in an editor tab beside the schema: entities and views as
-  cards, foreign keys and relations as edges, automatic layout, pan/zoom, and
-  draggable nodes
+  cards, hierarchical/radial/force-directed layouts, routed crow's-foot edges,
+  crossing metrics, an inspector, layout comparison, pan/zoom, draggable nodes,
+  and SVG export
 - **Generate SQL** for PostgreSQL, MySQL, SQLite, or SQL Server from inside the
   diagram panel, opened in a native syntax-highlighted SQL editor
 - **Editor actions** in the generated SQL tab: Regenerate, Save SQL As…, and
@@ -46,6 +47,7 @@ CLI on your `PATH`.
 | `Yeti: Regenerate SQL`     | Recompile the open generated SQL tab                               |
 | `Yeti: Save SQL As…`       | Write the generated SQL to a `.sql` file                           |
 | `Yeti: Select SQL Dialect` | Choose PostgreSQL, MySQL, SQLite, or SQL Server for this workspace |
+| `Yeti: Export Diagram as SVG` | Save the current diagram as a standalone SVG |
 
 ## Settings
 
@@ -53,7 +55,10 @@ CLI on your `PATH`.
 | ----------------------- | ----------- | ------------------------------------------------------------------- |
 | `yeti.defaultDialect`   | `postgres`  | Dialect used until you pick one from the status bar                 |
 | `yeti.diagram.fontSize` | `0` (auto)  | Diagram table text size in pixels. `0` follows the editor font size |
-| `yeti.diagram.layout`   | `snowflake` | Diagram layout: `snowflake`, `vertical`, `horizontal`, or `manual`  |
+| `yeti.diagram.layout`   | `snowflake` | Layout: `snowflake`, `vertical`, `horizontal`, `force-directed`, or `manual` |
+| `yeti.diagram.spacing`  | `80`        | Target gap between tables in pixels (24–200)                        |
+| `yeti.diagram.notation` | `crows-foot`| Relationship symbols: `crows-foot` or `numeric`                    |
+| `yeti.diagram.symbols`  | `always`    | Show symbols `always`, `auto` (on demand), or `hidden`             |
 
 ## Diagram
 
@@ -64,10 +69,23 @@ file, and resolves imports.
 - Entity and view cards show fields with Phosphor type icons, `PK`/`FK` tags, and colored headers
 - Foreign keys, entity-typed relations, composite keys, and top-level refs draw
   as edges with cardinality
-- Auto-layout on open. The **Layout** button in the footer offers **Snowflake**,
-  **Vertical**, **Horizontal**, and **Manual**; use **Re-arrange cards** in the
-  same menu to reset the layout. Views are grouped after entities; pan, zoom,
-  and fit are in the footer
+- Auto-layout on open. The **Layout** button in the footer offers **Snowflake**
+  (radial), **Vertical**, **Horizontal**, **Force-directed**, and **Manual**,
+  plus a spacing slider and **Compare layouts…**. Views are grouped after
+  entities; pan, zoom, and fit are in the footer
+- **Symbols** in the footer switches between **Crow’s Foot** and **Numeric**
+  notation and between **On demand**, **Always**, and **Hidden**. The same menu
+  carries the four-cardinality legend
+- The footer shows edge crossings, node overlaps, and diagram dimensions. The
+  eye button marks every crossing; **Compare layouts…** previews all three
+  algorithms with their metrics and lets you apply one
+- Select a table or a line to open the inspector with relationships, columns,
+  and endpoint cardinalities. Hovering a line previews it; clicking pins it
+  and traces the linked field rows. `Ctrl/Cmd+K` focuses the filter, `Enter`
+  jumps to the first match, and `F`, `+`, `-`, `0` control zoom
+- **Export** in the footer or **Yeti: Export Diagram as SVG** writes a complete
+  standalone SVG at 100% scale, including all symbols unless **Hidden** is
+  selected
 - **Manual** keeps your arranged cards and puts newly added tables at the bottom;
   drag any card to fine-tune its position and it is remembered per schema
 - Click a card to pin its relationships; press Escape or click the canvas to
@@ -93,8 +111,8 @@ file, and resolves imports.
 
 The dialect selector and **Generate SQL** live in the preview's **Tools** row. The
 generated SQL opens in a native editor beside the schema, so it keeps syntax
-highlighting, find, folding, and your theme. Diagram layouts are powered by
-[Eclipse Layout Kernel](https://eclipse.dev/elk/) via `elkjs` (EPL-2.0).
+highlighting, find, folding, and your theme. Diagram placement, routing and SVG
+export come from the DOM-free `@yeti-org/diagram/layout` engine.
 
 ## Generated SQL
 

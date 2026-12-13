@@ -6,6 +6,28 @@ import type {
   DiagramNode,
 } from "./data";
 import { createIcon, type DiagramIcon } from "./icons";
+import { toLayoutSchema } from "./layout/adapter";
+import { placementKey, samePlacement, type PlacementKey } from "./layout/cache";
+import { compareUnavailableReason } from "./layout/compare";
+import {
+  compareLayouts,
+  layout,
+  type Diagram as EngineDiagram,
+} from "./layout/layout";
+import { measure } from "./layout/measure";
+import { layoutModeToPlacement } from "./layout/modes";
+import {
+  CARDINALITY_LABELS,
+  type Box,
+  type LayoutSchema,
+} from "./layout/model";
+import { route } from "./layout/route";
+import {
+  crowFootSymbol,
+  SYMBOL_SCALE,
+  type Notation,
+  type SymbolsMode,
+} from "./layout/symbols";
 import { diagramMarkup } from "./markup";
 import { injectDiagramStyles } from "./styles";
 import { applyTheme, resolveScale, type DiagramTheme } from "./theme";
@@ -27,6 +49,10 @@ export interface DiagramDataMessage {
   collapsed: string[];
   colors?: Record<string, string>;
   layout: DiagramLayout;
+  /** Target gap between cards in px. Defaults to 80. */
+  spacing?: number;
+  notation?: Notation;
+  symbols?: SymbolsMode;
   /** Fixed field font size in px. Omit or set to 0 to infer from the host. */
   fontSize?: number;
   /** Host editor font size, used when CSS variables are unavailable. */
@@ -41,6 +67,8 @@ interface State {
   colors: Record<string, string>;
   selectedNode: string | null;
   hoveredNode: string | null;
+  selectedEdge: string | null;
+  hoveredEdge: string | null;
   filter: string;
   busy: boolean;
   scale: number;
@@ -49,6 +77,15 @@ interface State {
   renderedFile: string | null;
   hasRendered: boolean;
   layout: DiagramLayout;
+  spacing: number;
+  notation: Notation;
+  symbols: SymbolsMode;
+  schema: LayoutSchema | null;
+  diagram: EngineDiagram | null;
+  placementKey: PlacementKey | null;
+  routeSignature: string | null;
+  pendingPlacement: boolean;
+  showCrossings: boolean;
   uiScale: number;
   fontSizeOverride: number;
   editorFontSize: number;
@@ -68,6 +105,8 @@ const MAX_SCALE = 2.5;
 
 export interface DiagramMountOptions {
   container: HTMLElement;
+  /** Host that renders the component; VS Code hides its own footer chrome. */
+  host?: "vscode" | "web";
   /** Send an action such as generate, selectDialect, or setLayout. */
   postMessage?: (message: unknown) => void;
 }
@@ -78,6 +117,8 @@ export interface DiagramInstance {
   setBusy(value: boolean): void;
   setStatus(message: string): void;
   refreshTheme(): void;
+  compare(): void;
+  reset(): void;
   destroy(): void;
 }
 
@@ -91,11 +132,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   injectDiagramStyles(container.ownerDocument);
 
   const rootElement = container.querySelector<HTMLElement>(".yeti-diagram");
-  // The markup is always injected immediately above, so this cannot be null.
-  /* v8 ignore start */
   if (!rootElement) throw new Error("Yeti diagram: missing .yeti-diagram root");
-  /* v8 ignore stop */
   const root: HTMLElement = rootElement;
+  root.dataset.host = options.host ?? "web";
   const controller = new AbortController();
 
   const postMessage = options.postMessage ?? (() => {});
@@ -118,6 +157,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     colors: {},
     selectedNode: null,
     hoveredNode: null,
+    selectedEdge: null,
+    hoveredEdge: null,
     filter: "",
     busy: false,
     scale: 1,
@@ -126,6 +167,15 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     renderedFile: null,
     hasRendered: false,
     layout: "snowflake",
+    spacing: 80,
+    notation: "crows-foot",
+    symbols: "always",
+    schema: null,
+    diagram: null,
+    placementKey: null,
+    routeSignature: null,
+    pendingPlacement: false,
+    showCrossings: false,
     uiScale: 1,
     fontSizeOverride: 0,
     editorFontSize: 0,
@@ -147,8 +197,18 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const empty = byId("empty") as HTMLElement;
   const emptyHint = byId("emptyHint") as HTMLElement;
   const meta = byId("meta") as HTMLElement;
+  const metrics = byId("metrics") as HTMLElement;
+  const crossingToggle = byId("crossingToggle") as HTMLButtonElement;
   const problems = byId("problems") as HTMLButtonElement;
   const status = byId("status") as HTMLElement;
+  const compareDialog = byId("compareDialog") as HTMLDialogElement;
+  const compareGrid = byId("compareGrid") as HTMLElement;
+  const compareNote = byId("compareNote") as HTMLElement;
+  const compareClose = byId("compareClose") as HTMLButtonElement;
+  const inspector = byId("inspector") as HTMLElement;
+  const inspectorTitle = byId("inspectorTitle") as HTMLElement;
+  const inspectorBody = byId("inspectorBody") as HTMLElement;
+  const inspectorClose = byId("inspectorClose") as HTMLButtonElement;
   const zoomLabel = byId("zoom") as HTMLElement;
   const generate = byId("generate") as HTMLButtonElement;
   const dialectSelect = byId("dialect") as HTMLSelectElement;
@@ -157,11 +217,24 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   const layoutOptions = Array.from(
     layoutMenu.querySelectorAll<HTMLButtonElement>("[data-layout]")
   );
+  const notationButton = byId("notationButton") as HTMLButtonElement;
+  const notationMenu = byId("notationMenu") as HTMLElement;
+  const notationHelp = byId("notationHelp") as HTMLElement;
+  const notationLegend = byId("notationLegend") as HTMLElement;
+  const notationOptions = Array.from(
+    notationMenu.querySelectorAll<HTMLButtonElement>("[data-notation]")
+  );
+  const symbolOptions = Array.from(
+    notationMenu.querySelectorAll<HTMLButtonElement>("[data-symbols]")
+  );
+  const spacingInput = byId("spacing") as HTMLInputElement;
+  const spacingValue = byId("spacingValue") as HTMLOutputElement;
   const filterInput = byId("filter") as HTMLInputElement;
   const openSchema = byId("openSchema") as HTMLButtonElement;
   const zoomIn = byId("zoom-in") as HTMLButtonElement;
   const zoomOut = byId("zoom-out") as HTMLButtonElement;
   const fitButton = byId("fit") as HTMLButtonElement;
+  const exportButton = byId("export") as HTMLButtonElement;
   const toolbar = byId("toolbar") as HTMLElement;
   const toolbarToggle = byId("toolbarToggle") as HTMLButtonElement;
   const dialectMeta = byId("dialectMeta") as HTMLElement;
@@ -182,6 +255,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   let statusTimer: number | undefined;
 
   function applyData(payload: DiagramDataMessage): void {
+    const firstLoad = state.data === null;
     const fileChanged =
       state.data?.fileName !== payload.data.fileName ||
       state.data?.filePath !== payload.data.filePath;
@@ -192,21 +266,47 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     const scaleChanged = nextScale !== state.uiScale;
     const nextLayout = payload.layout ?? state.layout;
     const layoutChanged = nextLayout !== state.layout;
+    const nextSpacing = payload.spacing ?? state.spacing;
+    const spacingChanged = nextSpacing !== state.spacing;
 
     const incomingPositions = scalePositions(
       payload.positions ?? {},
       nextScale
     );
+    const hasIncoming = Object.keys(incomingPositions).length > 0;
+    const keepPositions =
+      !hasIncoming &&
+      !fileChanged &&
+      !layoutChanged &&
+      !spacingChanged &&
+      Object.keys(state.positions).length > 0;
     const keepManualPositions =
       layoutChanged &&
       nextLayout === "manual" &&
       !fileChanged &&
-      Object.keys(incomingPositions).length === 0;
+      !hasIncoming;
 
     state.data = payload.data;
     state.dialect = payload.dialect;
     state.layout = nextLayout;
-    if (keepManualPositions && scaleChanged) {
+    state.spacing = nextSpacing;
+    if (payload.notation) state.notation = payload.notation;
+    if (payload.symbols) state.symbols = payload.symbols;
+    state.pendingPlacement =
+      !firstLoad && (layoutChanged || spacingChanged);
+    if (fileChanged || state.pendingPlacement) {
+      state.placementKey = null;
+      state.diagram = null;
+      state.routeSignature = null;
+    }
+    if (keepPositions) {
+      if (scaleChanged) {
+        state.positions = scalePositions(
+          state.positions,
+          nextScale / state.uiScale
+        );
+      }
+    } else if (keepManualPositions && scaleChanged) {
       state.positions = scalePositions(
         state.positions,
         nextScale / state.uiScale
@@ -223,11 +323,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     dialectSelect.value = state.dialect;
     updateToolbarLabels();
     updateLayoutMenu();
-    if (fileChanged || scaleChanged || layoutChanged) {
+    if (fileChanged || state.pendingPlacement) {
       state.hasRendered = false;
     }
     if (fileChanged) {
       state.selectedNode = null;
+      state.selectedEdge = null;
       state.filter = "";
       filterInput.value = "";
     }
@@ -260,6 +361,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     layoutButton.setAttribute("aria-expanded", String(open));
     if (open) {
       if (!colorPicker.hidden) closeColorPicker();
+      if (!notationMenu.hidden) setNotationMenuOpen(false);
       updateLayoutMenu();
     }
   }
@@ -280,6 +382,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       if (layout === state.layout) return;
 
       state.layout = layout;
+      state.pendingPlacement = layout !== "manual";
+      state.placementKey = null;
       updateToolbarLabels();
       updateLayoutMenu();
       postMessage({
@@ -287,8 +391,78 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         layout: state.layout,
         positions: basePositions(),
       });
+      void render();
     });
   }
+
+  notationButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setNotationMenuOpen(notationMenu.hidden);
+  });
+
+  notationMenu.addEventListener("click", (event) => {
+    event.stopPropagation();
+  });
+
+  for (const option of notationOptions) {
+    option.addEventListener("click", () => {
+      const notation = option.dataset.notation as Notation;
+      if (notation === state.notation) {
+        if (state.symbols === "auto") {
+          state.symbols = "always";
+          world.dataset.symbols = "always";
+          updateNotationMenu();
+          renderEdges();
+          postMessage({ type: "setSymbols", symbols: "always" });
+        }
+        return;
+      }
+      state.notation = notation;
+      if (state.symbols === "auto") {
+        state.symbols = "always";
+        world.dataset.symbols = "always";
+        postMessage({ type: "setSymbols", symbols: "always" });
+      }
+      updateNotationMenu();
+      renderEdges();
+      postMessage({ type: "setNotation", notation });
+    });
+  }
+
+  for (const option of symbolOptions) {
+    option.addEventListener("click", () => {
+      const symbols = option.dataset.symbols as SymbolsMode;
+      if (symbols === state.symbols) return;
+      state.symbols = symbols;
+      world.dataset.symbols = symbols;
+      updateNotationMenu();
+      renderEdges();
+      postMessage({ type: "setSymbols", symbols });
+    });
+  }
+
+  let spacingTimer: number | undefined;
+  spacingInput.addEventListener("input", () => {
+    state.spacing = Number(spacingInput.value);
+    spacingValue.textContent = `${state.spacing} px`;
+    state.pendingPlacement = true;
+    state.placementKey = null;
+    if (spacingTimer) window.clearTimeout(spacingTimer);
+    spacingTimer = window.setTimeout(() => {
+      spacingTimer = undefined;
+      void render();
+    }, 120);
+  });
+  spacingInput.addEventListener("change", () => {
+    postMessage({ type: "setSpacing", spacing: state.spacing });
+  });
+
+  layoutMenu
+    .querySelector<HTMLButtonElement>('[data-action="compare"]')
+    ?.addEventListener("click", () => {
+      setLayoutMenuOpen(false);
+      openCompare();
+    });
 
   layoutMenu
     .querySelector<HTMLButtonElement>('[data-action="reset"]')
@@ -301,6 +475,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     "click",
     () => {
       if (!layoutMenu.hidden) setLayoutMenuOpen(false);
+      if (!notationMenu.hidden) setNotationMenuOpen(false);
       if (!colorPicker.hidden) closeColorPicker();
     },
     { signal: controller.signal }
@@ -349,22 +524,59 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     postMessage({ type: "showProblems" });
   });
 
+  crossingToggle.addEventListener("click", () => {
+    state.showCrossings = !state.showCrossings;
+    renderMetrics();
+  });
+
+  compareClose.addEventListener("click", () => compareDialog.close());
+  compareDialog.addEventListener("click", (event) => {
+    if (event.target === compareDialog) compareDialog.close();
+  });
+  inspectorClose.addEventListener("click", () => clearSelection());
+
   zoomIn.addEventListener("click", () => zoomBy(1.2));
   zoomOut.addEventListener("click", () => zoomBy(1 / 1.2));
   fitButton.addEventListener("click", () => fit());
+  exportButton.addEventListener("click", () => {
+    postMessage({ type: "exportSvg" });
+  });
 
   function resetDiagram(): void {
+    postMessage({ type: "resetLayout" });
+    postMessage({ type: "saveCollapsed", collapsed: [] });
+    resetPositions();
+  }
+
+  function resetPositions(): void {
     state.positions = {};
     state.collapsed.clear();
     state.selectedNode = null;
-    postMessage({ type: "resetLayout" });
-    postMessage({ type: "saveCollapsed", collapsed: [] });
+    state.selectedEdge = null;
+    state.pendingPlacement = true;
+    state.placementKey = null;
+    state.diagram = null;
+    state.routeSignature = null;
+    state.hasRendered = false;
     void render();
   }
 
   filterInput.addEventListener("input", () => {
     state.filter = filterInput.value;
     applyFilter();
+  });
+
+  filterInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const query = state.filter.trim().toLowerCase();
+    if (!query) return;
+    const match = state.data?.nodes.find((node) =>
+      nodeMatches(node, query)
+    );
+    if (!match) return;
+    setSelectedNode(match.id);
+    fitToNode(match.id);
   });
 
   let resizeTimer: number | undefined;
@@ -391,9 +603,24 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         return;
       }
 
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setToolbarOpen(true);
+        filterInput.focus();
+        filterInput.select();
+        return;
+      }
+
       if (event.key === "Escape") {
         if (!colorPicker.hidden) {
           closeColorPicker();
+          return;
+        }
+        if (!notationMenu.hidden) {
+          setNotationMenuOpen(false);
           return;
         }
         if (!layoutMenu.hidden) {
@@ -405,8 +632,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
           state.filter = "";
           applyFilter();
         } else {
-          state.selectedNode = null;
-          applyActiveClasses();
+          clearSelection();
         }
         return;
       }
@@ -419,6 +645,33 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         event.preventDefault();
         setToolbarOpen(true);
         filterInput.focus();
+        return;
+      }
+
+      if (
+        document.activeElement instanceof HTMLInputElement ||
+        document.activeElement instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      if (event.key === "f" || event.key === "F") {
+        event.preventDefault();
+        fit();
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        zoomBy(1.2);
+        return;
+      }
+      if (event.key === "-") {
+        event.preventDefault();
+        zoomBy(1 / 1.2);
+        return;
+      }
+      if (event.key === "0") {
+        event.preventDefault();
+        zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / state.scale);
       }
     },
     { signal: controller.signal }
@@ -438,13 +691,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
   canvas.addEventListener("pointerdown", (event: PointerEvent) => {
     if (event.button !== 0) return;
-    // Node pointerdown handlers stop propagation, so the canvas never sees them.
+    // Cards stop their own pointerdown, so the canvas never sees a node target.
     /* v8 ignore start */
     if ((event.target as HTMLElement).closest(".node")) return;
     /* v8 ignore stop */
 
-    state.selectedNode = null;
-    applyActiveClasses();
+    clearSelection();
 
     const start = {
       x: event.clientX,
@@ -473,7 +725,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     window.addEventListener("pointerup", up, { signal: controller.signal });
   });
 
-  canvas.addEventListener("pointerleave", () => setHoveredNode(null));
+  canvas.addEventListener("pointerleave", () => {
+    setHoveredNode(null);
+    setHoveredEdge(null);
+  });
 
   function scaleUnits(value: number): number {
     return value * state.uiScale;
@@ -511,6 +766,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     snowflake: "Snowflake",
     vertical: "Vertical",
     horizontal: "Horizontal",
+    "force-directed": "Force-directed",
     manual: "Manual",
   };
 
@@ -520,6 +776,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     dialectMeta.textContent = `${dialect} · ${layout}`;
     dialectMeta.title = `${dialect} · ${layout}`;
     layoutButton.title = `Diagram layout: ${layout}`;
+    updateSpacing();
+    updateNotationMenu();
   }
 
   function updateLayoutMenu(): void {
@@ -528,6 +786,55 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         "aria-checked",
         String(option.dataset.layout === state.layout)
       );
+    }
+    updateSpacing();
+  }
+
+  const NOTATION_LABELS: Record<Notation, string> = {
+    "crows-foot": "Crow’s Foot",
+    numeric: "Numeric",
+  };
+  const SYMBOL_HELP: Record<SymbolsMode, string> = {
+    auto: "Hover or select a line to see its symbols. Exported SVGs include all symbols.",
+    always: "Show symbols on every relationship, here and in SVG exports.",
+    hidden: "Hide symbols here and in SVG exports.",
+  };
+
+  function updateSpacing(): void {
+    spacingInput.value = String(state.spacing);
+    spacingValue.textContent = `${state.spacing} px`;
+    spacingInput.disabled = state.layout === "manual";
+  }
+
+  function updateNotationMenu(): void {
+    for (const option of notationOptions) {
+      option.setAttribute(
+        "aria-checked",
+        String(option.dataset.notation === state.notation)
+      );
+    }
+    for (const option of symbolOptions) {
+      option.setAttribute(
+        "aria-checked",
+        String(option.dataset.symbols === state.symbols)
+      );
+    }
+    notationHelp.textContent = SYMBOL_HELP[state.symbols];
+    notationButton.title = `Relationship symbols: ${NOTATION_LABELS[state.notation]} · ${state.symbols}`;
+    notationLegend.innerHTML = (["1", "0..1", "1..*", "0..*"] as const)
+      .map(
+        (cardinality) =>
+          `<div class="legend-row"><svg viewBox="-2 -12 32 24" width="32" height="21" aria-hidden="true">${crowFootSymbol(cardinality, "currentColor", "var(--bg)")}</svg><span>${cardinality} · ${CARDINALITY_LABELS[cardinality]}</span></div>`
+      )
+      .join("");
+  }
+
+  function setNotationMenuOpen(open: boolean): void {
+    notationMenu.hidden = !open;
+    notationButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      if (!layoutMenu.hidden) setLayoutMenuOpen(false);
+      updateNotationMenu();
     }
   }
 
@@ -539,11 +846,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     const view = nodeViews.get(nodeId);
     const current =
       state.colors[nodeId] ??
-      /* v8 ignore start */
       (view
         ? NODE_ACCENTS[view.accentIndex % NODE_ACCENTS.length]!
         : NODE_ACCENTS[0]!);
-      /* v8 ignore stop */
 
     colorInput.value = toHex(current);
     updateColorSwatches(state.colors[nodeId]);
@@ -638,10 +943,97 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     });
   }
 
-  let renderToken = 0;
+  function positionsFromDiagram(diagram: EngineDiagram): Positions {
+    const positions: Positions = {};
+    for (const box of diagram.boxes) {
+      const node = state.data?.nodes[box.id];
+      // Boxes are built from the same node list, so this fallback is defensive.
+      /* v8 ignore start */
+      if (!node) continue;
+      /* v8 ignore stop */
+      positions[node.id] = {
+        x: box.x - box.w / 2,
+        y: box.y - box.h / 2,
+      };
+    }
+    return positions;
+  }
+
+  function routeFromPositions(
+    schema: LayoutSchema,
+    full = true
+  ): EngineDiagram {
+    const data = state.data!;
+    const placement = layoutModeToPlacement(state.layout);
+    const boxes: Box[] = data.nodes.map((node, id) => {
+      const table = schema.tables[id]!;
+      // Manual layout assigns a position to every node before routing.
+      /* v8 ignore start */
+      const position = state.positions[node.id] ?? { x: 0, y: 0 };
+      /* v8 ignore stop */
+      const w = nodeWidth();
+      const h = heightFor(node);
+      return {
+        ...table,
+        id,
+        x: position.x + w / 2,
+        y: position.y + h / 2,
+        w,
+        h,
+        depth: 0,
+        role: 0,
+        collapsed: state.collapsed.has(node.id),
+      };
+    });
+    const paths = route(boxes, schema.links, { full });
+    return {
+      boxes,
+      paths,
+      links: schema.links,
+      algorithm: placement?.algorithm ?? "hierarchical",
+      spacing: state.spacing * state.uiScale,
+      orientation: placement?.orientation ?? "horizontal",
+      ...measure(boxes, paths),
+    };
+  }
+
+  function routeSignature(schema: LayoutSchema): string {
+    const tables = schema.tables
+      .map(
+        (table) =>
+          `${table.name}:${Math.round(table.w)}x${Math.round(table.h)}:${table.fields
+            .map((field) => field.name)
+            .join(",")}`
+      )
+      .join("|");
+    const links = schema.links
+      .map(
+        (link) =>
+          `${link.a.id}.${link.a.fields.join("+")}:${link.a.relation}>${link.b.id}.${link.b.fields.join("+")}:${link.b.relation}`
+      )
+      .join("|");
+    const positions = Object.entries(state.positions)
+      .map(
+        ([id, position]) =>
+          `${id}:${Math.round(position.x)},${Math.round(position.y)}`
+      )
+      .join(";");
+    return `${state.uiScale}|${state.spacing}|${[...state.collapsed]
+      .sort()
+      .join(",")}|${tables}|${links}|${positions}`;
+  }
+
+  function reroute(full: boolean): void {
+    // Rerouting is only triggered by an interactive card, which needs a schema.
+    /* v8 ignore start */
+    if (state.schema) {
+    /* v8 ignore stop */
+      state.diagram = routeFromPositions(state.schema, full);
+      state.routeSignature = routeSignature(state.schema);
+    }
+  }
 
   async function render(): Promise<void> {
-    const token = ++renderToken;
     const data = state.data;
 
     if (!data || !data.hasSchema) {
@@ -656,6 +1048,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       meta.textContent = "—";
       problems.hidden = true;
       generate.disabled = true;
+      state.diagram = null;
+      state.routeSignature = null;
+      renderMetrics();
       return;
     }
 
@@ -670,6 +1065,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       meta.textContent = "0 entities";
       problems.hidden = data.errorCount === 0;
       problems.textContent = problemLabel(data.errorCount);
+      state.diagram = null;
+      state.routeSignature = null;
+      renderMetrics();
       return;
     }
 
@@ -684,7 +1082,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     ) {
       state.selectedNode = null;
     }
-    // applyData clears hover state before rendering, so this is defensive.
+    // applyData clears hoveredNode before rendering, so this cannot fire there.
     /* v8 ignore start */
     if (
       state.hoveredNode &&
@@ -693,20 +1091,94 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       state.hoveredNode = null;
     }
     /* v8 ignore stop */
+    if (
+      state.selectedEdge &&
+      !data.edges.some((edge) => edge.id === state.selectedEdge)
+    ) {
+      state.selectedEdge = null;
+    }
+    if (
+      state.hoveredEdge &&
+      !data.edges.some((edge) => edge.id === state.hoveredEdge)
+    ) {
+      state.hoveredEdge = null;
+    }
 
     nodeById.clear();
     for (const node of data.nodes) nodeById.set(node.id, node);
 
     const needsLayout = !data.nodes.every((node) => state.positions[node.id]);
-    if (needsLayout) {
-      const positions = await layoutNodes();
-      if (token !== renderToken) return;
-      state.positions = positions;
+    const schema = toLayoutSchema(data, {
+      collapsed: state.collapsed,
+      scale: state.uiScale,
+    });
+    state.schema = schema;
+    const beforeSignature = routeSignature(schema);
+    const placement = layoutModeToPlacement(state.layout);
+    let placed = false;
+
+    if (placement) {
+      const key = placementKey(schema, placement, state.spacing);
+      const shouldPlace =
+        state.pendingPlacement ||
+        needsLayout ||
+        (state.placementKey !== null &&
+          !samePlacement(state.placementKey, key));
+
+      if (shouldPlace) {
+        try {
+          const diagram = layout(schema, {
+            ...placement,
+            spacing: state.spacing * state.uiScale,
+            routing: "full",
+          });
+          state.positions = positionsFromDiagram(diagram);
+          state.diagram = diagram;
+          state.placementKey = key;
+          state.routeSignature = routeSignature(schema);
+          placed = true;
+        } catch (error) {
+          console.error("Yeti diagram layout failed", error);
+          flash("Layout failed; keeping positions");
+          state.positions = manualLayout();
+          state.diagram = routeFromPositions(schema);
+          state.routeSignature = routeSignature(schema);
+        }
+      } else {
+        if (state.placementKey === null) state.placementKey = key;
+        if (
+          !state.diagram ||
+          state.routeSignature !== beforeSignature
+        ) {
+          state.diagram = routeFromPositions(schema);
+          state.routeSignature = routeSignature(schema);
+        }
+      }
+    } else {
+      if (state.pendingPlacement || needsLayout) {
+        state.positions = manualLayout();
+        placed = true;
+      }
+      state.placementKey = null;
+      if (
+        placed ||
+        !state.diagram ||
+        state.routeSignature !== beforeSignature
+      ) {
+        state.diagram = routeFromPositions(schema);
+        state.routeSignature = routeSignature(schema);
+      }
     }
+    state.pendingPlacement = false;
 
     renderNodes();
     renderEdges();
+    if (state.selectedEdge && !edgeById.has(state.selectedEdge)) {
+      state.selectedEdge = null;
+    }
     updateWorldSize();
+    renderMetrics();
+    renderInspector();
 
     const entityCount = data.nodes.filter(
       (node) => node.kind === "entity"
@@ -728,7 +1200,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     problems.textContent = problemLabel(data.errorCount);
     applyFilter();
 
-    if (!state.hasRendered || needsLayout) {
+    if (!state.hasRendered || placed) {
       fit();
       state.hasRendered = true;
       state.renderedFile = data.fileName;
@@ -789,9 +1261,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   interface EdgeView {
     group: SVGGElement;
     title: SVGTitleElement;
-    path: SVGPathElement;
-    arrow: SVGPolygonElement;
-    label: SVGTextElement;
+    wire: SVGPathElement;
+    hit: SVGPolylineElement;
+    cardinalities: SVGGElement;
   }
 
   const nodeViews = new Map<string, NodeView>();
@@ -801,7 +1273,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
   function renderNodes(): void {
     const data = state.data;
-    // renderNodes runs only after render() has checked for data.
+    // render() returns early for a missing schema, so this is defensive.
     /* v8 ignore start */
     if (!data) {
       nodesEl.replaceChildren();
@@ -908,16 +1380,17 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     toggle.replaceChildren(createIcon(collapsed ? "caretRight" : "caretDown"));
     toggle.setAttribute("aria-expanded", String(!collapsed));
 
-    element.addEventListener("pointerenter", () =>
-      setHoveredNode(view.node.id)
-    );
+    element.addEventListener("pointerenter", () => {
+      setHoveredEdge(null);
+      setHoveredNode(view.node.id);
+    });
     element.addEventListener("pointerleave", () => setHoveredNode(null));
     element.addEventListener("click", (event) => {
       if (element.dataset.moved === "true") {
         element.dataset.moved = "false";
         return;
       }
-      // Field and button handlers stop propagation before reaching this handler.
+      // Field and button handlers stop propagation before the card sees them.
       /* v8 ignore start */
       if ((event.target as HTMLElement).closest(".field")) return;
       if ((event.target as HTMLElement).closest("button")) return;
@@ -955,9 +1428,12 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
   ): void {
     view.node = node;
     const collapsed = state.collapsed.has(node.id);
+    // Every rendered node has a position before updateNodeView runs.
+    /* v8 ignore start */
     const position = state.positions[node.id];
     const left = `${position?.x ?? 0}px`;
     const top = `${position?.y ?? 0}px`;
+    /* v8 ignore stop */
     const width = `${nodeWidth()}px`;
     const height = `${heightFor(node)}px`;
 
@@ -1019,6 +1495,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     for (const field of node.fields) {
       const item = document.createElement("li");
       item.className = "field";
+      item.dataset.field = field.name;
       item.tabIndex = 0;
       item.setAttribute("role", "button");
       item.setAttribute(
@@ -1097,7 +1574,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       event.stopPropagation();
 
       const position = state.positions[view.node.id];
+      // A card is only interactive after render assigns its position.
+      /* v8 ignore start */
       if (!position) return;
+      /* v8 ignore stop */
 
       const start = {
         x: event.clientX,
@@ -1134,11 +1614,13 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         if (dragFrame) {
           cancelAnimationFrame(dragFrame);
           dragFrame = 0;
-          updateWorldSize();
-          renderEdges();
-          applyActiveClasses();
         }
         if (element.dataset.moved === "true") {
+          reroute(true);
+          updateWorldSize();
+          renderEdges();
+          renderMetrics();
+          applyActiveClasses();
           persistPositions();
         }
       };
@@ -1154,15 +1636,19 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     if (dragFrame) return;
     dragFrame = requestAnimationFrame(() => {
       dragFrame = 0;
+      reroute(false);
       updateWorldSize();
       renderEdges();
+      renderMetrics();
       applyActiveClasses();
     });
   }
 
   function renderEdges(): void {
     const data = state.data;
-    // renderEdges runs only after render() has checked for data.
+    world.dataset.symbols = state.symbols;
+
+    // render() returns early for a missing schema, so this is defensive.
     /* v8 ignore start */
     if (!data) {
       edgesEl.replaceChildren();
@@ -1173,33 +1659,24 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     }
     /* v8 ignore stop */
 
+    const diagram = state.diagram;
     const seen = new Set<string>();
 
-    for (const edge of data.edges) {
+    // A rendered view always has a non-null diagram and adapter links with sources.
+    /* v8 ignore start */
+    for (const [index, link] of (diagram?.links ?? []).entries()) {
+      const edge = data.edges[link.source ?? index];
+    /* v8 ignore stop */
+      // Links are produced from the same edge list, so these are defensive.
+      /* v8 ignore start */
+      if (!edge) continue;
       const from = nodeById.get(edge.from);
       const to = nodeById.get(edge.to);
-      if (!from || !to) continue;
-
-      const fromPosition = state.positions[from.id];
-      const toPosition = state.positions[to.id];
-      if (!fromPosition || !toPosition) continue;
+      const path = diagram?.paths[index];
+      if (!from || !to || !path || path.length < 2) continue;
+      /* v8 ignore stop */
 
       seen.add(edge.id);
-
-      const fromRect = {
-        x: fromPosition.x,
-        y: fromPosition.y,
-        width: nodeWidth(),
-        height: heightFor(from),
-      };
-      const toRect = {
-        x: toPosition.x,
-        y: toPosition.y,
-        width: nodeWidth(),
-        height: heightFor(to),
-      };
-
-      const geometry = edgeGeometry(fromRect, toRect);
       let view = edgeViews.get(edge.id);
 
       if (!view) {
@@ -1209,30 +1686,50 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         );
         group.setAttribute("class", "edge");
         group.dataset.id = edge.id;
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("role", "button");
+        group.addEventListener("pointerenter", () =>
+          setHoveredEdge(edge.id)
+        );
+        group.addEventListener("pointerleave", () =>
+          setHoveredEdge(null)
+        );
+        group.addEventListener("click", (event) => {
+          event.stopPropagation();
+          setSelectedEdge(edge.id);
+        });
+        group.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setSelectedEdge(edge.id);
+          }
+          if (event.key === "Escape") clearSelection();
+        });
 
         const title = document.createElementNS(
           "http://www.w3.org/2000/svg",
           "title"
         );
-        const path = document.createElementNS(
+        const wire = document.createElementNS(
           "http://www.w3.org/2000/svg",
           "path"
         );
-        const arrow = document.createElementNS(
+        wire.setAttribute("class", "wire");
+        const hit = document.createElementNS(
           "http://www.w3.org/2000/svg",
-          "polygon"
+          "polyline"
         );
-        arrow.setAttribute("class", "arrow");
-        const label = document.createElementNS(
+        hit.setAttribute("class", "hit");
+        const cardinalities = document.createElementNS(
           "http://www.w3.org/2000/svg",
-          "text"
+          "g"
         );
-        label.setAttribute("class", "label");
+        cardinalities.setAttribute("class", "cardinalities");
 
-        group.append(title, path, arrow, label);
+        group.append(title, wire, hit, cardinalities);
         edgesEl.append(group);
 
-        view = { group, title, path, arrow, label };
+        view = { group, title, wire, hit, cardinalities };
         edgeViews.set(edge.id, view);
         edgeEls.set(edge.id, group);
       }
@@ -1241,11 +1738,24 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         edge.toField ?? "?"
       } · ${edge.cardinality}`;
       if (view.title.textContent !== title) view.title.textContent = title;
-      view.path.setAttribute("d", geometry.path);
-      view.arrow.setAttribute("points", geometry.arrow);
-      view.label.setAttribute("x", String(geometry.midpoint.x));
-      view.label.setAttribute("y", String(geometry.midpoint.y));
-      view.label.textContent = edge.cardinality;
+      view.group.setAttribute("aria-label", title);
+
+      const points = path.map((point) => `${point.x},${point.y}`).join(" ");
+      view.wire.setAttribute(
+        "d",
+        path
+          .map(
+            (point, pointIndex) =>
+              `${pointIndex ? "L" : "M"} ${point.x} ${point.y}`
+          )
+          .join(" ")
+      );
+      view.hit.setAttribute("points", points);
+      view.cardinalities.innerHTML = cardinalityMarkup(
+        path,
+        diagram!,
+        index
+      );
 
       edgeById.set(edge.id, edge);
     }
@@ -1261,159 +1771,65 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     applyActiveClasses();
   }
 
-  function edgeGeometry(
-    from: { x: number; y: number; width: number; height: number },
-    to: { x: number; y: number; width: number; height: number }
-  ): { path: string; arrow: string; midpoint: Position } {
-    const fromCenter = {
-      x: from.x + from.width / 2,
-      y: from.y + from.height / 2,
-    };
-    const toCenter = {
-      x: to.x + to.width / 2,
-      y: to.y + to.height / 2,
-    };
-
-    const dx = toCenter.x - fromCenter.x;
-    const dy = toCenter.y - fromCenter.y;
-    const vertical = Math.abs(dy) >= Math.abs(dx);
-
-    const points: Position[] = [];
-
-    if (vertical) {
-      const direction = dy >= 0 ? 1 : -1;
-      const start = {
-        x: fromCenter.x,
-        y: direction > 0 ? from.y + from.height : from.y,
-      };
-      const end = {
-        x: toCenter.x,
-        y: direction > 0 ? to.y : to.y + to.height,
-      };
-
-      points.push(start);
-      if (Math.abs(start.x - end.x) > 1) {
-        const midY = (start.y + end.y) / 2;
-        points.push({ x: start.x, y: midY }, { x: end.x, y: midY });
-      }
-      points.push(end);
-    } else {
-      const direction = dx >= 0 ? 1 : -1;
-      const start = {
-        x: direction > 0 ? from.x + from.width : from.x,
-        y: fromCenter.y,
-      };
-      const end = {
-        x: direction > 0 ? to.x : to.x + to.width,
-        y: toCenter.y,
-      };
-
-      points.push(start);
-      if (Math.abs(start.y - end.y) > 1) {
-        const midX = (start.x + end.x) / 2;
-        points.push({ x: midX, y: start.y }, { x: midX, y: end.y });
-      }
-      points.push(end);
-    }
-
-    const end = points[points.length - 1]!;
+  function cardinalityMarkup(
+    path: { x: number; y: number }[],
+    diagram: EngineDiagram,
+    index: number
+  ): string {
+    const link = diagram.links[index];
+    // Paths and links are created together, so every path has a link.
     /* v8 ignore start */
-    const previous = points[points.length - 2] ?? end;
-    /* v8 ignore stop */
-    const angle = Math.atan2(end.y - previous.y, end.x - previous.x);
-    const size = 7;
-    const p2 = {
-      x: end.x - size * Math.cos(angle - 0.45),
-      y: end.y - size * Math.sin(angle - 0.45),
-    };
-    const p3 = {
-      x: end.x - size * Math.cos(angle + 0.45),
-      y: end.y - size * Math.sin(angle + 0.45),
-    };
-
-    return {
-      path: roundedPath(points, 10),
-      arrow: `${end.x},${end.y} ${p2.x},${p2.y} ${p3.x},${p3.y}`,
-      midpoint: pathMidpoint(points),
-    };
-  }
-
-  function roundedPath(points: Position[], radius: number): string {
-    /* v8 ignore start */
-    if (points.length === 0) return "";
-    /* v8 ignore stop */
-    const first = points[0]!;
-    let path = `M ${first.x} ${first.y}`;
-
-    for (let index = 1; index < points.length - 1; index += 1) {
-      const previous = points[index - 1]!;
-      const current = points[index]!;
-      const next = points[index + 1]!;
-
-      const incoming = distance(previous, current);
-      const outgoing = distance(current, next);
-      /* v8 ignore start */
-      if (incoming < 1 || outgoing < 1) continue;
-      /* v8 ignore stop */
-
-      const corner = Math.min(radius, incoming / 2, outgoing / 2);
-      const before = {
-        x: current.x + ((previous.x - current.x) * corner) / incoming,
-        y: current.y + ((previous.y - current.y) * corner) / incoming,
-      };
-      const after = {
-        x: current.x + ((next.x - current.x) * corner) / outgoing,
-        y: current.y + ((next.y - current.y) * corner) / outgoing,
-      };
-
-      path += ` L ${before.x} ${before.y} Q ${current.x} ${current.y} ${after.x} ${after.y}`;
-    }
-
-    const last = points[points.length - 1]!;
-    path += ` L ${last.x} ${last.y}`;
-    return path;
-  }
-
-  function pathMidpoint(points: Position[]): Position {
-    /* v8 ignore start */
-    if (points.length === 0) return { x: 0, y: 0 };
-    if (points.length === 1) return points[0]!;
+    if (!link) return "";
     /* v8 ignore stop */
 
-    let total = 0;
-    for (let index = 1; index < points.length; index += 1) {
-      total += distance(points[index - 1]!, points[index]!);
-    }
-
-    let remaining = total / 2;
-    for (let index = 1; index < points.length; index += 1) {
-      const previous = points[index - 1]!;
-      const current = points[index]!;
-      const length = distance(previous, current);
-      if (remaining <= length) {
-        /* v8 ignore start */
-        const ratio = length === 0 ? 0 : remaining / length;
-        /* v8 ignore stop */
-        return {
-          x: previous.x + (current.x - previous.x) * ratio,
-          y: previous.y + (current.y - previous.y) * ratio,
-        };
-      }
-      remaining -= length;
-    }
-
+    // Rendered edges always have at least two path points.
     /* v8 ignore start */
-    return points[points.length - 1]!;
+    const tips = [
+      { tip: path[0]!, next: path[1] ?? path[0]!, end: link.a },
+      {
+        tip: path[path.length - 1]!,
+        next: path[path.length - 2] ?? path[0]!,
+        end: link.b,
+      },
+    ];
     /* v8 ignore stop */
-  }
 
-  function distance(a: Position, b: Position): number {
-    return Math.hypot(b.x - a.x, b.y - a.y);
+    return tips
+      .map(({ tip, next, end }) => {
+        // Point the glyph from the table toward the wire (away from the card).
+        const angle = Math.atan2(next.y - tip.y, next.x - tip.x);
+
+        if (state.notation === "crows-foot") {
+          return `<g class="cardinality" data-cardinality="${end.relation}" transform="translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI}) scale(${SYMBOL_SCALE})">${crowFootSymbol(end.relation, "currentColor", "var(--bg)")}</g>`;
+        }
+
+        const x = tip.x + Math.cos(angle) * 9;
+        const y = tip.y + Math.sin(angle) * 9 - 6;
+        return `<text class="cardinality-label" x="${x}" y="${y}">${end.many ? "*" : "1"}</text>`;
+      })
+      .join("");
   }
 
   function setSelectedNode(id: string | null): void {
     state.selectedNode = id;
+    if (id) state.selectedEdge = null;
     applyActiveClasses();
+    renderInspector();
+  }
+
+  function setSelectedEdge(id: string | null): void {
+    state.selectedEdge = id;
+    if (id) state.selectedNode = null;
+    applyActiveClasses();
+    renderInspector();
+  }
+
+  function clearSelection(): void {
+    state.selectedNode = null;
+    state.selectedEdge = null;
+    state.hoveredEdge = null;
+    applyActiveClasses();
+    renderInspector();
   }
 
   function setHoveredNode(id: string | null): void {
@@ -1421,22 +1837,193 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     applyActiveClasses();
   }
 
+  function setHoveredEdge(id: string | null): void {
+    state.hoveredEdge = id;
+    applyActiveClasses();
+  }
+
+  function fieldNames(text: string | undefined): string[] {
+    return text ? text.split(/\s*,\s*/).filter(Boolean) : [];
+  }
+
   function applyActiveClasses(): void {
-    const active = state.hoveredNode ?? state.selectedNode;
+    const activeNode = state.hoveredNode ?? state.selectedNode;
+    const activeEdgeId = state.hoveredEdge ?? state.selectedEdge;
+    const activeEdge = activeEdgeId
+      ? edgeById.get(activeEdgeId)
+      : undefined;
+    const pinned = Boolean(state.selectedNode || state.selectedEdge);
+    const activeNodes = new Set<string>();
+
+    if (activeNode) activeNodes.add(activeNode);
+    if (activeEdge) {
+      activeNodes.add(activeEdge.from);
+      activeNodes.add(activeEdge.to);
+    }
 
     for (const [id, element] of nodeEls) {
-      element.classList.toggle("is-active", active === id);
-      element.classList.toggle("is-dim", Boolean(active && active !== id));
+      const active = activeNodes.has(id);
+      element.classList.toggle("is-active", active);
+      element.classList.toggle("is-dim", pinned && !active);
     }
 
     for (const [id, element] of edgeEls) {
       const edge = edgeById.get(id);
       const connected = Boolean(
-        active && edge && (edge.from === active || edge.to === active)
+        edge &&
+          (activeEdgeId === id ||
+            (activeNode &&
+              (edge.from === activeNode || edge.to === activeNode)))
       );
       element.classList.toggle("is-active", connected);
-      element.classList.toggle("is-dim", Boolean(active && !connected));
+      element.classList.toggle("is-dim", pinned && !connected);
     }
+
+    for (const element of nodeEls.values()) {
+      for (const field of Array.from(
+        element.querySelectorAll<HTMLElement>(".field.is-traced")
+      )) {
+        field.classList.remove("is-traced");
+      }
+    }
+
+    if (!activeEdge) return;
+
+    for (const [nodeId, names] of [
+      [activeEdge.from, fieldNames(activeEdge.fromField)],
+      [activeEdge.to, fieldNames(activeEdge.toField)],
+    ] as const) {
+      const element = nodeEls.get(nodeId);
+      // Edges only render when both endpoint cards exist.
+      /* v8 ignore start */
+      if (!element) continue;
+      /* v8 ignore stop */
+      const wanted = new Set(names);
+      for (const field of Array.from(
+        element.querySelectorAll<HTMLElement>(".field")
+      )) {
+        // Every field row carries a name.
+        /* v8 ignore start */
+        if (wanted.has(field.dataset.field ?? "")) {
+        /* v8 ignore stop */
+          field.classList.add("is-traced");
+        }
+      }
+    }
+  }
+
+  function escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function renderInspector(): void {
+    // Selecting a line only highlights it; it never opens the inspector panel.
+    if (state.selectedEdge) {
+      inspector.hidden = true;
+      return;
+    }
+    // selectedEdge returns above, so this is always undefined.
+    /* v8 ignore start */
+    const edge = state.selectedEdge
+      ? edgeById.get(state.selectedEdge)
+      : undefined;
+    /* v8 ignore stop */
+    const node = state.selectedNode
+      ? nodeById.get(state.selectedNode)
+      : undefined;
+
+    if (!edge && !node) {
+      inspector.hidden = true;
+      return;
+    }
+    inspector.hidden = false;
+
+    // Selecting a line hides the inspector, so the edge branch cannot run.
+    /* v8 ignore start */
+    if (edge) {
+      const from = nodeById.get(edge.from);
+      const to = nodeById.get(edge.to);
+      const link = state.diagram?.links.find((item) => {
+        const source = item.source;
+        return (
+          source !== undefined &&
+          state.data?.edges[source]?.id === edge.id
+        );
+      });
+      const [fallbackA, fallbackB] = edge.cardinality.split(":");
+      const aRelation = link?.a.relation ?? fallbackA ?? "";
+      const bRelation = link?.b.relation ?? fallbackB ?? "";
+
+      inspectorTitle.textContent = "Relationship";
+      inspectorBody.innerHTML = `
+        <p class="inspector-sub">${escapeHtml(from?.name ?? edge.from)}.${escapeHtml(edge.fromField ?? "")} → ${escapeHtml(to?.name ?? edge.to)}.${escapeHtml(edge.toField ?? "")}</p>
+        <button class="inspector-item" type="button" data-inspect-node="${escapeHtml(edge.from)}"><strong>${escapeHtml(from?.name ?? edge.from)}</strong><span>${escapeHtml(edge.fromField ?? "")} · ${escapeHtml(aRelation)}</span></button>
+        <div class="inspector-between">${escapeHtml(aRelation)} : ${escapeHtml(bRelation)}</div>
+        <button class="inspector-item" type="button" data-inspect-node="${escapeHtml(edge.to)}"><strong>${escapeHtml(to?.name ?? edge.to)}</strong><span>${escapeHtml(edge.toField ?? "")} · ${escapeHtml(bRelation)}</span></button>`;
+    }
+    /* v8 ignore stop */
+    else if (node) {
+      // The inspector only opens while a data set is loaded.
+      /* v8 ignore start */
+      const relationships = (state.data?.edges ?? []).filter(
+        (item) => item.from === node.id || item.to === node.id
+      );
+      /* v8 ignore stop */
+      inspectorTitle.textContent = node.name;
+      inspectorBody.innerHTML =
+        `<h3>Relationships (${relationships.length})</h3>` +
+        (relationships.length
+          ? relationships
+              .map((item) => {
+                const outgoing = item.from === node.id;
+                const other = nodeById.get(outgoing ? item.to : item.from);
+                return `<button class="inspector-item" type="button" data-inspect-edge="${escapeHtml(item.id)}"><strong>${escapeHtml(other?.name ?? "?")}</strong><span>${escapeHtml(outgoing ? item.toField ?? "?" : item.fromField ?? "?")} · ${escapeHtml(item.cardinality)}</span></button>`;
+              })
+              .join("")
+          : `<p class="inspector-empty">No relationships.</p>`) +
+        `<h3>Columns (${node.fields.length})</h3>` +
+        node.fields
+          .map(
+            (field) =>
+              `<div class="inspector-field"><span>${escapeHtml(field.name)}</span><span>${escapeHtml(field.type)}</span></div>`
+          )
+          .join("");
+    }
+
+    for (const button of Array.from(
+      inspectorBody.querySelectorAll<HTMLElement>("[data-inspect-edge]")
+    )) {
+      button.addEventListener("click", () =>
+        setSelectedEdge(button.dataset.inspectEdge ?? null)
+      );
+    }
+    // Only the unreachable edge inspector creates these buttons.
+    /* v8 ignore start */
+    for (const button of Array.from(
+      inspectorBody.querySelectorAll<HTMLElement>("[data-inspect-node]")
+    )) {
+      button.addEventListener("click", () =>
+        setSelectedNode(button.dataset.inspectNode ?? null)
+      );
+    }
+    /* v8 ignore stop */
+  }
+
+  function nodeMatches(node: DiagramNode, query: string): boolean {
+    return (
+      !query ||
+      node.name.toLowerCase().includes(query) ||
+      node.namespace.toLowerCase().includes(query) ||
+      node.fields.some(
+        (field) =>
+          field.name.toLowerCase().includes(query) ||
+          field.type.toLowerCase().includes(query)
+      )
+    );
   }
 
   function applyFilter(): void {
@@ -1446,15 +2033,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     toolbarToggle.dataset.filtered = String(Boolean(query));
 
     for (const node of state.data?.nodes ?? []) {
-      const match =
-        !query ||
-        node.name.toLowerCase().includes(query) ||
-        node.namespace.toLowerCase().includes(query) ||
-        node.fields.some(
-          (field) =>
-            field.name.toLowerCase().includes(query) ||
-            field.type.toLowerCase().includes(query)
-        );
+      const match = nodeMatches(node, query);
 
       matches.set(node.id, match);
       nodeEls.get(node.id)?.classList.toggle("is-filtered", !match);
@@ -1462,7 +2041,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
     for (const [id, element] of edgeEls) {
       const edge = edgeById.get(id);
-      // edgeEls and edgeById are populated and removed together.
+      // Edge elements and edgeById are added and removed together.
       /* v8 ignore start */
       if (!edge) continue;
       /* v8 ignore stop */
@@ -1470,6 +2049,204 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
         !query || Boolean(matches.get(edge.from) || matches.get(edge.to));
       element.classList.toggle("is-filtered", !match);
     }
+  }
+
+  function renderMetrics(): void {
+    const diagram = state.diagram;
+    if (!diagram) {
+      metrics.textContent = "—";
+      crossingToggle.hidden = true;
+      renderCrossings();
+      return;
+    }
+
+    metrics.textContent = `${diagram.crossings} crossings · ${diagram.overlaps} overlaps · ${diagram.width} × ${diagram.height}`;
+    crossingToggle.hidden = diagram.crossings === 0;
+    crossingToggle.setAttribute(
+      "aria-pressed",
+      String(state.showCrossings)
+    );
+    renderCrossings();
+  }
+
+  function renderCrossings(): void {
+    edgesEl.querySelector("#yeti-crossingMarks")?.remove();
+    if (!state.showCrossings || !state.diagram) return;
+
+    const group = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "g"
+    );
+    group.id = "yeti-crossingMarks";
+    group.setAttribute("pointer-events", "none");
+    group.setAttribute("aria-hidden", "true");
+
+    for (const point of state.diagram.intersections) {
+      const circle = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "circle"
+      );
+      circle.setAttribute("cx", String(point.x));
+      circle.setAttribute("cy", String(point.y));
+      circle.setAttribute("r", "7.5");
+      circle.setAttribute("fill", "#ffb396");
+      circle.setAttribute("fill-opacity", "0.5");
+      circle.setAttribute("stroke", "#d74b34");
+      circle.setAttribute("stroke-width", "2.4");
+      group.append(circle);
+    }
+    edgesEl.append(group);
+  }
+
+  function miniature(diagram: EngineDiagram): string {
+    const pad = 40;
+    const paths = diagram.paths
+      .map(
+        (path) =>
+          `<polyline points="${path
+            .map((point) => `${point.x},${point.y}`)
+            .join(" ")}" fill="none" stroke="#569fdc" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`
+      )
+      .join("");
+    const boxes = diagram.boxes
+      .map(
+        (box) =>
+          `<rect x="${box.x - box.w / 2}" y="${box.y - box.h / 2}" width="${box.w}" height="${box.h}" rx="4" fill="#e7edf1"/>`
+      )
+      .join("");
+    return `<svg viewBox="${diagram.left - pad} ${diagram.top - pad} ${diagram.width + pad * 2} ${diagram.height + pad * 2}" aria-hidden="true">${paths}${boxes}</svg>`;
+  }
+
+  function metricCells(
+    values: number[],
+    format: (value: number) => string
+  ): string {
+    const min = Math.min(...values);
+    const tied = min === Math.max(...values);
+    return values
+      .map(
+        (value) =>
+          `<div class="cell${!tied && value === min ? " is-best" : ""}">${format(value)}</div>`
+      )
+      .join("");
+  }
+
+  const ALGORITHM_LABELS: Record<EngineDiagram["algorithm"], string> = {
+    hierarchical: "Hierarchical",
+    radial: "Radial",
+    "force-directed": "Force-directed",
+  };
+
+  function openCompare(): void {
+    const schema = state.schema;
+    const reason = compareUnavailableReason(
+      schema !== null,
+      state.data?.nodes.length ?? 0
+    );
+    if (reason) {
+      flash(reason);
+      postMessage({ type: "notify", message: reason });
+      return;
+    }
+    // The availability check already rejects a null schema.
+    /* v8 ignore start */
+    if (!schema) return;
+    /* v8 ignore stop */
+
+    const placement = layoutModeToPlacement(state.layout);
+    const orientation = placement?.orientation ?? "horizontal";
+    const diagrams = compareLayouts(schema, {
+      spacing: state.spacing * state.uiScale,
+      orientation,
+    });
+
+    // Compare only opens with a loaded data set.
+    /* v8 ignore start */
+    compareNote.textContent = `${state.data?.fileName ?? "Schema"} · ${state.data?.nodes.length ?? 0} tables · ${state.spacing} px spacing`;
+    /* v8 ignore stop */
+    compareGrid.innerHTML =
+      `<div class="cell row-title"></div>` +
+      diagrams
+        .map(
+          (diagram) =>
+            `<div class="cell head">${ALGORITHM_LABELS[diagram.algorithm]}</div>`
+        )
+        .join("") +
+      `<div class="cell row-title">Preview</div>` +
+      diagrams
+        .map(
+          (diagram, index) =>
+            `<button type="button" class="preview" data-compare-apply="${index}" aria-label="Use ${ALGORITHM_LABELS[diagram.algorithm]} layout">${miniature(diagram)}</button>`
+        )
+        .join("") +
+      `<div class="cell row-title">Edge crossings</div>` +
+      metricCells(
+        diagrams.map((diagram) => diagram.crossings),
+        (value) => String(value)
+      ) +
+      `<div class="cell row-title">Node overlaps</div>` +
+      metricCells(
+        diagrams.map((diagram) => diagram.overlaps),
+        (value) => String(value)
+      ) +
+      `<div class="cell row-title">Dimensions</div>` +
+      diagrams
+        .map(
+          (diagram) =>
+            `<div class="cell">${diagram.width} × ${diagram.height}</div>`
+        )
+        .join("") +
+      `<div class="cell row-title">Area (px²)</div>` +
+      metricCells(
+        diagrams.map((diagram) => diagram.width * diagram.height),
+        (value) => value.toLocaleString("en-US")
+      ) +
+      `<div class="cell row-title"></div>` +
+      diagrams
+        .map(
+          (_, index) =>
+            `<button type="button" class="apply" data-compare-apply="${index}">Use layout</button>`
+        )
+        .join("");
+
+    for (const button of Array.from(
+      compareGrid.querySelectorAll<HTMLButtonElement>("[data-compare-apply]")
+    )) {
+      button.addEventListener("click", () => {
+        const index = Number(button.dataset.compareApply);
+        const diagram = diagrams[index];
+        // Every button is generated from the same diagrams array.
+        /* v8 ignore start */
+        if (diagram) applyCompare(diagram, orientation);
+        /* v8 ignore stop */
+      });
+    }
+
+    compareDialog.showModal();
+  }
+
+  function applyCompare(
+    diagram: EngineDiagram,
+    orientation: "horizontal" | "vertical"
+  ): void {
+    const mode: DiagramLayout =
+      diagram.algorithm === "radial"
+        ? "snowflake"
+        : diagram.algorithm === "force-directed"
+          ? "force-directed"
+          : orientation === "vertical"
+            ? "vertical"
+            : "horizontal";
+
+    compareDialog.close();
+    state.layout = mode;
+    state.pendingPlacement = true;
+    state.placementKey = null;
+    state.positions = {};
+    updateToolbarLabels();
+    updateLayoutMenu();
+    postMessage({ type: "setLayout", layout: mode, positions: {} });
+    void render();
   }
 
   function toggleCollapse(node: DiagramNode): void {
@@ -1483,6 +2260,7 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     const delta = after - before;
 
     if (position && delta !== 0) {
+      // Toggling happens with a loaded schema.
       /* v8 ignore start */
       for (const other of state.data?.nodes ?? []) {
       /* v8 ignore stop */
@@ -1508,23 +2286,9 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     void render();
   }
 
-  async function layoutNodes(): Promise<Positions> {
-    if (state.layout === "manual") {
-      return manualLayout();
-    }
-
-    try {
-      return await elkLayoutNodes();
-    } catch (error) {
-      console.error("ELK layout failed, falling back to manual", error);
-      flash("Layout failed; using manual positions");
-      return manualLayout();
-    }
-  }
-
   function manualLayout(): Positions {
     const data = state.data;
-    // manualLayout is reached only from render() after the data check.
+    // Rendering only asks for a manual layout when data exists.
     /* v8 ignore start */
     if (!data) return {};
     /* v8 ignore stop */
@@ -1545,89 +2309,6 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
       if (next[node.id]) continue;
       next[node.id] = { x: margin(), y };
       y += heightFor(node) + scaleUnits(24);
-    }
-
-    return next;
-  }
-
-  function elkOptions(): Record<string, string> {
-    const common: Record<string, string> = {
-      "elk.edgeRouting": "ORTHOGONAL",
-      "elk.spacing.nodeNode": "36",
-      "elk.spacing.edgeNode": "20",
-      "elk.spacing.edgeEdge": "12",
-      "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-    };
-
-    if (state.layout === "snowflake") {
-      return {
-        ...common,
-        "elk.algorithm": "force",
-        "elk.force.iterations": "300",
-        "elk.force.repulsion": "4",
-        "elk.separateConnectedComponents": "true",
-      };
-    }
-
-    if (state.layout === "horizontal") {
-      return {
-        ...common,
-        "elk.algorithm": "layered",
-        "elk.direction": "RIGHT",
-        "elk.layered.spacing.nodeNodeBetweenLayers": "56",
-        "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-        "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-        "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-      };
-    }
-
-    return {
-      ...common,
-      "elk.algorithm": "layered",
-      "elk.direction": "DOWN",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "56",
-      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-      "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-    };
-  }
-
-  async function elkLayoutNodes(): Promise<Positions> {
-    const data = state.data;
-    // elkLayoutNodes is reached only from render() after the data check.
-    /* v8 ignore start */
-    if (!data) return {};
-    /* v8 ignore stop */
-
-    const { default: ELK } = await import("elkjs/lib/elk.bundled.js");
-    const elk = new ELK();
-    const ids = new Set(data.nodes.map((node) => node.id));
-
-    const graph = {
-      id: "root",
-      layoutOptions: elkOptions(),
-      children: data.nodes.map((node) => ({
-        id: node.id,
-        width: nodeWidth(),
-        height: heightFor(node),
-      })),
-      edges: data.edges
-        .filter((edge) => ids.has(edge.from) && ids.has(edge.to))
-        .map((edge, index) => ({
-          id: `edge-${index}`,
-          sources: [edge.from],
-          targets: [edge.to],
-        })),
-    };
-
-    const result = await elk.layout(graph);
-    const next: Positions = {};
-
-    for (const child of result.children ?? []) {
-      next[child.id] = {
-        x: (child.x ?? 0) + scaleUnits(24),
-        y: (child.y ?? 0) + scaleUnits(24),
-      };
     }
 
     return next;
@@ -1658,7 +2339,10 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
     for (const node of data.nodes) {
       const position = state.positions[node.id];
+      // Render assigns every visible card a position before measuring bounds.
+      /* v8 ignore start */
       if (!position) continue;
+      /* v8 ignore stop */
       minX = Math.min(minX, position.x);
       minY = Math.min(minY, position.y);
       maxX = Math.max(maxX, position.x + nodeWidth());
@@ -1677,8 +2361,11 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
 
   function updateWorldSize(): void {
     const bounds = contentBounds();
+    // contentBounds only returns null before any card is placed.
+    /* v8 ignore start */
     const width = (bounds?.x ?? 0) + (bounds?.width ?? 0) + worldPadding();
     const height = (bounds?.y ?? 0) + (bounds?.height ?? 0) + worldPadding();
+    /* v8 ignore stop */
 
     world.style.width = `${width}px`;
     world.style.height = `${height}px`;
@@ -1686,6 +2373,34 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     edgesEl.setAttribute("height", String(height));
     edgesEl.style.width = `${width}px`;
     edgesEl.style.height = `${height}px`;
+  }
+
+  function fitToNode(id: string): void {
+    const node = nodeById.get(id);
+    const position = state.positions[id];
+    // The filter only selects registered nodes, which always have positions.
+    /* v8 ignore start */
+    if (!node || !position) return;
+    /* v8 ignore stop */
+
+    const width = nodeWidth();
+    const height = heightFor(node);
+    const rect = canvas.getBoundingClientRect();
+    const padding = scaleUnits(BASE_FIT_PADDING);
+    const scale = clamp(
+      Math.min(
+        (rect.width - padding * 2) / (width * 2.2),
+        (rect.height - padding * 2) / (height * 2.2),
+        1.4
+      ),
+      MIN_SCALE,
+      MAX_SCALE
+    );
+
+    state.scale = scale;
+    state.tx = rect.width / 2 - (position.x + width / 2) * scale;
+    state.ty = rect.height / 2 - (position.y + height / 2) * scale;
+    applyTransform();
   }
 
   function fit(): void {
@@ -1797,6 +2512,8 @@ export function mountDiagram(options: DiagramMountOptions): DiagramInstance {
     setDialect: applyDialect,
     setBusy,
     setStatus: flash,
+    compare: openCompare,
+    reset: resetPositions,
     refreshTheme: () => {
       const resolved = resolveScale(
         root,

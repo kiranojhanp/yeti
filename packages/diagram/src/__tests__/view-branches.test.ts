@@ -7,9 +7,11 @@ let frames: FrameRequestCallback[];
 let resizeCallback: (() => void) | undefined;
 let container: HTMLDivElement;
 let messages: unknown[];
+let mounted: ReturnType<typeof mountDiagram>[];
 
 beforeEach(() => {
   document.body.innerHTML = "";
+  mounted = [];
   frames = [];
   resizeCallback = undefined;
   vi.stubGlobal(
@@ -35,12 +37,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const diagram of mounted) diagram.destroy();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 function mount(withPost = true) {
-  return mountDiagram({
+  const diagram = mountDiagram({
     container,
     ...(withPost
       ? {
@@ -50,6 +53,8 @@ function mount(withPost = true) {
         }
       : {}),
   });
+  mounted.push(diagram);
+  return diagram;
 }
 
 function root() {
@@ -406,7 +411,7 @@ describe("view branch coverage", () => {
       }
     );
 
-    const paths = Array.from(root().querySelectorAll(".edge path")).map(
+    const paths = Array.from(root().querySelectorAll(".edge path.wire")).map(
       (path) => path.getAttribute("d")
     );
     expect(paths).toHaveLength(5);
@@ -416,8 +421,8 @@ describe("view branch coverage", () => {
     expect(byId("meta").textContent).toContain("5 relations");
 
     pointer(node("entity:app.top"), "pointerenter");
-    const dimmed = root().querySelectorAll(".edge.is-dim");
-    expect(dimmed.length).toBeGreaterThan(0);
+    const active = root().querySelectorAll(".edge.is-active");
+    expect(active.length).toBeGreaterThan(0);
   });
 
   it("filters before data exists", async () => {
