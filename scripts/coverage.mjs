@@ -11,7 +11,13 @@
  * loaded, which is why every library package sets it explicitly.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const root = process.cwd();
@@ -111,6 +117,28 @@ if (!args.has("--no-build")) {
 
 let failed = false;
 const rows = [];
+const totals = {
+  statements: { total: 0, covered: 0, skipped: 0 },
+  branches: { total: 0, covered: 0, skipped: 0 },
+  functions: { total: 0, covered: 0, skipped: 0 },
+  lines: { total: 0, covered: 0, skipped: 0 },
+};
+
+function addTotals(total) {
+  for (const metric of Object.keys(totals)) {
+    const value = total?.[metric];
+    if (!value) continue;
+    totals[metric].total += value.total ?? 0;
+    totals[metric].covered += value.covered ?? 0;
+    totals[metric].skipped += value.skipped ?? 0;
+  }
+}
+
+function pct(metric) {
+  const value = totals[metric];
+  if (value.total === 0) return 100;
+  return Math.floor((value.covered / value.total) * 10000) / 100;
+}
 
 for (const target of targets) {
   const cwd = join(root, target);
@@ -147,6 +175,7 @@ for (const target of targets) {
 
   const summary = JSON.parse(readFileSync(summaryPath, "utf8"));
   const total = summary.total;
+  addTotals(total);
   const failures = summarize(summary);
 
   rows.push({
@@ -190,6 +219,27 @@ for (const row of rows) {
       : [row.target, row.status, "", "", ""];
   console.log(cells.map((cell) => String(cell).padEnd(30)).join(""));
 }
+
+const mergedTotal = {
+  lines: { ...totals.lines, pct: pct("lines") },
+  statements: { ...totals.statements, pct: pct("statements") },
+  functions: { ...totals.functions, pct: pct("functions") },
+  branches: { ...totals.branches, pct: pct("branches") },
+};
+
+console.log(
+  `\nAggregate: lines ${mergedTotal.lines.pct}%, branches ${mergedTotal.branches.pct}%, ` +
+    `functions ${mergedTotal.functions.pct}%, statements ${mergedTotal.statements.pct}%`
+);
+
+// The coverage-badge action reads this file from the repository root.
+const mergedPath = join(root, "coverage", "coverage-summary.json");
+mkdirSync(join(root, "coverage"), { recursive: true });
+writeFileSync(
+  mergedPath,
+  `${JSON.stringify({ total: mergedTotal }, null, 2)}\n`
+);
+console.log(`Merged coverage summary written to ${mergedPath}`);
 
 if (failed) {
   console.error(`\nCoverage gate failed at ${threshold}%.`);
