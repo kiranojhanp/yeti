@@ -1,7 +1,7 @@
 {
   "name": "yeti",
   "displayName": "Yeti",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "A lightweight and expressive database markup language",
   "categories": [
     "Programming Languages"
