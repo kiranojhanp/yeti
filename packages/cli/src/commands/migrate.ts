@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { formatAst } from "@yeti-org/format";
+import { formatAst, splitImports } from "@yeti-org/format";
 import {
   analyzeRelations,
   getEntityAttributes,
@@ -146,9 +146,6 @@ export function runMigrate(file: string, options: MigrateOptions = {}): number {
   return EXIT.OK;
 }
 
-const IMPORT_PATTERN =
-  /^\s*(?:use\s+\*\s+from|import)\s+['"]([^'"]+)['"]\s*(?:#.*)?$/;
-
 const SINGLE_REFERENCE =
   /^>\s*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,2}$/;
 
@@ -160,16 +157,7 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * verbatim and re-added in front of the formatted output.
  */
 export function migrateSource(source: string): MigrationResult {
-  const imports: string[] = [];
-  const stripped = source
-    .split(/\r?\n/)
-    .map((line) => {
-      const match = line.match(IMPORT_PATTERN);
-      if (!match) return line;
-      imports.push(line.trim());
-      return "";
-    })
-    .join("\n");
+  const { imports, body: stripped } = splitImports(source);
 
   const parsed = new YetiParser(stripped).parse();
 
@@ -213,7 +201,10 @@ export function migrateSource(source: string): MigrationResult {
     };
   }
 
-  const prefix = imports.length > 0 ? `${imports.join("\n")}\n\n` : "";
+  const prefix =
+    imports.length > 0
+      ? `${imports.map((entry) => entry.line).join("\n")}\n\n`
+      : "";
   const code = `${prefix}${body}`.replace(/\s+$/, "") + "\n";
 
   return {

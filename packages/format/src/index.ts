@@ -1,2 +1,2 @@
-export { formatAst, formatSource } from "./format";
-export type { FormatResult } from "./format";
+export { formatAst, formatSource, splitImports } from "./format";
+export type { FormatResult, ImportLine } from "./format";

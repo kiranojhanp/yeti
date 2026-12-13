@@ -408,6 +408,8 @@ ref PostTags: posts.id <> tags.id
 - Logical refs (`~>`, `~<`, `~-`) for relations with no foreign key. (done)
 - Deprecation warnings for legacy relationship syntax. (done)
 - Remove legacy relationship syntax in a major release. (pending)
+- Join-table comments for implicit M:N now read `Many-to-many join for …`,
+  matching ref-created join tables. (behavior note)
 
 ## Phase 4 — Application semantics
 
