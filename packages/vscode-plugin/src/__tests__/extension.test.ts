@@ -11,7 +11,11 @@ const mocks = vi.hoisted(() => ({
   stop: vi.fn(async () => {}),
   open: vi.fn(),
   setDialect: vi.fn(),
+  pickLayout: vi.fn(async () => {}),
+  pickSymbols: vi.fn(async () => {}),
+  exportDocument: vi.fn(async () => undefined),
   dispose: vi.fn(),
+  exportDiagram: vi.fn(async () => true),
   currentDialect: vi.fn(() => "postgres"),
   selectDialect: vi.fn(),
   hasGeneratedSql: vi.fn(() => false),
@@ -58,9 +62,16 @@ vi.mock("../diagram/panel", () => ({
   DiagramPanel: class {
     open = mocks.open;
     setDialect = mocks.setDialect;
+    pickLayout = mocks.pickLayout;
+    pickSymbols = mocks.pickSymbols;
+    export = mocks.exportDocument;
     dispose = mocks.dispose;
     constructor(public context: unknown, public options: unknown) {}
   },
+}));
+
+vi.mock("../export-diagram", () => ({
+  exportDiagram: mocks.exportDiagram,
 }));
 
 vi.mock("../generate-action", () => ({
@@ -94,6 +105,8 @@ beforeEach(() => {
   mocks.regenerateGeneratedSql.mockResolvedValue(undefined);
   mocks.selectDialect.mockResolvedValue(undefined);
   mocks.hasGeneratedSql.mockReturnValue(false);
+  mocks.exportDocument.mockResolvedValue(undefined);
+  mocks.exportDiagram.mockResolvedValue(true);
 });
 
 describe("extension activation", () => {
@@ -106,6 +119,9 @@ describe("extension activation", () => {
     expect(state.commandHandlers.has("yeti.regenerateSql")).toBe(true);
     expect(state.commandHandlers.has("yeti.saveGeneratedSql")).toBe(true);
     expect(state.commandHandlers.has("yeti.selectDialect")).toBe(true);
+    expect(state.commandHandlers.has("yeti.selectDiagramLayout")).toBe(true);
+    expect(state.commandHandlers.has("yeti.selectDiagramSymbols")).toBe(true);
+    expect(state.commandHandlers.has("yeti.exportDiagram")).toBe(true);
     expect(state.statusBarItems[0]!.command).toBe("yeti.selectDialect");
     expect(ctx.subscriptions.length).toBeGreaterThan(5);
     expect(mocks.start).toHaveBeenCalled();
@@ -161,6 +177,55 @@ describe("extension activation", () => {
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(
       "Yeti: The active editor is not a .yeti file."
     );
+  });
+
+  it("routes diagram pickers from the status bar to the panel", async () => {
+    await activate(context());
+
+    await command("yeti.selectDiagramLayout")();
+    expect(mocks.pickLayout).toHaveBeenCalledTimes(1);
+
+    await command("yeti.selectDiagramSymbols")();
+    expect(mocks.pickSymbols).toHaveBeenCalledTimes(1);
+  });
+
+  it("exports the tracked or active Yeti document as SVG", async () => {
+    const ctx = context();
+    await activate(ctx);
+    const tracked = makeDocument("", {
+      uri: Uri.file("/workspace/tracked.yeti"),
+      languageId: "yeti",
+    });
+    const active = makeDocument("", {
+      uri: Uri.file("/workspace/active.yeti"),
+      languageId: "yeti",
+    });
+
+    mocks.exportDocument.mockResolvedValueOnce(tracked);
+    state.activeTextEditor = { document: active };
+    await command("yeti.exportDiagram")();
+    expect(mocks.exportDiagram).toHaveBeenLastCalledWith(ctx, tracked);
+
+    mocks.exportDocument.mockResolvedValueOnce(undefined);
+    await command("yeti.exportDiagram")();
+    expect(mocks.exportDiagram).toHaveBeenLastCalledWith(ctx, active);
+
+    const vscode = await import("vscode");
+    mocks.exportDocument.mockResolvedValueOnce(undefined);
+    state.activeTextEditor = {
+      document: makeDocument("select 1", { languageId: "sql" }),
+    };
+    await command("yeti.exportDiagram")();
+    expect(mocks.exportDiagram).toHaveBeenCalledTimes(2);
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(
+      "Yeti: Open a Yeti schema or diagram first."
+    );
+
+    mocks.exportDocument.mockResolvedValueOnce(undefined);
+    state.activeTextEditor = undefined;
+    await command("yeti.exportDiagram")();
+    expect(mocks.exportDiagram).toHaveBeenCalledTimes(2);
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledTimes(2);
   });
 
   it("regenerates generated SQL and reports parse errors", async () => {

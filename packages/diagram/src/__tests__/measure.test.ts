@@ -33,4 +33,9 @@ describe("measure", () => {
     const result = bounds([box(0, 100, 100)], [[{ x: -10, y: 0 }, { x: 250, y: 220 }]]);
     expect(result).toEqual({ left: -10, top: 0, width: 260, height: 220 });
   });
+
+  it("returns an empty box for no cards or paths", () => {
+    expect(bounds([], [])).toEqual({ left: 0, top: 0, width: 0, height: 0 });
+    expect(bounds([], [[]])).toEqual({ left: 0, top: 0, width: 0, height: 0 });
+  });
 });

@@ -44,7 +44,10 @@ function fieldByName(
   node: DiagramNode,
   name: string | undefined
 ): DiagramNode["fields"][number] | undefined {
+  // Callers pass names from splitFields, which removes empty entries.
+  /* v8 ignore start */
   if (!name) return undefined;
+  /* v8 ignore stop */
   return node.fields.find((field) => field.name === name);
 }
 

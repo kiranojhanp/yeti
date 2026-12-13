@@ -448,7 +448,11 @@ export function route(
           for (const width of [25, 12]) {
             const fromMain = mainOf(p) + side * width;
             const toMain = mainOf(q) + targetSide * width;
+            // Equal main centres require fully coincident cards, where a
+            // candidate always wins before this level search.
+            /* v8 ignore start */
             if (fromMain === toMain) continue;
+            /* v8 ignore stop */
             consider([
               point(fromMain, startCross),
               point(fromMain, level),

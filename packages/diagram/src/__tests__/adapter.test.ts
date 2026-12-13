@@ -159,6 +159,62 @@ describe("toLayoutSchema", () => {
     expect(schema.tables[0]!.collapsed).toBe(true);
     expect(schema.tables[0]!.h).toBe(CARD.header);
   });
+
+  it("skips an edge that declares an empty field list", () => {
+    const schema = toLayoutSchema(
+      data([users, posts], [edge(posts.id, users.id, " ", "id", "N:1")]),
+      { collapsed: new Set(), scale: 1 }
+    );
+    expect(schema.links).toHaveLength(0);
+  });
+
+  it("skips an edge whose inferred target has no columns", () => {
+    const empty = node("entity:app.empty", "empty", []);
+    const schema = toLayoutSchema(
+      data([users, empty], [edge(users.id, empty.id, "id", undefined, "N:1")]),
+      { collapsed: new Set(), scale: 1 }
+    );
+    expect(schema.links).toHaveLength(0);
+  });
+
+  it("falls back to the first column when a target has no primary key", () => {
+    const teams = node("entity:app.teams", "teams", [{ name: "slug" }]);
+    const members = node("entity:app.members", "members", [
+      { name: "team", kind: "entity" },
+    ]);
+    const schema = toLayoutSchema(
+      data([members, teams], [edge(members.id, teams.id, "team", undefined, "N:1")]),
+      { collapsed: new Set(), scale: 1 }
+    );
+    expect(schema.links[0]!.b.fields).toEqual(["slug"]);
+  });
+
+  it("drops declared composite fields that no longer exist", () => {
+    const schema = toLayoutSchema(
+      data([users, posts], [edge(posts.id, users.id, "author_id, deleted", "id", "N:1")]),
+      { collapsed: new Set(), scale: 1 }
+    );
+    expect(schema.links[0]!.a.fields).toEqual(["author_id"]);
+  });
+
+  it("marks a nullable target in a one-to-one relationship", () => {
+    const left = node("entity:app.a", "a", [{ name: "id" }]);
+    const right = node("entity:app.b", "b", [{ name: "a_id", required: false }]);
+    expect(mapCardinality(edge(left.id, right.id, "id", "a_id", "1:1"), left, right)).toEqual({
+      a: "1",
+      b: "0..1",
+    });
+  });
+});
+
+describe("measureCard empty cards", () => {
+  it("reserves one row when a table has no fields", () => {
+    const empty = node("entity:app.empty", "empty", []);
+    expect(measureCard(empty, { collapsed: new Set(), scale: 1 })).toEqual({
+      width: CARD.width,
+      height: CARD.header + CARD.field + CARD.padding,
+    });
+  });
 });
 
 describe("real parser cardinality", () => {

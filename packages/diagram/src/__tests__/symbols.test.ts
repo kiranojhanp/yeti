@@ -25,6 +25,10 @@ describe("crowFootSymbol", () => {
     expect(svg).toContain("M6 -8 V8");
     expect(svg).toContain("<circle");
   });
+
+  it("rejects unknown cardinalities", () => {
+    expect(() => crowFootSymbol("2..*" as never)).toThrow("Unknown cardinality.");
+  });
 });
 
 describe("tableColor", () => {
@@ -193,5 +197,156 @@ describe("renderSvg", () => {
     for (const transform of transforms) {
       expect(transform).toContain("scale(0.62)");
     }
+  });
+
+  it("parses three-digit headers, picks dark titles and escapes long text", () => {
+    const box = {
+      ...diagram.boxes[0]!,
+      header: "#fff",
+      name: "<&> 日本 " + "W".repeat(40),
+      namespace: "n".repeat(30),
+      fields: [
+        {
+          name: "primary_key".repeat(4),
+          type: "character varying".repeat(3),
+          pk: true,
+          fk: false,
+          required: true,
+          unique: true,
+        },
+        {
+          name: "foreign_key",
+          type: "integer",
+          pk: false,
+          fk: true,
+          required: true,
+          unique: false,
+        },
+        {
+          name: "unique_value",
+          type: "text",
+          pk: false,
+          fk: false,
+          required: true,
+          unique: true,
+        },
+        {
+          name: "plain_value",
+          type: "text",
+          pk: false,
+          fk: false,
+          required: true,
+          unique: false,
+        },
+      ],
+    };
+    const svg = renderSvg({ ...diagram, boxes: [box] });
+
+    expect(svg).toContain('fill="#fff"');
+    expect(svg).toContain('fill="#263345"');
+    expect(svg).toContain(">PK<");
+    expect(svg).toContain(">FK<");
+    expect(svg).toContain(">U<");
+    expect(svg).toContain("…");
+    expect(svg).toContain("&lt;&amp;&gt;");
+    expect(svg).not.toContain("<&>");
+  });
+
+  it("omits field rows and namespace for collapsed anonymous cards", () => {
+    const box = {
+      ...diagram.boxes[0]!,
+      name: "short",
+      namespace: undefined,
+      collapsed: true,
+      fields: [
+        {
+          name: "id",
+          type: "int",
+          pk: true,
+          fk: false,
+          required: true,
+          unique: false,
+        },
+      ],
+    };
+    const svg = renderSvg({ ...diagram, boxes: [box] });
+
+    expect(svg).not.toContain("data-row");
+    expect(svg).toContain("short");
+    expect(svg).not.toContain("core");
+  });
+
+  it("writes numeric endpoint labels instead of glyphs", () => {
+    const linked: Diagram = {
+      boxes: [
+        { ...diagram.boxes[0]!, id: 0, x: 100, y: 100, h: 100 },
+        { ...diagram.boxes[0]!, id: 1, x: 500, y: 100, h: 100 },
+      ],
+      paths: [[{ x: 230, y: 98 }, { x: 370, y: 98 }]],
+      links: [
+        {
+          a: { id: 0, fields: ["id"], many: true, relation: "0..*" },
+          b: { id: 1, fields: ["id"], many: false, relation: "1" },
+        },
+      ],
+      algorithm: "radial",
+      spacing: 80,
+      orientation: "horizontal",
+      left: 0,
+      top: 0,
+      width: 500,
+      height: 200,
+      overlaps: 0,
+      crossings: 0,
+      intersections: [],
+    };
+
+    const svg = renderSvg(linked, { notation: "numeric" });
+
+    expect(svg).not.toContain("crow");
+    expect(svg.match(/class="cardinality"/g)).toHaveLength(2);
+    expect(svg).toContain('font-size="16"');
+    expect(svg).toContain(">*</text>");
+    expect(svg).toContain(">1</text>");
+  });
+
+  it("skips symbols for missing endpoints and blank paths", () => {
+    const missing: Diagram = {
+      ...diagram,
+      paths: [[{ x: 0, y: 0 }, { x: 10, y: 0 }], []],
+      links: [
+        {
+          a: { id: 99, fields: ["id"], many: true, relation: "0..*" },
+          b: { id: 0, fields: ["id"], many: false, relation: "1" },
+        },
+        {
+          a: { id: 0, fields: ["id"], many: true, relation: "0..*" },
+          b: { id: 0, fields: ["id"], many: false, relation: "1" },
+        },
+      ],
+    };
+
+    const svg = renderSvg(missing);
+
+    expect(svg).toContain('data-edge="0"');
+    expect(svg.match(/class="cardinality"/g) ?? []).toHaveLength(1);
+  });
+
+  it("orients a glyph with only one point on the path", () => {
+    const single: Diagram = {
+      ...diagram,
+      paths: [[{ x: 10, y: 20 }]],
+      links: [
+        {
+          a: { id: 0, fields: ["id"], many: true, relation: "0..*" },
+          b: { id: 0, fields: ["id"], many: false, relation: "1" },
+        },
+      ],
+    };
+
+    const svg = renderSvg(single);
+
+    expect(svg.match(/class="cardinality"/g)).toHaveLength(2);
+    expect(svg).toContain("rotate(0)");
   });
 });

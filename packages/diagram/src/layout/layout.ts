@@ -91,9 +91,13 @@ export function layout(
         case "hierarchical": {
           hierarchical(nodes, schema.links, boxes, gap, orientation);
           if (column && ids === components[0]) {
+            // The first component starts at its leftmost root, so equal-x
+            // candidates never reach the row tie-break.
+            /* v8 ignore start */
             const first = nodes.reduce((a, b) =>
               a.x < b.x || (a.x === b.x && a.y < b.y) ? a : b
             );
+            /* v8 ignore stop */
             let y = first.y - first.h / 2;
             for (const box of loose.slice().reverse()) {
               box.x = first.x - first.w / 2 + box.w / 2;

@@ -66,4 +66,59 @@ describe("route", () => {
     const offsets = portOffsets([first, second]);
     expect(offsets.get(first.a)!.shift).not.toBe(offsets.get(second.a)!.shift);
   });
+
+  it("skips links whose endpoint boxes are absent", () => {
+    const boxes = [box(0, "a", 100, 100)];
+    const paths = route(boxes, [link(0, 5)], { full: true });
+
+    expect(paths).toEqual([[]]);
+  });
+
+  it("searches a grid when a dense pile blocks every candidate lane", () => {
+    const boxes = [
+      box(0, "source", 100, 100),
+      box(1, "target", 900, 100),
+      box(2, "block", 314, 196, 236, 151),
+      box(3, "block", 485, 43, 147, 173),
+      box(4, "block", 673, -150, 240, 244),
+    ];
+
+    const [path] = route(boxes, [link(0, 1)], { rounded: false, full: true });
+
+    expect(path!.length).toBeGreaterThan(3);
+    for (const point of path!) {
+      for (const obstacle of boxes.slice(2)) {
+        const inside =
+          point.x > obstacle.x - obstacle.w / 2 &&
+          point.x < obstacle.x + obstacle.w / 2 &&
+          point.y > obstacle.y - obstacle.h / 2 &&
+          point.y < obstacle.y + obstacle.h / 2;
+        expect(inside).toBe(false);
+      }
+    }
+  });
+
+  it("falls back to the padded elbow when the grid search fails", () => {
+    const boxes = [
+      box(0, "source", 100, 100),
+      box(1, "target", 900, 100),
+      box(2, "block", 684, -108, 330, 56),
+      box(3, "block", 587, 185, 345, 136),
+      box(4, "block", 367, 180, 344, 270),
+    ];
+
+    const [path] = route(boxes, [link(0, 1)], { rounded: false, full: true });
+
+    expect(path!.length).toBeGreaterThan(1);
+    expect(path!.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true);
+  });
+
+  it("skips duplicate detour levels for coincident cards", () => {
+    const boxes = [box(0, "a", 300, 300), box(1, "b", 300, 300)];
+
+    const [path] = route(boxes, [link(0, 1)], { rounded: false, full: true });
+
+    expect(path!.length).toBeGreaterThan(1);
+    expect(path!.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true);
+  });
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  isNotation,
+  isSymbolsMode,
   needsPositionMigration,
   resolveStoredColor,
   STATE_VERSION,
@@ -24,5 +26,22 @@ describe("resolveStoredColor", () => {
     expect(resolveStoredColor("#abc")).toBe("#abc");
     expect(resolveStoredColor("red")).toBeUndefined();
     expect(resolveStoredColor(undefined)).toBeUndefined();
+  });
+});
+
+describe("setting guards", () => {
+  it("accepts only known notations", () => {
+    expect(isNotation("crows-foot")).toBe(true);
+    expect(isNotation("numeric")).toBe(true);
+    expect(isNotation("chalk")).toBe(false);
+    expect(isNotation(undefined)).toBe(false);
+  });
+
+  it("accepts only known symbol modes", () => {
+    expect(isSymbolsMode("auto")).toBe(true);
+    expect(isSymbolsMode("always")).toBe(true);
+    expect(isSymbolsMode("hidden")).toBe(true);
+    expect(isSymbolsMode("sometimes")).toBe(false);
+    expect(isSymbolsMode(undefined)).toBe(false);
   });
 });
