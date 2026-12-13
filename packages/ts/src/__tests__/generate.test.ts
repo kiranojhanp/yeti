@@ -359,6 +359,35 @@ namespace app:
   });
 });
 
+describe("legacy output snapshots", () => {
+  const legacySchema = `
+namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[]
+
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users
+    tags: tags[]
+
+  entity tags:
+    id: serial @pk
+    posts: posts[]
+`;
+
+  it("keeps legacy TypeScript output stable", () => {
+    expect(generateTypes(ast(legacySchema))).toMatchSnapshot();
+  });
+
+  it("keeps legacy Zod output stable", () => {
+    expect(
+      generateZod(ast(legacySchema), { relations: true })
+    ).toMatchSnapshot();
+  });
+});
+
 describe("extended validation attributes", () => {
   const schema = `
 namespace app:

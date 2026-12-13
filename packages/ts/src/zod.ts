@@ -8,6 +8,7 @@ import {
   lifecycleNote,
   pascalCase,
   propertyName,
+  refPropertiesByEntity,
   renderJsDoc,
   zodBaseType,
   zodFieldType,
@@ -19,6 +20,7 @@ export function generateZod(
   ast = expandPartials(ast).ast;
   const prefix = options.namespacePrefix ?? ast.length > 1;
   const names = buildTypeNames(ast, prefix);
+  const refProperties = refPropertiesByEntity(ast);
   const lines: string[] = [];
 
   if (options.header !== false) {
@@ -158,6 +160,20 @@ export function generateZod(
           }
 
           lines.push(`  ${propertyName(field.name)}: ${lazy}.optional(),`);
+        }
+
+        for (const property of refProperties.get(
+          `${namespace.name}\u0000${entity.name}`
+        ) ?? []) {
+          const target =
+            names.entities.get(
+              `${property.targetNamespace}.${property.targetEntity}`
+            ) ?? pascalCase(property.targetEntity);
+          const lazy = property.array
+            ? `z.lazy(() => z.array(${target}))`
+            : `z.lazy(() => ${target})`;
+
+          lines.push(`  ${propertyName(property.name)}: ${lazy}.optional(),`);
         }
       }
 

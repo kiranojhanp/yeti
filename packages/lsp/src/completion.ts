@@ -1,5 +1,6 @@
 import {
   CompletionItemKind,
+  CompletionItemTag,
   type CompletionItem,
   type Range,
 } from "vscode-languageserver/node";
@@ -160,19 +161,30 @@ export function getCompletions(
   const before = source.slice(0, word ? word.start : offset);
   const items = new Map<string, CompletionItem>();
 
-  const add = (label: string, kind: CompletionItemKind, detail?: string) => {
+  const add = (
+    label: string,
+    kind: CompletionItemKind,
+    detail?: string,
+    deprecated = false
+  ) => {
     if (items.has(label)) return;
     items.set(label, {
       label,
       kind,
       detail,
+      tags: deprecated ? [CompletionItemTag.Deprecated] : undefined,
       textEdit: { range, newText: label },
     });
   };
 
   if (/@\s*$/.test(before)) {
     for (const attribute of ATTRIBUTES) {
-      add(attribute, CompletionItemKind.Keyword, `@${attribute}`);
+      add(
+        attribute,
+        CompletionItemKind.Keyword,
+        `@${attribute}`,
+        attribute === "fk"
+      );
     }
     return [...items.values()];
   }

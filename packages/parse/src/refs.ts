@@ -1,22 +1,12 @@
 import { splitAttributeParams } from "./attribute";
-import { analyzeRelations } from "./relations-analysis";
-import type {
-  Attribute,
-  Entity,
-  Field,
-  Namespace,
-  Ref,
-  RefEndpoint,
-  RefOperator,
-  YetiError,
-} from "./types";
-
-interface ResolvedEndpoint {
-  namespace: Namespace;
-  entity: Entity;
-  columns: Field[];
-  raw: RefEndpoint;
-}
+import { getEntityAttributes } from "./relations";
+import {
+  buildRefIndex,
+  isRefEndpoint,
+  resolveRefEndpoint,
+  type ResolvedRefEndpoint,
+} from "./ref-endpoints";
+import type { Entity, Field, Namespace, Ref, YetiError } from "./types";
 
 interface RefOptions {
   onDelete?: string;
@@ -41,21 +31,7 @@ export function expandRefs(ast: Namespace[]): {
   }
 
   const namespaces = ast.map((namespace) => cloneNamespace(namespace));
-  const byName = new Map(
-    namespaces.map((namespace) => [namespace.name, namespace])
-  );
-  const entityIndex = new Map<string, Map<string, Entity>>();
-  for (const namespace of namespaces) {
-    const entities = new Map<string, Entity>();
-    for (const entity of namespace.entities) {
-      if (!entities.has(entity.name)) entities.set(entity.name, entity);
-    }
-    entityIndex.set(namespace.name, entities);
-  }
-  const fieldIndex = new WeakMap<Entity, Map<string, Field>>();
-  const relations = new Map(
-    namespaces.map((namespace) => [namespace.name, analyzeRelations(namespace)])
-  );
+  const index = buildRefIndex(namespaces);
 
   for (const namespace of namespaces) {
     const refNames = new Set<string>();
@@ -84,24 +60,8 @@ export function expandRefs(ast: Namespace[]): {
         continue;
       }
 
-      const left = resolveEndpoint(
-        ref.left,
-        namespace,
-        byName,
-        entityIndex,
-        fieldIndex,
-        relations,
-        errors
-      );
-      const right = resolveEndpoint(
-        ref.right,
-        namespace,
-        byName,
-        entityIndex,
-        fieldIndex,
-        relations,
-        errors
-      );
+      const left = resolveRefEndpoint(ref.left, namespace, index, errors);
+      const right = resolveRefEndpoint(ref.right, namespace, index, errors);
 
       if (!left || !right) continue;
 
@@ -163,87 +123,6 @@ function cloneNamespace(namespace: Namespace): Namespace {
   };
 }
 
-function isRefEndpoint(endpoint: unknown): endpoint is RefEndpoint {
-  if (!endpoint || typeof endpoint !== "object") return false;
-  const candidate = endpoint as Partial<RefEndpoint>;
-  return (
-    typeof candidate.table === "string" &&
-    candidate.table.length > 0 &&
-    Array.isArray(candidate.columns) &&
-    candidate.columns.length > 0 &&
-    candidate.columns.every(
-      (column) => typeof column === "string" && column.length > 0
-    )
-  );
-}
-
-function resolveEndpoint(
-  endpoint: RefEndpoint,
-  current: Namespace,
-  namespaces: Map<string, Namespace>,
-  entityIndex: Map<string, Map<string, Entity>>,
-  fieldIndex: WeakMap<Entity, Map<string, Field>>,
-  relations: Map<string, Map<Field, unknown>>,
-  errors: YetiError[]
-): ResolvedEndpoint | undefined {
-  const namespace = endpoint.namespace
-    ? namespaces.get(endpoint.namespace)
-    : current;
-
-  if (!namespace) {
-    errors.push({
-      message: `Ref endpoint references unknown namespace "${endpoint.namespace}"`,
-      severity: "error",
-      code: "VALIDATE.UNKNOWN_REF_NAMESPACE",
-      loc: endpoint.loc,
-    });
-    return undefined;
-  }
-
-  const entity = entityIndex.get(namespace.name)?.get(endpoint.table);
-  if (!entity) {
-    errors.push({
-      message: `Ref endpoint references unknown table "${endpoint.table}" in namespace "${namespace.name}"`,
-      severity: "error",
-      code: "VALIDATE.UNKNOWN_REF_TABLE",
-      loc: endpoint.loc,
-    });
-    return undefined;
-  }
-
-  const relationFields = relations.get(namespace.name);
-  const fields = fieldMapFor(entity, fieldIndex);
-  const columns: Field[] = [];
-
-  for (const column of endpoint.columns) {
-    const field = fields.get(column);
-    if (!field || relationFields?.has(field)) {
-      errors.push({
-        message: `Ref endpoint references unknown column "${endpoint.table}.${column}"`,
-        severity: "error",
-        code: "VALIDATE.UNKNOWN_REF_COLUMN",
-        loc: endpoint.loc,
-      });
-      return undefined;
-    }
-    columns.push(field);
-  }
-
-  return { namespace, entity, columns, raw: endpoint };
-}
-
-function fieldMapFor(
-  entity: Entity,
-  cache: WeakMap<Entity, Map<string, Field>>
-): Map<string, Field> {
-  let fields = cache.get(entity);
-  if (!fields) {
-    fields = new Map(entity.fields.map((field) => [field.name, field]));
-    cache.set(entity, fields);
-  }
-  return fields;
-}
-
 function refOptions(ref: Ref): RefOptions {
   const attr = ref.attributes?.[0];
   if (!attr) return {};
@@ -258,8 +137,8 @@ function refOptions(ref: Ref): RefOptions {
 }
 
 function addSingleColumnRef(
-  source: ResolvedEndpoint,
-  target: ResolvedEndpoint,
+  source: ResolvedRefEndpoint,
+  target: ResolvedRefEndpoint,
   ref: Ref,
   options: RefOptions,
   errors: YetiError[]
@@ -281,14 +160,14 @@ function addSingleColumnRef(
     params: [referenceFor(target), ...optionParams(options)],
   });
 
-  if (ref.operator === "-" && !hasUnique(field)) {
+  if (ref.operator === "-" && !hasUnique(field, source.entity)) {
     field.attributes.push({ name: "unique", params: [] });
   }
 }
 
 function addCompositeRef(
-  source: ResolvedEndpoint,
-  target: ResolvedEndpoint,
+  source: ResolvedRefEndpoint,
+  target: ResolvedRefEndpoint,
   ref: Ref,
   options: RefOptions,
   errors: YetiError[]
@@ -322,11 +201,21 @@ function addCompositeRef(
   ];
 
   if (ref.operator === "-") {
-    const hasCompositeUnique = (source.entity.attributes ?? []).some(
-      (attr) =>
-        attr.name.toLowerCase() === "unique" &&
-        local.every((column) => attr.params.includes(column))
-    );
+    const target = [...local].sort();
+    const hasCompositeUnique = [
+      ...(source.entity.attributes ?? []),
+      ...(source.entity.bodyAttributes ?? []),
+    ].some((attr) => {
+      const name = attr.name.toLowerCase();
+      if (name !== "unique" && name !== "primary_key") return false;
+
+      const { positional } = splitAttributeParams(attr);
+      if (positional.length !== target.length) return false;
+
+      return [...positional]
+        .sort()
+        .every((column, index) => column === target[index]);
+    });
     if (!hasCompositeUnique) {
       source.entity.attributes = [
         ...(source.entity.attributes ?? []),
@@ -338,8 +227,8 @@ function addCompositeRef(
 
 function createManyToMany(
   namespace: Namespace,
-  left: ResolvedEndpoint,
-  right: ResolvedEndpoint,
+  left: ResolvedRefEndpoint,
+  right: ResolvedRefEndpoint,
   ref: Ref,
   errors: YetiError[]
 ): void {
@@ -403,7 +292,7 @@ function createManyToMany(
   });
 }
 
-function referenceFor(endpoint: ResolvedEndpoint): string {
+function referenceFor(endpoint: ResolvedRefEndpoint): string {
   const qualified = endpoint.raw.namespace
     ? `${endpoint.raw.namespace}.${endpoint.entity.name}`
     : endpoint.entity.name;
@@ -426,10 +315,22 @@ function optionParams(options: RefOptions): string[] {
   return params;
 }
 
-function hasUnique(field: Field): boolean {
-  return field.attributes.some((attr) => {
+function hasUnique(field: Field, entity: Entity): boolean {
+  if (
+    field.attributes.some((attr) => {
+      const name = attr.name.toLowerCase();
+      return name === "unique" || name === "pk";
+    })
+  ) {
+    return true;
+  }
+
+  return getEntityAttributes(entity).some((attr) => {
     const name = attr.name.toLowerCase();
-    return name === "unique" || name === "pk";
+    if (name !== "unique" && name !== "primary_key") return false;
+
+    const { positional } = splitAttributeParams(attr);
+    return positional.length === 1 && positional[0] === field.name;
   });
 }
 

@@ -223,17 +223,17 @@ A view without fields does not produce a TypeScript or Zod type.
 
 ## Relations
 
-Relation fields become optional properties in TypeScript:
+Top-level refs generate optional relationship properties on both entities:
 
 ```yeti
 entity users:
   id: serial @pk
-  posts: posts[]
 
 entity posts:
   id: serial @pk
-  author_id: integer! @fk(> users.id)
-  author: users
+  author_id: integer!
+
+ref posts.author_id > users.id
 ```
 
 ```ts
@@ -248,6 +248,19 @@ export interface Posts {
   author?: Users;
 }
 ```
+
+The property is optional even when the foreign key is non-null: a row can exist
+without the related row loaded.
+
+Use `as:` and `inverse:` when inference is ambiguous:
+
+```yeti
+ref posts.author_id > users.id [as: author, inverse: authored_posts]
+ref posts.editor_id > users.id [as: editor, inverse: edited_posts]
+```
+
+Entity-typed relation fields (`author: users`) are deprecated but still emit the
+same optional properties.
 
 Zod omits relations by default because cycles need lazy schemas. Enable them
 explicitly:

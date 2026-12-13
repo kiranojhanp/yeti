@@ -1,4 +1,4 @@
-import type { Attribute, Enum, Field, Namespace } from "@yeti-org/parse";
+import type { Attribute, Enum, Field, Namespace, Ref } from "@yeti-org/parse";
 import {
   buildEntity,
   buildNamespace,
@@ -9,7 +9,7 @@ import {
   tableKey,
   type BuiltColumn,
 } from "./build";
-import { addBackRelations, type ForeignKeyRelation } from "./relations";
+import { buildRef, disambiguateInverses } from "./relations";
 
 export interface MySQLQueryable {
   query<T = Record<string, unknown>>(
@@ -314,9 +314,15 @@ export async function introspectMySQL(
   );
   const foreignKeysByTable = new Map<
     string,
-    { column: string; reference: string; options: string[] }[]
+    {
+      column: string;
+      reference: string;
+      options: string[];
+      constraintName: string;
+    }[]
   >();
-  const compositeForeignKeysByTable = new Map<string, Attribute[]>();
+  const compositeForeignKeysByTable = new Map<string, Ref[]>();
+  const compositeFallbacksByTable = new Map<string, Attribute[]>();
 
   for (const rows of foreignKeyGroups.values()) {
     if (rows.length !== 1) {
@@ -328,10 +334,6 @@ export async function introspectMySQL(
         .sort((a, b) => a.ordinal_position - b.ordinal_position);
       const localColumns = ordered.map((row) => row.column_name);
       const targetColumns = ordered.map((row) => row.foreign_column_name);
-      const target =
-        first.foreign_table_schema === first.table_schema
-          ? first.foreign_table_name
-          : `${first.foreign_table_schema}.${first.foreign_table_name}`;
       const rule = referentialRules.get(
         `${first.table_schema}\u0000${first.constraint_name}`
       );
@@ -343,19 +345,47 @@ export async function introspectMySQL(
       if (rule?.update_rule && rule.update_rule !== "NO ACTION") {
         options.push(`onUpdate: ${normalizeRule(rule.update_rule)}`);
       }
-      options.push(`name: ${first.constraint_name}`);
 
       const key = tableKey(first.table_schema, first.table_name);
-      const list = compositeForeignKeysByTable.get(key) ?? [];
-      list.push({
-        name: "fk",
-        params: [
-          `(${localColumns.join(", ")})`,
-          `> ${target}.(${targetColumns.join(", ")})`,
-          ...options,
-        ],
-      });
-      compositeForeignKeysByTable.set(key, list);
+      const resolvable =
+        schemaSet.has(first.foreign_table_schema) &&
+        columnsByTable.has(
+          tableKey(first.foreign_table_schema, first.foreign_table_name)
+        );
+
+      if (resolvable) {
+        const list = compositeForeignKeysByTable.get(key) ?? [];
+        list.push(
+          buildRef({
+            sourceTable: first.table_name,
+            sourceColumns: localColumns,
+            targetNamespace:
+              first.foreign_table_schema === first.table_schema
+                ? undefined
+                : first.foreign_table_schema,
+            targetTable: first.foreign_table_name,
+            targetColumns,
+            options: [...options, `map: ${first.constraint_name}`],
+          })
+        );
+        compositeForeignKeysByTable.set(key, list);
+      } else {
+        const target =
+          first.foreign_table_schema === first.table_schema
+            ? first.foreign_table_name
+            : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+        const list = compositeFallbacksByTable.get(key) ?? [];
+        list.push({
+          name: "fk",
+          params: [
+            `(${localColumns.join(", ")})`,
+            `> ${target}.(${targetColumns.join(", ")})`,
+            ...options,
+            `name: ${first.constraint_name}`,
+          ],
+        });
+        compositeFallbacksByTable.set(key, list);
+      }
       continue;
     }
 
@@ -380,7 +410,12 @@ export async function introspectMySQL(
 
     const key = tableKey(row.table_schema, row.table_name);
     const list = foreignKeysByTable.get(key) ?? [];
-    list.push({ column: row.column_name, reference, options });
+    list.push({
+      column: row.column_name,
+      reference,
+      options,
+      constraintName: row.constraint_name,
+    });
     foreignKeysByTable.set(key, list);
   }
 
@@ -394,17 +429,38 @@ export async function introspectMySQL(
   }
   for (const keys of columnsBySchema.values()) keys.sort();
 
-  const compositeFksBySchema = new Map<string, Array<[string, Attribute[]]>>();
-  for (const [key, attributes] of compositeForeignKeysByTable) {
+  const compositeFksBySchema = new Map<string, Array<[string, Ref[]]>>();
+  for (const [key, refs] of compositeForeignKeysByTable) {
     const [schema] = splitTableKey(key);
     const entries = compositeFksBySchema.get(schema);
+    if (entries) entries.push([key, refs]);
+    else compositeFksBySchema.set(schema, [[key, refs]]);
+  }
+
+  const compositeFallbacksBySchema = new Map<
+    string,
+    Array<[string, Attribute[]]>
+  >();
+  for (const [key, attributes] of compositeFallbacksByTable) {
+    const [schema] = splitTableKey(key);
+    const entries = compositeFallbacksBySchema.get(schema);
     if (entries) entries.push([key, attributes]);
-    else compositeFksBySchema.set(schema, [[key, attributes]]);
+    else compositeFallbacksBySchema.set(schema, [[key, attributes]]);
   }
 
   const foreignKeysBySchema = new Map<
     string,
-    Array<[string, { column: string; reference: string; options: string[] }[]]>
+    Array<
+      [
+        string,
+        {
+          column: string;
+          reference: string;
+          options: string[];
+          constraintName: string;
+        }[],
+      ]
+    >
   >();
   for (const [key, foreignKeys] of foreignKeysByTable) {
     const [schema] = splitTableKey(key);
@@ -437,6 +493,17 @@ export async function introspectMySQL(
         };
       });
 
+      const fallbackForeignKeys = (foreignKeysByTable.get(key) ?? []).filter(
+        (foreignKey) => {
+          const target = parseReferenceTarget(foreignKey.reference, schemaName);
+          return (
+            !target ||
+            !schemaSet.has(target.namespace) ||
+            !columnsByTable.has(tableKey(target.namespace, target.table))
+          );
+        }
+      );
+
       entities.push(
         buildEntity({
           tableName,
@@ -445,7 +512,7 @@ export async function introspectMySQL(
           uniqueConstraints: uniqueConstraints.get(key) ?? [],
           uniqueIndexes: uniqueIndexes.get(key) ?? [],
           indexes: plainIndexes.get(key) ?? [],
-          foreignKeys: foreignKeysByTable.get(key) ?? [],
+          foreignKeys: fallbackForeignKeys,
           tableNote: tableComments.get(key),
           columnNotes,
         })
@@ -455,8 +522,10 @@ export async function introspectMySQL(
     const entityByName = new Map(
       entities.map((entity) => [entity.name, entity])
     );
-    for (const [key, attributes] of compositeFksBySchema.get(schemaName) ??
-      []) {
+
+    for (const [key, attributes] of compositeFallbacksBySchema.get(
+      schemaName
+    ) ?? []) {
       const [, sourceTable] = splitTableKey(key);
       const entity = entityByName.get(sourceTable);
       if (!entity) continue;
@@ -464,26 +533,43 @@ export async function introspectMySQL(
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
 
-    const backRelations: ForeignKeyRelation[] = [];
+    const refs: Ref[] = (compositeFksBySchema.get(schemaName) ?? []).flatMap(
+      ([, compositeRefs]) => compositeRefs
+    );
+
     for (const [key, foreignKeys] of foreignKeysBySchema.get(schemaName) ??
       []) {
       const [, sourceTable] = splitTableKey(key);
 
       for (const foreignKey of foreignKeys) {
         const target = parseReferenceTarget(foreignKey.reference, schemaName);
-        if (!target || target.namespace !== schemaName) continue;
+        if (!target) continue;
+        if (!columnsByTable.has(tableKey(target.namespace, target.table))) {
+          continue;
+        }
 
-        backRelations.push({
-          sourceTable,
-          sourceColumn: foreignKey.column,
-          targetTable: target.table,
-        });
+        const options = [...foreignKey.options];
+        if (foreignKey.constraintName !== foreignKey.column) {
+          options.push(`map: ${foreignKey.constraintName}`);
+        }
+
+        refs.push(
+          buildRef({
+            sourceTable,
+            sourceColumns: [foreignKey.column],
+            targetNamespace:
+              target.namespace === schemaName ? undefined : target.namespace,
+            targetTable: target.table,
+            targetColumns: [target.column],
+            options,
+          })
+        );
       }
     }
-    addBackRelations(entities, backRelations);
 
+    disambiguateInverses(refs);
     namespaces.push(
-      buildNamespace(schemaName, entities, [...enumMap.values()])
+      buildNamespace(schemaName, entities, [...enumMap.values()], refs)
     );
   }
 

@@ -174,6 +174,49 @@ describe("yeti types", () => {
     expect(readFileSync(out, "utf8")).toContain("export interface Users");
   });
 
+  it("returns exit code 3 for invalid relationship names", () => {
+    const bad = join(dir, "types-bad-ref.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref posts.author_id > users.id [as: "bad-name"]
+`
+    );
+
+    const result = run(["types", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("VALIDATE.INVALID_RELATION_PROPERTY_NAME");
+  });
+
+  it("reports collisions introduced by partials", () => {
+    const bad = join(dir, "types-partial-collision.yeti");
+    writeFileSync(
+      bad,
+      `namespace app:
+  entity users:
+    id: serial @pk
+  partial authored:
+    author: text
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    ~authored
+  ref posts.author_id > users.id
+`
+    );
+
+    const result = run(["types", bad]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain("VALIDATE.RELATION_PROPERTY_COLLISION");
+  });
+
   it("returns exit code 3 for invalid schemas", () => {
     const bad = join(dir, "types-bad.yeti");
     writeFileSync(
@@ -190,6 +233,101 @@ describe("yeti types", () => {
 
     expect(result.status).toBe(3);
     expect(result.stderr).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+});
+
+describe("yeti migrate refs", () => {
+  const legacySchema = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+`;
+
+  function writeLegacy(name: string, source: string): string {
+    const file = join(dir, name);
+    writeFileSync(file, source);
+    return file;
+  }
+
+  it("prints migrated source", () => {
+    const file = writeLegacy("migrate-print.yeti", legacySchema);
+    const result = run(["migrate", "refs", file]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("ref posts.author_id > users.id");
+    expect(result.stdout).not.toContain("@fk");
+  });
+
+  it("rewrites the input with --write", () => {
+    const file = writeLegacy("migrate-write.yeti", legacySchema);
+    const result = run(["migrate", "refs", file, "--write"]);
+
+    expect(result.status).toBe(0);
+    const source = readFileSync(file, "utf8");
+    expect(source).toContain("ref posts.author_id > users.id");
+    expect(source).not.toContain("@fk");
+  });
+
+  it("writes to -o without touching the input", () => {
+    const file = writeLegacy("migrate-out.yeti", legacySchema);
+    const out = join(dir, "migrate-out-result.yeti");
+    const result = run(["migrate", "refs", file, "-o", out]);
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(out, "utf8")).toContain(
+      "ref posts.author_id > users.id"
+    );
+    expect(readFileSync(file, "utf8")).toContain("@fk");
+  });
+
+  it("reports skipped declarations in JSON", () => {
+    const file = writeLegacy(
+      "migrate-skip.yeti",
+      `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author: users
+`
+    );
+    const result = run(["migrate", "refs", file, "--json"]);
+    const payload = JSON.parse(result.stdout);
+
+    expect(result.status).toBe(0);
+    expect(payload.migrated).toBe(0);
+    expect(payload.skipped[0].reason).toBe("logical-only");
+  });
+
+  it("returns exit code 3 for parse errors", () => {
+    const file = writeLegacy("migrate-bad.yeti", "namespace app:\n  entity");
+    const result = run(["migrate", "refs", file, "--json"]);
+    const payload = JSON.parse(result.stdout);
+
+    expect(result.status).toBe(3);
+    expect(payload.ok).toBe(false);
+    expect(payload.errors.length).toBeGreaterThan(0);
+  });
+
+  it("rejects --json with --write or -o", () => {
+    const file = writeLegacy("migrate-flags.yeti", legacySchema);
+
+    const withWrite = run(["migrate", "refs", file, "--json", "--write"]);
+    expect(withWrite.status).toBe(2);
+    expect(withWrite.stderr).toContain("Cannot use --json");
+
+    const withOut = run([
+      "migrate",
+      "refs",
+      file,
+      "--json",
+      "-o",
+      join(dir, "unused.yeti"),
+    ]);
+    expect(withOut.status).toBe(2);
+    expect(withOut.stderr).toContain("Cannot use --json");
   });
 });
 
@@ -245,12 +383,7 @@ describe("plugins", () => {
   );
 
   it("transforms ASTs during generation", () => {
-    const result = run([
-      "generate",
-      schema,
-      "--plugin",
-      transformPlugin,
-    ]);
+    const result = run(["generate", schema, "--plugin", transformPlugin]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(
@@ -259,36 +392,21 @@ describe("plugins", () => {
   });
 
   it("includes plugin diagnostics in validation", () => {
-    const result = run([
-      "validate",
-      schema,
-      "--plugin",
-      validatePlugin,
-    ]);
+    const result = run(["validate", schema, "--plugin", validatePlugin]);
 
     expect(result.status).toBe(3);
     expect(result.stderr).toContain("PLUGIN.NO");
   });
 
   it("applies generation plugins", () => {
-    const result = run([
-      "generate",
-      schema,
-      "--plugin",
-      generatePlugin,
-    ]);
+    const result = run(["generate", schema, "--plugin", generatePlugin]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("-- extra");
   });
 
   it("applies plugins to generated TypeScript types", () => {
-    const result = run([
-      "types",
-      schema,
-      "--plugin",
-      transformPlugin,
-    ]);
+    const result = run(["types", schema, "--plugin", transformPlugin]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("created_at: string;");
@@ -547,12 +665,7 @@ describe("yeti diff", () => {
   });
 
   it("wraps output in a transaction", () => {
-    const result = run([
-      "diff",
-      oldSchema,
-      newSchema,
-      "--transaction",
-    ]);
+    const result = run(["diff", oldSchema, newSchema, "--transaction"]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("BEGIN;");
@@ -579,13 +692,7 @@ describe("yeti diff", () => {
 `
     );
 
-    const result = run([
-      "diff",
-      sqliteOld,
-      sqliteNew,
-      "--dialect",
-      "sqlite",
-    ]);
+    const result = run(["diff", sqliteOld, sqliteNew, "--dialect", "sqlite"]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(

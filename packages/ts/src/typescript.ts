@@ -7,6 +7,7 @@ import {
   lifecycleNote,
   pascalCase,
   propertyName,
+  refPropertiesByEntity,
   renderJsDoc,
   tsBaseType,
   tsFieldType,
@@ -19,6 +20,7 @@ export function generateTypes(
   ast = expandPartials(ast).ast;
   const prefix = options.namespacePrefix ?? ast.length > 1;
   const names = buildTypeNames(ast, prefix);
+  const refProperties = refPropertiesByEntity(ast);
   const lines: string[] = [];
 
   if (options.header !== false) {
@@ -150,6 +152,18 @@ export function generateTypes(
           }
 
           lines.push(`  ${propertyName(field.name)}?: ${type};`);
+        }
+
+        for (const property of refProperties.get(
+          `${namespace.name}\u0000${entity.name}`
+        ) ?? []) {
+          const target =
+            names.entities.get(
+              `${property.targetNamespace}.${property.targetEntity}`
+            ) ?? pascalCase(property.targetEntity);
+          const type = property.array ? `${target}[]` : target;
+
+          lines.push(`  ${propertyName(property.name)}?: ${type};`);
         }
       }
 

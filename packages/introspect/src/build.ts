@@ -1,4 +1,4 @@
-import type { Attribute, Entity, Field, Namespace } from "@yeti-org/parse";
+import type { Attribute, Entity, Field, Namespace, Ref } from "@yeti-org/parse";
 
 export interface BuiltColumn {
   name: string;
@@ -186,7 +186,8 @@ export function buildEntity(input: BuildEntityInput): Entity {
 export function buildNamespace(
   name: string,
   entities: Entity[],
-  enums: Namespace["enums"]
+  enums: Namespace["enums"],
+  refs: Ref[] = []
 ): Namespace {
-  return { name, entities, enums };
+  return { name, entities, enums, refs };
 }

@@ -1,63 +1,84 @@
-import type { Entity } from "@yeti-org/parse";
+import type { AttributeParamKind, Ref } from "@yeti-org/parse";
 
-export interface ForeignKeyRelation {
-  /** Table that owns the foreign-key column. */
+export interface RefInput {
   sourceTable: string;
-  /** Foreign-key column on the source table. */
-  sourceColumn: string;
-  /** Table referenced by the foreign key. */
+  sourceColumns: string[];
+  targetNamespace?: string;
   targetTable: string;
+  targetColumns: string[];
+  options?: string[];
 }
 
 /**
- * Add array back-relations to target entities based on introspected foreign
- * keys. The scalar foreign-key fields remain the source of truth for DDL.
+ * Build an unnamed many-to-one ref from introspected foreign-key data. The
+ * inverse relationship property is inferred later by `resolveRelationships`.
  */
-export function addBackRelations(
-  entities: Entity[],
-  relations: ForeignKeyRelation[]
-): void {
-  const byName = new Map(entities.map((entity) => [entity.name, entity]));
-  const seen = new Set<string>();
-  const usedFields = new Map(
-    entities.map((entity) => [
-      entity,
-      new Set(entity.fields.map((field) => field.name)),
-    ])
-  );
+export function buildRef(input: RefInput): Ref {
+  const params = input.options ?? [];
 
-  for (const relation of relations) {
-    const source = byName.get(relation.sourceTable);
-    const target = byName.get(relation.targetTable);
-    if (!source || !target) continue;
+  return {
+    operator: ">",
+    left: { table: input.sourceTable, columns: input.sourceColumns },
+    right: {
+      namespace: input.targetNamespace,
+      table: input.targetTable,
+      columns: input.targetColumns,
+    },
+    attributes:
+      params.length > 0
+        ? [
+            {
+              name: "ref",
+              params,
+              paramKinds: params.map(() => "keyValue" as AttributeParamKind),
+            },
+          ]
+        : undefined,
+  };
+}
 
-    const key = `${relation.sourceTable}\u0000${relation.sourceColumn}\u0000${relation.targetTable}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+/**
+ * Give the second and later ref from one source table to the same target an
+ * explicit inverse name. Without this, `yeti types` reports a property
+ * collision for a common author/editor pair and drops the second property.
+ */
+export function disambiguateInverses(refs: Ref[]): void {
+  const seen = new Map<string, number>();
 
-    const name = uniqueFieldName(relation.sourceTable, usedFields.get(target)!);
-    target.fields.push({
-      name,
-      type: source.name,
-      isArray: true,
-      attributes: [],
-    });
+  for (const ref of refs) {
+    if (ref.operator === "<>") continue;
+    if (ref.left.table.toLowerCase() === ref.right.table.toLowerCase())
+      continue;
+
+    const target = `${ref.right.namespace ?? ""}\u0000${ref.right.table.toLowerCase()}`;
+    const key = `${ref.left.table.toLowerCase()}\u0000${target}`;
+    const count = seen.get(key) ?? 0;
+
+    if (count > 0) {
+      const base =
+        ref.left.columns.length === 1
+          ? ref.left.columns[0]!.replace(/_id$/, "")
+          : ref.left.columns.join("_");
+      addOption(ref, `inverse: ${ref.left.table}_${base}`);
+    }
+
+    seen.set(key, count + 1);
   }
 }
 
-function uniqueFieldName(base: string, used: Set<string>): string {
-  if (!used.has(base)) {
-    used.add(base);
-    return base;
+function addOption(ref: Ref, option: string): void {
+  const attribute = ref.attributes?.[0];
+
+  if (attribute) {
+    attribute.params.push(option);
+    attribute.paramKinds = [
+      ...(attribute.paramKinds ?? []),
+      "keyValue" as AttributeParamKind,
+    ];
+    return;
   }
 
-  let index = 2;
-  let candidate = `${base}_${index}`;
-  while (used.has(candidate)) {
-    index += 1;
-    candidate = `${base}_${index}`;
-  }
-
-  used.add(candidate);
-  return candidate;
+  ref.attributes = [
+    { name: "ref", params: [option], paramKinds: ["keyValue"] },
+  ];
 }

@@ -638,6 +638,9 @@ and create. See [Diffing](diffing.md#renames).
 
 ## Relationships
 
+> **Deprecated:** prefer a top-level `ref`. Inline `@fk` remains supported for
+> compatibility and for schemas that have not migrated yet.
+
 A foreign key points at a table and column:
 
 ```yeti
@@ -664,8 +667,16 @@ you want explicitly.
 
 ## Top-level refs
 
-A `ref` declares a relationship without putting an attribute on a field. Both
-short and block forms are supported:
+A `ref` declares a relationship and generates both the database constraint and
+the TypeScript/Zod relationship properties. The name is optional:
+
+```yeti
+ref posts.author_id > users.id
+```
+
+For that declaration Yeti infers `Post.author: Users` and `Users.posts: Posts[]`.
+
+Both short and named forms are supported:
 
 ```yeti
 ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
@@ -685,7 +696,7 @@ ref UserProfile {
 Composite endpoints use parentheses:
 
 ```yeti
-ref OrderWarehouse: orders.(region_code, warehouse_code) > warehouses.(region_code, code)
+ref order_items.(order_id, region) > orders.(id, region)
 ```
 
 Namespace-qualified endpoints work too:
@@ -697,18 +708,51 @@ ref PostAuthor: posts.author_id > auth.users.id
 Settings are written in brackets:
 
 ```yeti
-ref PostAuthor: posts.author_id > users.id [onDelete: cascade, onUpdate: restrict, map: 'posts_author_fk']
+ref posts.author_id > users.id [as: author, inverse: authored_posts, onDelete: cascade]
 ```
 
-- `map:` names the FK constraint. `name:` is an alias for the same setting.
-- `onDelete:` and `onUpdate:` set referential actions.
+- `as:` names the property on the foreign-key-owning entity. Without it, a
+  single-column ref strips `_id` (`author_id` becomes `author`) and a composite
+  ref uses the singular target entity name (`orders` becomes `order`).
+- `inverse:` names the property on the referenced entity. Without it, Yeti uses
+  the source entity name (`posts`), singular for one-to-one refs. A
+  self-reference needs `inverse:` to emit a back-relation.
+- Property names that collide with an existing field or relationship are an
+  error. Add `as:` or `inverse:`; Yeti never appends a numeric suffix.
+- Relationship properties are always optional, whether or not the foreign key is
+  nullable.
+- `map:` names the FK constraint and `name:` is an alias for it. `onDelete:` and
+  `onUpdate:` set referential actions. These settings do not affect property
+  names.
 - A `<>` ref uses `map:` for the join-table name. Without it, the join table is
   named after the two entities, e.g. `posts_tags`.
 
-Top-level refs generate DDL and diff changes. They do not create TypeScript/Zod
-relation properties; add entity-typed fields for those.
+When two refs point at the same entity, give them distinct inverse names:
+
+```yeti
+ref posts.author_id > users.id [inverse: authored_posts]
+ref posts.editor_id > users.id [inverse: edited_posts]
+```
+
+Self-references also benefit from explicit names:
+
+```yeti
+ref employees.manager_id > employees.id [as: manager, inverse: reports]
+```
+
+Top-level refs generate DDL, diff changes, and TypeScript/Zod relationship
+properties. They are the recommended relationship syntax.
+
+Run `yeti migrate refs <file>` to convert inline `@fk`, composite body `@fk`, and
+entity-typed relation fields in an existing schema. The command reports
+declarations it cannot migrate, such as `through:` relations and logical-only
+relations.
 
 ## Relation fields
+
+> **Deprecated:** prefer a top-level `ref`. Entity-typed relation fields remain
+> supported for compatibility, but they duplicate relationship information and
+> cannot declare the constraint themselves.
 
 A field whose type is an entity is a relation field. It is not a column; the
 scalar foreign key stays in the schema and is still the source of truth for DDL.
@@ -731,6 +775,10 @@ That is all you need. Yeti infers:
 - Two entity arrays that point at each other are many-to-many.
 
 `@relation` is optional. Use it when you need metadata or disambiguation:
+
+> **Deprecated:** prefer a top-level `ref` with `as:`/`inverse:`. `@relation`
+> remains supported for compatibility, and `through:` still has no ref
+> equivalent.
 
 ```yeti
 author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk', onDelete: restrict)
@@ -755,6 +803,9 @@ A relation field cannot also use column attributes such as `@pk`, `@unique`,
 `@default`, `@fk`, or validation attributes. The scalar FK remains separate.
 
 ### Composite foreign keys
+
+> **Deprecated:** prefer `ref order_items.(order_id, region) > orders.(id, region)`.
+> A composite body `@fk` remains supported for compatibility.
 
 Write a composite `@fk` on its own line inside the entity:
 
@@ -786,6 +837,9 @@ columns have compatible types. SQLite cannot add foreign keys with `ALTER TABLE`
 so composite FK DDL is skipped there.
 
 ## Many-to-many relations
+
+> **Deprecated:** prefer `ref posts.id <> tags.id`. Entity-array pairs remain
+> supported for compatibility.
 
 Two entity arrays that point at each other are a many-to-many relation:
 
@@ -828,6 +882,9 @@ entity post_tags:
   tag_id: integer! @fk(> tags.id)
   @primary_key(post_id, tag_id)
 ```
+
+`through:` has no top-level ref equivalent yet. Keep using `@relation` for an
+explicit join entity with extra columns.
 
 Self relations use `source_id` and `target_id` columns. Implicit many-to-many
 needs a single-column primary key on both entities. Relation fields are still
@@ -926,22 +983,26 @@ String literals use single quotes. These escapes are supported:
 
 `yeti validate` runs the parser and the semantic checks. Common codes:
 
-| Code                                  | Meaning                                      |
-| ------------------------------------- | -------------------------------------------- |
-| `VALIDATE.DUPLICATE_ENTITY`           | Two entities share a name in a namespace     |
-| `VALIDATE.DUPLICATE_FIELD`            | Two fields share a name in an entity         |
-| `VALIDATE.DUPLICATE_ENUM`             | Two enums share a name                       |
-| `VALIDATE.DUPLICATE_ENUM_VALUE`       | An enum repeats a value                      |
-| `VALIDATE.UNKNOWN_TYPE`               | Warning: type is not in the known list       |
-| `VALIDATE.UNKNOWN_ATTRIBUTE`          | Attribute name is not recognized             |
-| `VALIDATE.MISSING_FK_REFERENCE`       | `@fk` has no `> table.column` target         |
-| `VALIDATE.UNKNOWN_FK_TARGET`          | Foreign-key target does not exist            |
-| `VALIDATE.UNKNOWN_FK_COLUMN`          | Foreign-key column does not exist            |
-| `VALIDATE.INVALID_REFERENTIAL_ACTION` | `onDelete`/`onUpdate` value is not valid     |
-| `VALIDATE.EMPTY_ENUM`                 | Enum has no values                           |
-| `VALIDATE.MULTIPLE_PRIMARY_KEYS`      | More than one primary key on an entity       |
-| `VALIDATE.UNKNOWN_COLUMN`             | A composite constraint names a missing field |
-| `VALIDATE.RELATION_COLUMN`            | A constraint/index names a relation field    |
+| Code                                      | Meaning                                         |
+| ----------------------------------------- | ----------------------------------------------- |
+| `VALIDATE.DUPLICATE_ENTITY`               | Two entities share a name in a namespace        |
+| `VALIDATE.DUPLICATE_FIELD`                | Two fields share a name in an entity            |
+| `VALIDATE.DUPLICATE_ENUM`                 | Two enums share a name                          |
+| `VALIDATE.DUPLICATE_ENUM_VALUE`           | An enum repeats a value                         |
+| `VALIDATE.UNKNOWN_TYPE`                   | Warning: type is not in the known list          |
+| `VALIDATE.UNKNOWN_ATTRIBUTE`              | Attribute name is not recognized                |
+| `VALIDATE.MISSING_FK_REFERENCE`           | `@fk` has no `> table.column` target            |
+| `VALIDATE.UNKNOWN_FK_TARGET`              | Foreign-key target does not exist               |
+| `VALIDATE.UNKNOWN_FK_COLUMN`              | Foreign-key column does not exist               |
+| `VALIDATE.INVALID_REFERENTIAL_ACTION`     | `onDelete`/`onUpdate` value is not valid        |
+| `VALIDATE.EMPTY_ENUM`                     | Enum has no values                              |
+| `VALIDATE.MULTIPLE_PRIMARY_KEYS`          | More than one primary key on an entity          |
+| `VALIDATE.UNKNOWN_COLUMN`                 | A composite constraint names a missing field    |
+| `VALIDATE.RELATION_COLUMN`                | A constraint/index names a relation field       |
+| `VALIDATE.RELATION_PROPERTY_COLLISION`    | Two relationships would use the same property   |
+| `VALIDATE.RELATION_NAME_REQUIRED`         | A relationship property name cannot be inferred |
+| `VALIDATE.INVALID_RELATION_PROPERTY_NAME` | `as:`/`inverse:` is not a valid identifier      |
+| `VALIDATE.SELF_REF_INVERSE_MISSING`       | Warning: a self-ref has no `inverse:`           |
 
 Unknown types are warnings so native database types can pass. Everything else
 in the table is an error and makes the CLI exit with code `3`.

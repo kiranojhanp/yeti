@@ -11,6 +11,7 @@ your application.
 - [generate](#generate)
 - [validate](#validate)
 - [format](#format)
+- [migrate refs](#migrate-refs)
 - [parse](#parse)
 - [types](#types)
 - [pull](#pull)
@@ -123,6 +124,46 @@ yeti format schema.yeti --check    # fail CI when formatting drifts
 
 The formatter preserves comments and imports, normalizes indentation to two
 spaces, sorts attributes, and standardizes spacing.
+
+## migrate refs
+
+Rewrite inline `@fk`, composite body `@fk`, and entity-typed relation fields as
+top-level refs without changing the generated DDL. It migrates one file at a
+time and leaves imports and imported files alone.
+
+```bash
+yeti migrate refs <file> [options]
+```
+
+| Option                  | Meaning                               |
+| ----------------------- | ------------------------------------- |
+| `--write`               | Rewrite the file in place             |
+| `-o, --out-file <path>` | Write migrated output to another file |
+| `--json`                | Print JSON instead of text            |
+
+```bash
+yeti migrate refs schema.yeti                 # print to stdout
+yeti migrate refs schema.yeti --write         # rewrite in place
+yeti migrate refs schema.yeti -o migrated.yeti
+```
+
+The command is idempotent. It skips and warns about declarations it cannot move
+without guessing:
+
+- `@relation(through:)` join entities
+- relation fields with no database foreign key
+- relation fields with doc or trailing comments
+- malformed targets and property-name collisions
+
+A ref is the relationship source, so migrating a bare `@fk` also adds the
+inferred TypeScript/Zod relationship properties (for example `author` and
+`posts`). Names already declared on relation fields are preserved with
+`as:`/`inverse:`.
+
+Warnings do not change the exit code. Parse errors exit `3`.
+
+With `--json`, the result includes `migrated`, `skipped`, `changed`, and the
+migrated `code`.
 
 ## parse
 
@@ -255,16 +296,17 @@ the previous one. See [Plugins](plugins.md).
 The JSON shapes are stable enough for scripts, but they are not a versioned API
 before 1.0.
 
-| Command                     | Shape                                          |
-| --------------------------- | ---------------------------------------------- |
-| `generate --json` (success) | `{ ok: true, dialect, sql, diagnostics }`      |
-| `generate --json` (errors)  | `{ ok: false, errors }`                        |
-| `validate --json`           | `{ ok, errors }`                               |
-| `format --json`             | `{ ok, code, changed }` or `{ ok, errors }`    |
-| `format --check --json`     | `{ ok, formatted }`                            |
-| `parse`                     | AST array, or `{ ok: false, ast, errors }`     |
-| `pull --json`               | AST array                                      |
-| `diff --json`               | `{ ok, destructive, statements, diagnostics }` |
+| Command                     | Shape                                              |
+| --------------------------- | -------------------------------------------------- |
+| `generate --json` (success) | `{ ok: true, dialect, sql, diagnostics }`          |
+| `generate --json` (errors)  | `{ ok: false, errors }`                            |
+| `validate --json`           | `{ ok, errors }`                                   |
+| `format --json`             | `{ ok, code, changed }` or `{ ok, errors }`        |
+| `format --check --json`     | `{ ok, formatted }`                                |
+| `migrate refs --json`       | `{ ok, code, changed, migrated, skipped, errors }` |
+| `parse`                     | AST array, or `{ ok: false, ast, errors }`         |
+| `pull --json`               | AST array                                          |
+| `diff --json`               | `{ ok, destructive, statements, diagnostics }`     |
 
 Every diagnostic has `message`, `severity` (`error` or `warning`), and usually
 `code` and `loc` with `startLine`, `startColumn`, `endLine`, and `endColumn`.

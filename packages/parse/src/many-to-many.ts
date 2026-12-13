@@ -152,7 +152,7 @@ function expandNamespace(namespace: Namespace, errors: YetiError[]): Namespace {
         { name: "primary_key", params: [sourceColumn, targetColumn] },
         { name: "index", params: [targetColumn] },
       ],
-      docComment: `Implicit many-to-many join for ${relation.source.name} and ${relation.target.name}.`,
+      docComment: `Many-to-many join for ${relation.source.name} and ${relation.target.name}.`,
     });
   }
 

@@ -1,5 +1,5 @@
-import type { Attribute, Entity, Field, Namespace } from "@yeti-org/parse";
-import { addBackRelations, type ForeignKeyRelation } from "./relations";
+import type { Attribute, Entity, Field, Namespace, Ref } from "@yeti-org/parse";
+import { buildRef, disambiguateInverses } from "./relations";
 
 export interface SQLiteQueryable {
   prepare(sql: string): {
@@ -103,7 +103,7 @@ export function introspectSQLite(
   }
 
   const entities: Entity[] = [];
-  const backRelations: ForeignKeyRelation[] = [];
+  const refs: Ref[] = [];
 
   for (const table of tables) {
     const columns = tableInfo.get(table.name) ?? [];
@@ -173,7 +173,7 @@ export function introspectSQLite(
       .prepare(`PRAGMA foreign_key_list(${quoteSqliteIdentifier(table.name)})`)
       .all() as ForeignKeyRow[];
     const foreignKeyGroups = groupBy(foreignKeys, (row) => String(row.id));
-    const bodyAttributes: Attribute[] = [];
+    const fallbackBodyAttributes: Attribute[] = [];
 
     for (const rows of foreignKeyGroups.values()) {
       if (rows.length !== 1) {
@@ -196,19 +196,26 @@ export function introspectSQLite(
           options.push(`onUpdate: ${normalizeRule(first.on_update)}`);
         }
 
-        bodyAttributes.push({
-          name: "fk",
-          params: [
-            `(${localColumns.join(", ")})`,
-            `> ${first.table}.(${targetColumns.join(", ")})`,
-            ...options,
-          ],
-        });
-        backRelations.push({
-          sourceTable: table.name,
-          sourceColumn: localColumns.join("_"),
-          targetTable: first.table,
-        });
+        if (tableInfo.has(first.table)) {
+          refs.push(
+            buildRef({
+              sourceTable: table.name,
+              sourceColumns: localColumns,
+              targetTable: first.table,
+              targetColumns,
+              options,
+            })
+          );
+        } else {
+          fallbackBodyAttributes.push({
+            name: "fk",
+            params: [
+              `(${localColumns.join(", ")})`,
+              `> ${first.table}.(${targetColumns.join(", ")})`,
+              ...options,
+            ],
+          });
+        }
         continue;
       }
 
@@ -231,15 +238,23 @@ export function introspectSQLite(
 
       const field = fieldByName.get(foreignKey.from);
       if (field) {
-        field.attributes.push({
-          name: "fk",
-          params: [`> ${foreignKey.table}.${targetColumn}`, ...options],
-        });
-        backRelations.push({
-          sourceTable: table.name,
-          sourceColumn: foreignKey.from,
-          targetTable: foreignKey.table,
-        });
+        if (!tableInfo.has(foreignKey.table)) {
+          field.attributes.push({
+            name: "fk",
+            params: [`> ${foreignKey.table}.${targetColumn}`, ...options],
+          });
+          continue;
+        }
+
+        refs.push(
+          buildRef({
+            sourceTable: table.name,
+            sourceColumns: [foreignKey.from],
+            targetTable: foreignKey.table,
+            targetColumns: [targetColumn],
+            options,
+          })
+        );
       }
     }
 
@@ -247,13 +262,14 @@ export function introspectSQLite(
       name: table.name,
       fields,
       attributes: entityAttributes,
-      bodyAttributes,
+      bodyAttributes:
+        fallbackBodyAttributes.length > 0 ? fallbackBodyAttributes : undefined,
     });
   }
 
-  addBackRelations(entities, backRelations);
+  disambiguateInverses(refs);
 
-  return [{ name: namespaceName, entities, enums: [] }];
+  return [{ name: namespaceName, entities, enums: [], refs }];
 }
 
 function buildField(

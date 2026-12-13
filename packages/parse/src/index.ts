@@ -68,6 +68,13 @@ export { getEnumMember, getEnumMembers, getEnumPhysicalValues } from "./enum";
 export { expandPartials } from "./partials";
 export { expandManyToMany } from "./many-to-many";
 export { expandRefs } from "./refs";
+export { resolveRelationships } from "./relationships";
+export type {
+  Relationship,
+  RelationshipEndpoint,
+  RelationshipOrigin,
+  RelationshipProperty,
+} from "./relationships";
 export { analyzeRelations, findEntity } from "./relations-analysis";
 export {
   EMAIL_PATTERN,

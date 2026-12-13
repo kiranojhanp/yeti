@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import Database from "better-sqlite3";
-import { YetiParser } from "@yeti-org/parse";
+import { YetiParser, resolveRelationships } from "@yeti-org/parse";
 import { introspectPostgres } from "../postgres";
 import { introspectSQLite } from "../sqlite";
 import { introspectMySQL } from "../mysql";
@@ -77,19 +77,117 @@ describe("PostgreSQL introspection", () => {
       expect(source).toContain("tags: text[]");
       expect(source).toContain("balance: numeric(10, 2)");
       expect(source).toContain("created_at: timestamp! @default(now())");
+      expect(source).toContain("user_id: integer!");
       expect(source).toContain(
-        "user_id: integer! @fk(> users.id, onDelete: cascade)"
+        "ref posts.user_id > users.id [onDelete: cascade, map: 'posts_user_fk']"
       );
       expect(source).toContain("body: text @index");
-      expect(source).toContain("posts: posts[]");
+      expect(source).not.toContain("posts: posts[]");
       expect(source).toContain(
-        "@fk((order_id, region), > orders.(id, region), onDelete: cascade, name: 'order_items_order_fk')"
+        "ref order_items.(order_id, region) > orders.(id, region) [onDelete: cascade, map: 'order_items_order_fk']"
       );
       expect(source).toContain("view active_users @map('active_users'):");
       expect(source).toContain("email: varchar(255)");
 
       const parsed = new YetiParser(source).parse();
       expect(parsed.errors).toEqual([]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("disambiguates two foreign keys to the same target", async () => {
+    const db = new PGlite();
+
+    try {
+      await db.exec(`
+        CREATE SCHEMA app;
+        CREATE TABLE app.users (id SERIAL PRIMARY KEY);
+        CREATE TABLE app.posts (
+          id SERIAL PRIMARY KEY,
+          author_id INTEGER NOT NULL REFERENCES app.users(id),
+          editor_id INTEGER REFERENCES app.users(id)
+        );
+      `);
+
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
+      expect(source).toContain("inverse:");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
+
+      const names = resolveRelationships(parsed.ast)
+        .relationships.flatMap((relationship) => relationship.properties)
+        .filter((property) => property.entity === "users")
+        .map((property) => property.name);
+
+      expect(names).toHaveLength(2);
+      expect(new Set(names).size).toBe(2);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("keeps a foreign key to a table outside the introspected schemas", async () => {
+    const db = new PGlite();
+
+    try {
+      await db.exec(`
+        CREATE SCHEMA app;
+        CREATE SCHEMA other;
+        CREATE TABLE other.accounts (id SERIAL PRIMARY KEY);
+        CREATE TABLE app.posts (
+          id SERIAL PRIMARY KEY,
+          account_id INTEGER NOT NULL,
+          CONSTRAINT posts_account_fk FOREIGN KEY (account_id)
+            REFERENCES other.accounts(id) ON DELETE CASCADE
+        );
+      `);
+
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
+
+      expect(source).toContain("@fk(> other.accounts.id, onDelete: cascade)");
+      expect(source).not.toContain("ref posts.account_id");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it("keeps a composite foreign key to a table outside the introspected schemas", async () => {
+    const db = new PGlite();
+
+    try {
+      await db.exec(`
+        CREATE SCHEMA app;
+        CREATE SCHEMA other;
+        CREATE TABLE other.pairs (a INTEGER, b TEXT, PRIMARY KEY (a, b));
+        CREATE TABLE app.shipments (
+          id SERIAL PRIMARY KEY,
+          order_id INTEGER NOT NULL,
+          region TEXT NOT NULL,
+          CONSTRAINT shipments_pair_fk FOREIGN KEY (order_id, region)
+            REFERENCES other.pairs(a, b) ON DELETE CASCADE
+        );
+      `);
+
+      const ast = await introspectPostgres(db, { schemas: ["app"] });
+      const source = renderSchema(ast);
+
+      expect(source).toContain(
+        "@fk((order_id, region), > other.pairs.(a, b), onDelete: cascade, name: 'shipments_pair_fk')"
+      );
+      expect(source).not.toContain("ref shipments.(order_id, region)");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
     } finally {
       await db.close();
     }
@@ -131,8 +229,9 @@ describe("SQLite introspection", () => {
       expect(source).toContain("active: boolean! @default(true)");
       expect(source).toContain("status: text");
       expect(source).toContain("created_at: text! @default(now())");
+      expect(source).toContain("user_id: integer!");
       expect(source).toContain(
-        "user_id: integer! @fk(> users.id, onDelete: cascade)"
+        "ref posts.user_id > users.id [onDelete: cascade]"
       );
       expect(source).toContain("body: text @index");
       expect(source).toContain(
@@ -143,6 +242,31 @@ describe("SQLite introspection", () => {
 
       const parsed = new YetiParser(source).parse();
       expect(parsed.errors).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("keeps a foreign key to a missing table", () => {
+    const db = new Database(":memory:");
+
+    try {
+      db.exec(`
+        CREATE TABLE posts (
+          id INTEGER PRIMARY KEY,
+          ghost_id INTEGER REFERENCES ghosts(id)
+        );
+      `);
+
+      const ast = introspectSQLite(db);
+      const source = renderSchema(ast);
+
+      expect(source).toContain("@fk(> ghosts.id");
+      expect(source).not.toContain("ref posts.ghost_id");
+
+      const parsed = new YetiParser(source).parse();
+      expect(parsed.errors).toEqual([]);
+      expect(resolveRelationships(parsed.ast).errors).toEqual([]);
     } finally {
       db.close();
     }
@@ -457,8 +581,9 @@ describe("MySQL introspection", () => {
     expect(source).toContain("created_at: timestamp! @index @default(now())");
     expect(source).toContain("tenant_id: integer!");
     expect(source).toContain("id: bigserial @pk");
+    expect(source).toContain("user_id: integer!");
     expect(source).toContain(
-      "user_id: integer! @fk(> users.id, onDelete: cascade)"
+      "ref posts.user_id > users.id [onDelete: cascade, map: 'posts_user_fk']"
     );
     expect(source).toContain("body: text @index");
     expect(source).toContain("entity posts @index(user_id, status):");
@@ -773,8 +898,9 @@ describe("MSSQL introspection", () => {
     expect(source).toContain("created_at: timestamp! @index @default(now())");
     expect(source).toContain("external_id: uuid @default(uuid())");
     expect(source).toContain("id: bigserial @pk");
+    expect(source).toContain("user_id: integer!");
     expect(source).toContain(
-      "user_id: integer! @fk(> users.id, onDelete: cascade)"
+      "ref posts.user_id > users.id [onDelete: cascade, map: 'posts_user_fk']"
     );
     expect(source).toContain("body: varchar(max) @index");
     expect(source).toContain("tenant_id: smallint!");

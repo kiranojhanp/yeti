@@ -279,7 +279,7 @@ function renderSqlBody(sql: string, indent: number): string[] {
 function renderRef(ref: Ref): string | undefined {
   if (!ref.left?.table || !ref.right?.table) return undefined;
 
-  const name = ref.name ? ` ${renderIdentifier(ref.name)}` : "";
+  const name = ref.name ? `ref ${renderIdentifier(ref.name)}:` : "ref";
   const settings = ref.attributes?.[0]?.params.map((param, index) =>
     renderAttributeParam(
       "ref",
@@ -290,7 +290,7 @@ function renderRef(ref: Ref): string | undefined {
   );
   const suffix = settings?.length ? ` [${settings.join(", ")}]` : "";
 
-  return `  ref${name}: ${renderRefEndpoint(ref.left)} ${ref.operator} ${renderRefEndpoint(ref.right)}${suffix}`;
+  return `  ${name} ${renderRefEndpoint(ref.left)} ${ref.operator} ${renderRefEndpoint(ref.right)}${suffix}`;
 }
 
 function renderRefEndpoint(endpoint: Ref["left"]): string {

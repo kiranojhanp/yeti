@@ -3,6 +3,8 @@ import type {
   Entity,
   Field,
   Namespace,
+  Ref,
+  RefEndpoint,
   TypeDeclaration,
 } from "@yeti-org/parse";
 
@@ -13,6 +15,7 @@ const KEYWORDS = new Set([
   "partial",
   "type",
   "view",
+  "ref",
   "true",
   "false",
   "null",
@@ -153,9 +156,41 @@ export function renderSchema(
 
       lines.push("");
     }
+
+    for (const ref of namespace.refs ?? []) {
+      lines.push(renderRef(ref), "");
+    }
   }
 
   return lines.join("\n").trimEnd() + "\n";
+}
+
+function renderRef(ref: Ref): string {
+  const name = ref.name ? `ref ${renderIdentifier(ref.name)}:` : "ref";
+  const settings = (ref.attributes?.[0]?.params ?? []).map(renderRefSetting);
+  const suffix = settings.length > 0 ? ` [${settings.join(", ")}]` : "";
+
+  return `  ${name} ${renderRefEndpoint(ref.left)} ${ref.operator} ${renderRefEndpoint(
+    ref.right
+  )}${suffix}`;
+}
+
+function renderRefEndpoint(endpoint: RefEndpoint): string {
+  const namespace = endpoint.namespace
+    ? `${renderIdentifier(endpoint.namespace)}.`
+    : "";
+  const columns =
+    endpoint.columns.length === 1
+      ? renderIdentifier(endpoint.columns[0]!)
+      : `(${endpoint.columns.map(renderIdentifier).join(", ")})`;
+
+  return `${namespace}${renderIdentifier(endpoint.table)}.${columns}`;
+}
+
+function renderRefSetting(param: string): string {
+  const option = param.match(/^(name|map)\s*:\s*([\s\S]*)$/);
+  if (option) return `${option[1]}: ${quoteString(option[2]!.trim())}`;
+  return param;
 }
 
 function renderTypeField(field: Field): string {
