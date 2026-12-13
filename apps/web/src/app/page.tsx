@@ -170,10 +170,10 @@ const faqItems: (FaqEntry & { plain: string })[] = [
   {
     question: "Is it stable?",
     plain:
-      "It is pre-1.0, currently v0.0.4. The syntax is usable, but APIs may change before 1.0.",
+      "It is pre-1.0, currently v0.0.6. The syntax is usable, but APIs may change before 1.0.",
     answer: (
       <p>
-        It is pre-1.0, currently v0.0.4. The syntax is usable, but APIs may
+        It is pre-1.0, currently v0.0.6. The syntax is usable, but APIs may
         change before 1.0.
       </p>
     ),
@@ -216,7 +216,7 @@ const structuredData = {
       description,
       url: pageUrl,
       image: `${siteUrl}/yeti/share.jpg`,
-      softwareVersion: "0.0.4",
+      softwareVersion: "0.0.6",
       license: "https://github.com/kiranojhanp/yeti/blob/main/LICENSE",
       offers: {
         "@type": "Offer",
@@ -773,7 +773,7 @@ export default async function Page() {
                   </li>
                   <li>
                     <span className="rows__name">Current version</span>
-                    <span className="rows__value">v0.0.4 (pre-1.0)</span>
+                    <span className="rows__value">v0.0.6 (pre-1.0)</span>
                   </li>
                 </ul>
                 <div className="free-phone-extra">
@@ -794,7 +794,7 @@ export default async function Page() {
               >
                 <div className="license__bar" aria-hidden="true">
                   <span>terminal</span>
-                  <span className="license__status">v0.0.4</span>
+                  <span className="license__status">v0.0.6</span>
                 </div>
                 <div className="bterm" aria-hidden="true">
                   <span>
@@ -803,7 +803,7 @@ export default async function Page() {
                   <span>
                     <i className="t-p">$</i> yeti --version
                   </span>
-                  <span className="t-ok">0.0.4</span>
+                  <span className="t-ok">0.0.6</span>
                   <span className="t-gap" />
                   <span>
                     <i className="t-p">$</i> yeti generate schema.yeti

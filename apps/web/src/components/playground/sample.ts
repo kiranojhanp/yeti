@@ -45,30 +45,25 @@ namespace app:
 
     ~timestamps
 
-    posts: posts[] @relation('PostAuthor', <)
-
   /// Blog posts.
   entity posts @unique(author_id, title, name: 'posts_author_title_key') @index(author_id: desc, published_at: desc, name: 'posts_author_time_idx') @index(lower(title), name: 'posts_title_lower_idx') @index(published_at, where: 'published_at is not null', name: 'posts_published_live_idx') @index(body, fulltext: true, language: 'english', name: 'posts_body_fts_idx'):
     id: integer @pk @default(autoincrement())
-    author_id: integer! @fk(> users.id, onDelete: cascade)
-    author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk')
+    author_id: integer!
     title: varchar(200)! @length(4, 200)
     body: text
     published_at: timestamp @index(name: 'posts_published_idx', sort: desc)
-    tags: tags[]
     ~timestamps
 
   entity tags:
     id: integer @pk @default(autoincrement())
     name: varchar(64)! @unique(name: 'tags_name_key') @length(1, 64)
-    posts: posts[]
 
   entity regions:
     code: varchar(8)! @pk
     name: varchar(80)!
 
   entity warehouses:
-    region_code: varchar(8)! @fk(> regions.code)
+    region_code: varchar(8)!
     code: varchar(16)!
     @primary_key(region_code, code)
 
@@ -77,7 +72,6 @@ namespace app:
     region_code: varchar(8)!
     warehouse_code: varchar(16)!
     carrier: varchar(80)!
-    @fk((region_code, warehouse_code), > warehouses.(region_code, code), onDelete: restrict)
 
   /// Additional validation checks.
   entity validations:
@@ -135,4 +129,9 @@ namespace app:
     member
     editor
     admin @map('ADMIN') @note('Full access')
+
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade, map: 'posts_author_fk']
+  ref PostTags: posts.id <> tags.id
+  ref WarehouseRegion: warehouses.region_code > regions.code [as: region]
+  ref ShipmentWarehouse: shipments.(region_code, warehouse_code) > warehouses.(region_code, code) [onDelete: restrict]
 `;
