@@ -173,6 +173,12 @@ export function generateZod(
             ? `z.lazy(() => z.array(${target}))`
             : `z.lazy(() => ${target})`;
 
+          if (property.docComment) {
+            lines.push(
+              ...renderJsDoc(property.docComment).map((line) => `  ${line}`)
+            );
+          }
+
           lines.push(`  ${propertyName(property.name)}: ${lazy}.optional(),`);
         }
       }

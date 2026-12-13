@@ -283,17 +283,6 @@ function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
         continue;
       }
 
-      if (hasComments(field) || (paired && hasComments(paired))) {
-        skipRelation(
-          state,
-          fields,
-          "comment",
-          `Cannot move comments from many-to-many relation "${entity.name}.${field.name}" onto a ref`,
-          field.loc
-        );
-        continue;
-      }
-
       const leftPk = findPrimaryKey(entity);
       const rightPk = findPrimaryKey(target);
 
@@ -330,6 +319,9 @@ function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
         left: { table: entity.name, columns: [leftPk] },
         right: { table: target.name, columns: [rightPk] },
         loc: field.loc,
+        docComment: relationDocComment(field, paired),
+        comments: relationComments(field, paired),
+        headerComment: field.trailingComment ?? paired?.trailingComment,
         attributes:
           options.length > 0
             ? [
@@ -442,17 +434,6 @@ function migrateScalarRelationFields(
 
       const fkField = findBackingField(entity, field, relation);
 
-      if (hasComments(field)) {
-        skipRelation(
-          state,
-          [field, ...(fkField ? [fkField] : [])],
-          "comment",
-          `Cannot move comments from relation field "${entity.name}.${field.name}" onto a ref`,
-          field.loc
-        );
-        continue;
-      }
-
       const fkAttr = fkField?.attributes.find(
         (attribute) => attribute.name.toLowerCase() === "fk"
       );
@@ -498,17 +479,6 @@ function migrateScalarRelationFields(
           })
         : undefined;
 
-      if (paired && hasComments(paired)) {
-        skipRelation(
-          state,
-          [field, fkField, paired],
-          "comment",
-          `Cannot move comments from relation field "${target?.name}.${paired.name}" onto a ref`,
-          paired.loc
-        );
-        continue;
-      }
-
       const options = relationOptions(
         fkAttr.params.filter((param) => param !== reference),
         relation,
@@ -526,6 +496,9 @@ function migrateScalarRelationFields(
         left: unique && !paired?.isArray ? remote : local,
         right: unique && !paired?.isArray ? local : remote,
         loc: field.loc,
+        docComment: relationDocComment(field, paired),
+        comments: relationComments(field, paired),
+        headerComment: field.trailingComment ?? paired?.trailingComment,
         attributes: [
           {
             name: "ref",
@@ -671,6 +644,24 @@ function hasComments(field: Field): boolean {
     field.trailingComment ||
     (field.comments?.length ?? 0) > 0
   );
+}
+
+function relationDocComment(
+  field: Field,
+  paired: Field | undefined
+): string | undefined {
+  const docs = [field.docComment, paired?.docComment].filter(
+    (doc): doc is string => Boolean(doc)
+  );
+  return docs.length > 0 ? docs.join("\n") : undefined;
+}
+
+function relationComments(
+  field: Field,
+  paired: Field | undefined
+): Field["comments"] {
+  const comments = [...(field.comments ?? []), ...(paired?.comments ?? [])];
+  return comments.length > 0 ? comments : undefined;
 }
 
 function tryEmitRef(

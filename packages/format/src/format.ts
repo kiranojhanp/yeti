@@ -137,7 +137,15 @@ function renderNamespace(namespace: Namespace): string {
   }
   for (const ref of namespace.refs ?? []) {
     const rendered = renderRef(ref);
-    if (rendered) children.push(rendered);
+    if (!rendered) continue;
+
+    const block = [
+      ...renderDocComment(ref.docComment, 2),
+      ...renderComments(ref.comments, 2),
+      rendered + inline(ref.headerComment),
+      ...renderComments(ref.trailingComments, 2),
+    ];
+    children.push(block.join("\n"));
   }
 
   if (children.length > 0) {

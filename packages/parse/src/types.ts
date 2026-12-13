@@ -165,6 +165,8 @@ export type Ref = {
   attributes?: Attribute[];
   docComment?: string;
   comments?: Comment[];
+  headerComment?: Comment;
+  trailingComments?: Comment[];
   loc?: Location;
 };
 
