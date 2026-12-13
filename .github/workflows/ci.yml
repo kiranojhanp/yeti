@@ -89,8 +89,11 @@ jobs:
 
       # Runs last: the action switches to gh-pages and checks the repository
       # back out, which would wipe build artifacts needed by later steps.
+      # Badge publishing must never block the site deployment, so a failure
+      # here is allowed and leaves the previous badge in place.
       - name: Update coverage badge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: we-cli/coverage-badge-action@v1.0.1
 
   extension:
