@@ -68,3 +68,50 @@ namespace app:
     expect(getCompositeForeignKeys(ast[0].entities[1])).toEqual([]);
   });
 });
+
+describe("composite fk helpers", () => {
+  test("parses column tuples and rejects invalid shapes", async () => {
+    const {
+      parseColumnTuple,
+      parseCompositeReference,
+      hasCompositeForeignKey,
+    } = await import("../foreign-keys");
+
+    expect(parseColumnTuple("(a, b)")).toEqual(["a", "b"]);
+    expect(parseColumnTuple("()")).toBeUndefined();
+    expect(parseColumnTuple("a")).toBeUndefined();
+
+    expect(parseCompositeReference("> orders.(id, region)")).toEqual({
+      table: "orders",
+      columns: ["id", "region"],
+    });
+    expect(parseCompositeReference("> auth.orders.(id)")).toEqual({
+      namespace: "auth",
+      table: "orders",
+      columns: ["id"],
+    });
+    expect(parseCompositeReference("> a.b.c.(id)")).toBeUndefined();
+    expect(parseCompositeReference("orders")).toBeUndefined();
+
+    const { ast } = new YetiParser(`
+namespace app:
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @fk(> orders.(id, region))
+`).parse();
+    const entity = ast[0]!.entities[1]!;
+    const key = getCompositeForeignKeys(entity)[0]!;
+
+    expect(key.localColumns).toEqual(["id", "region"]);
+    expect(key.targetTable).toBe("orders");
+    expect(hasCompositeForeignKey(entity)).toBe(true);
+    expect(
+      hasCompositeForeignKey({ name: "plain", fields: [] })
+    ).toBe(false);
+  });
+});

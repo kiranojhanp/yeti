@@ -78,3 +78,33 @@ describe("parseIndexColumns", () => {
     ]);
   });
 });
+
+describe("parseIndexColumns options", () => {
+  it("drops malformed keyValue params and keeps option expressions", () => {
+    const malformed: Attribute = {
+      name: "index",
+      params: ["not-an-option"],
+      paramKinds: ["keyValue"],
+    };
+    expect(parseIndexColumns(malformed)).toEqual([]);
+
+    const expression: Attribute = {
+      name: "index",
+      params: ["expression: 'lower(email)'"],
+      paramKinds: ["keyValue"],
+    };
+    expect(parseIndexColumns(expression)).toEqual([
+      { name: "'lower(email)'", expression: true },
+    ]);
+
+    const optionColumn: Attribute = {
+      name: "index",
+      params: ["created_at: desc", "email: asc"],
+      paramKinds: ["keyValue", "keyValue"],
+    };
+    expect(parseIndexColumns(optionColumn)).toEqual([
+      { name: "created_at", expression: false, sort: "desc", viaOption: true },
+      { name: "email", expression: false, sort: "asc", viaOption: true },
+    ]);
+  });
+});
