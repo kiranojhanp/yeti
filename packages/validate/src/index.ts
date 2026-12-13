@@ -1,12 +1,13 @@
-import type { Namespace } from "@yeti-org/parse";
-import { analyzeRelations } from "@yeti-org/parse";
+import type { Field, Namespace, RelationInfo } from "@yeti-org/parse";
 import {
   expandManyToMany,
   expandPartials,
   expandRefs,
+  resolveRelationships,
   resolveTypeAliases,
 } from "@yeti-org/parse";
 import { validateAttributes } from "./rules/attributes";
+import { validateDeprecations } from "./rules/deprecations";
 import { validateDuplicates } from "./rules/duplicates";
 import { validateKeys } from "./rules/keys";
 import { validateLifecycle } from "./rules/lifecycle";
@@ -21,6 +22,8 @@ import type { RelationIndexByNamespace } from "./utils";
 
 export interface ValidateOptions {
   knownTypes?: Iterable<string>;
+  /** Emit deprecation warnings for legacy relationship syntax. */
+  deprecations?: boolean;
 }
 
 export function validate(
@@ -28,18 +31,34 @@ export function validate(
   options: ValidateOptions = {}
 ): Diagnostic[] {
   const withPartials = expandPartials(ast);
+  const resolved = resolveRelationships(withPartials.ast);
   const withRefs = expandRefs(withPartials.ast);
   const withManyToMany = expandManyToMany(withRefs.ast);
   const expanded = resolveTypeAliases(withManyToMany.ast);
+  const expandedResolved = resolveRelationships(expanded.ast);
   const relationIndex: RelationIndexByNamespace = new Map(
-    expanded.ast.map((namespace) => [namespace, analyzeRelations(namespace)])
+    expanded.ast.map((namespace) => [namespace, new Map<Field, RelationInfo>()])
   );
 
-  return [
+  for (const relationship of expandedResolved.relationships) {
+    if (!relationship.field || !relationship.relation) continue;
+    const namespace = expanded.ast.find(
+      (candidate) => candidate.name === relationship.source.namespace
+    );
+    if (namespace) {
+      relationIndex
+        .get(namespace)
+        ?.set(relationship.field, relationship.relation);
+    }
+  }
+
+  const diagnostics = [
     ...withPartials.errors,
     ...withRefs.errors,
     ...withManyToMany.errors,
+    ...resolved.errors,
     ...expanded.errors,
+    ...(options.deprecations ? validateDeprecations(withPartials.ast) : []),
     ...validateDuplicates(expanded.ast),
     ...validateAttributes(expanded.ast, relationIndex),
     ...validateTypes(expanded.ast, options.knownTypes, relationIndex),
@@ -51,6 +70,17 @@ export function validate(
     ...validateLifecycle(expanded.ast, relationIndex),
     ...validateValidationAttributes(expanded.ast, relationIndex),
   ];
+
+  const seen = new Set<string>();
+
+  return diagnostics.filter((diagnostic) => {
+    const key = `${diagnostic.code ?? ""}\u0000${
+      diagnostic.loc?.startLine ?? 0
+    }\u0000${diagnostic.loc?.startColumn ?? 0}\u0000${diagnostic.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export type { Diagnostic } from "./utils";

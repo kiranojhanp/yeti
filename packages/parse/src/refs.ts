@@ -1,11 +1,8 @@
 import { splitAttributeParams } from "./attribute";
 import { getEntityAttributes } from "./relations";
-import {
-  buildRefIndex,
-  isRefEndpoint,
-  resolveRefEndpoint,
-  type ResolvedRefEndpoint,
-} from "./ref-endpoints";
+import { resolveRelationships } from "./relationships";
+import type { ResolvedRefEndpoint } from "./ref-endpoints";
+import { isLogicalOperator } from "./ref-operators";
 import type {
   Entity,
   Field,
@@ -23,9 +20,7 @@ interface RefOptions {
   through?: string;
 }
 
-export function isLogicalOperator(operator: RefOperator): boolean {
-  return operator === "~>" || operator === "~<" || operator === "~-";
-}
+export { isLogicalOperator } from "./ref-operators";
 
 /**
  * Expand top-level `ref` declarations into the same FK attributes and synthetic
@@ -43,79 +38,79 @@ export function expandRefs(ast: Namespace[]): {
   }
 
   const namespaces = ast.map((namespace) => cloneNamespace(namespace));
-  const index = buildRefIndex(namespaces);
+  const propertyCodes = new Set([
+    "VALIDATE.RELATION_PROPERTY_COLLISION",
+    "VALIDATE.RELATION_NAME_REQUIRED",
+    "VALIDATE.INVALID_RELATION_PROPERTY_NAME",
+    "VALIDATE.SELF_REF_INVERSE_MISSING",
+  ]);
 
   for (const namespace of namespaces) {
     const refNames = new Set<string>();
 
     for (const ref of namespace.refs ?? []) {
-      if (isLogicalOperator(ref.operator)) continue;
+      if (isLogicalOperator(ref.operator) || !ref.name) continue;
 
-      if (ref.name) {
-        const key = ref.name.toLowerCase();
-        if (refNames.has(key)) {
-          errors.push({
-            message: `Ref "${ref.name}" is defined more than once in namespace "${namespace.name}"`,
-            severity: "error",
-            code: "VALIDATE.DUPLICATE_REF_NAME",
-            loc: ref.loc,
-          });
-        }
-        refNames.add(key);
-      }
-
-      if (!isRefEndpoint(ref.left) || !isRefEndpoint(ref.right)) {
+      const key = ref.name.toLowerCase();
+      if (refNames.has(key)) {
         errors.push({
-          message: `Ref "${ref.name ?? "unnamed"}" is incomplete`,
+          message: `Ref "${ref.name}" is defined more than once in namespace "${namespace.name}"`,
           severity: "error",
-          code: "VALIDATE.INCOMPLETE_REF",
+          code: "VALIDATE.DUPLICATE_REF_NAME",
           loc: ref.loc,
         });
-        continue;
       }
+      refNames.add(key);
+    }
+  }
 
-      const left = resolveRefEndpoint(ref.left, namespace, index, errors);
-      const right = resolveRefEndpoint(ref.right, namespace, index, errors);
+  const resolved = resolveRelationships(namespaces);
 
-      if (!left || !right) continue;
+  for (const error of resolved.errors) {
+    if (!propertyCodes.has(error.code ?? "")) errors.push(error);
+  }
 
-      if (ref.operator === "<>") {
-        createManyToMany(namespace, left, right, ref, errors);
-        continue;
-      }
+  for (const relationship of resolved.relationships) {
+    if (relationship.origin !== "ref" || relationship.logical) {
+      continue;
+    }
 
-      const source = ref.operator === ">" ? left : right;
-      const target = ref.operator === ">" ? right : left;
-      const options = refOptions(ref);
+    const ref = relationship.ref;
+    const left = relationship.left;
+    const right = relationship.right;
+    if (!ref || !left || !right) continue;
 
-      if (source.columns.length !== target.columns.length) {
+    if (ref.operator === "<>") {
+      createManyToMany(left.namespace, left, right, ref, errors);
+      continue;
+    }
+
+    if (relationship.through) continue;
+
+    const source = ref.operator === ">" ? left : right;
+    const target = ref.operator === ">" ? right : left;
+
+    if (source.columns.length !== target.columns.length) continue;
+
+    for (let index = 0; index < source.columns.length; index += 1) {
+      const sourceField = source.columns[index]!;
+      const targetField = target.columns[index]!;
+      if (normalizedType(sourceField) !== normalizedType(targetField)) {
         errors.push({
-          message: `Ref "${ref.name ?? "unnamed"}" has ${source.columns.length} source columns but ${target.columns.length} target columns`,
-          severity: "error",
-          code: "VALIDATE.REF_COLUMN_COUNT_MISMATCH",
+          message: `Ref "${ref.name ?? "unnamed"}" column "${sourceField.name}" (${sourceField.type}) does not match "${targetField.name}" (${targetField.type})`,
+          severity: "warning",
+          code: "VALIDATE.REF_TYPE_MISMATCH",
           loc: ref.loc,
         });
-        continue;
       }
+    }
 
-      for (let index = 0; index < source.columns.length; index += 1) {
-        const sourceField = source.columns[index]!;
-        const targetField = target.columns[index]!;
-        if (normalizedType(sourceField) !== normalizedType(targetField)) {
-          errors.push({
-            message: `Ref "${ref.name ?? "unnamed"}" column "${sourceField.name}" (${sourceField.type}) does not match "${targetField.name}" (${targetField.type})`,
-            severity: "warning",
-            code: "VALIDATE.REF_TYPE_MISMATCH",
-            loc: ref.loc,
-          });
-        }
-      }
+    const options = refOptions(ref);
 
-      if (source.columns.length === 1) {
-        addSingleColumnRef(source, target, ref, options, errors);
-      } else {
-        addCompositeRef(source, target, ref, options, errors);
-      }
+    if (source.columns.length === 1) {
+      addSingleColumnRef(source, target, ref, options, errors);
+    } else {
+      addCompositeRef(source, target, ref, options, errors);
     }
   }
 

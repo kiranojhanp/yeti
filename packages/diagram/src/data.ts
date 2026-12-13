@@ -1,7 +1,7 @@
 import {
-  analyzeRelations,
   getCompositeForeignKeys,
   getEntityAttributes,
+  resolveRelationships,
   splitAttributeParams,
   type Entity,
   type Field,
@@ -175,12 +175,6 @@ export function buildDiagramData(
     return matches?.length === 1 ? matches[0] : undefined;
   };
 
-  const resolveEndpoint = (
-    namespace: string,
-    endpoint: { namespace?: string; table: string }
-  ): string | undefined =>
-    resolveEntity(endpoint.table, endpoint.namespace, namespace);
-
   // Field-level foreign keys: @fk(> users.id)
   for (const namespace of ast) {
     for (const entity of namespace.entities) {
@@ -234,64 +228,55 @@ export function buildDiagramData(
         });
       }
     }
+  }
 
-    // Entity-typed fields, including inferred many-to-many pairs.
-    const relations = analyzeRelations(namespace);
-    for (const entity of namespace.entities) {
-      const from = qualifiedEntityIds.get(
-        `${namespace.name}.${entity.name}`.toLowerCase()
-      );
-      if (!from) continue;
+  for (const relationship of resolveRelationships(ast).relationships) {
+    const from = resolveEntity(
+      relationship.source.entity,
+      relationship.source.namespace
+    );
+    const to = resolveEntity(
+      relationship.target.entity,
+      relationship.target.namespace
+    );
+    if (!from || !to || from === to) continue;
 
-      for (const field of entity.fields) {
-        const relation = relations.get(field);
-        if (!relation) continue;
-
-        const to = resolveEntity(relation.target, undefined, namespace.name);
-        if (!to || to === from) continue;
-
-        const pair = `relation:${[from, to].sort().join("|")}`;
-        if (relationPairs.has(pair)) continue;
-
-        relationPairs.add(pair);
-        addEdge({
-          id: pair,
-          from,
-          to,
-          fromField: field.name,
-          cardinality: cardinalityForRelation(
-            field,
-            relation.kind,
-            relation.operator
-          ),
-        });
-      }
+    const isField = relationship.origin === "relation-field";
+    const pair = `relation:${[from, to].sort().join("|")}`;
+    if (isField) {
+      if (relationPairs.has(pair)) continue;
+      relationPairs.add(pair);
     }
 
-    // Top-level refs.
-    for (const ref of namespace.refs ?? []) {
-      if (!ref.left?.table || !ref.right?.table) continue;
+    const sourceProperty = relationship.properties.find(
+      (property) =>
+        property.namespace === relationship.source.namespace &&
+        property.entity === relationship.source.entity
+    );
+    const fromField = isField
+      ? relationship.field?.name
+      : relationship.source.columns.join(", ") || sourceProperty?.name;
+    const toField = isField
+      ? relationship.relation?.references
+      : relationship.target.columns.join(", ") || undefined;
+    const cardinality = relationship.operator
+      ? cardinalityForOperator(relationship.operator)
+      : relationship.field && relationship.relation
+        ? cardinalityForRelation(
+            relationship.field,
+            relationship.relation.kind,
+            relationship.relation.operator
+          )
+        : "N:1";
 
-      const leftColumns = Array.isArray(ref.left.columns)
-        ? ref.left.columns.filter((column) => typeof column === "string")
-        : [];
-      const rightColumns = Array.isArray(ref.right.columns)
-        ? ref.right.columns.filter((column) => typeof column === "string")
-        : [];
-
-      const from = resolveEndpoint(namespace.name, ref.left);
-      const to = resolveEndpoint(namespace.name, ref.right);
-      if (!from || !to || from === to) continue;
-
-      addEdge({
-        id: `ref:${from}.${leftColumns.join(",")}->${to}.${rightColumns.join(",")}`,
-        from,
-        to,
-        fromField: leftColumns.join(", "),
-        toField: rightColumns.join(", "),
-        cardinality: cardinalityForOperator(ref.operator),
-      });
-    }
+    addEdge({
+      id: `rel:${from}.${fromField ?? ""}->${to}.${toField ?? ""}`,
+      from,
+      to,
+      fromField,
+      toField,
+      cardinality,
+    });
   }
 
   return {
@@ -411,8 +396,10 @@ function cardinalityForOperator(operator: RefOperator): DiagramCardinality {
     case "<>":
       return "N:N";
     case "<":
+    case "~<":
       return "1:N";
     case "-":
+    case "~-":
       return "1:1";
     default:
       return "N:1";

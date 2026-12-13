@@ -159,6 +159,39 @@ namespace auth:
     ).toBeDefined();
   });
 
+  it("adds an edge for a logical ref", () => {
+    const data = diagramFor(`namespace app:
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+
+  ref posts.author ~> users
+`);
+
+    expect(
+      data.edges.find(
+        (edge) => edge.fromField === "author" && edge.cardinality === "N:1"
+      )
+    ).toBeDefined();
+  });
+
+  it("adds an edge for a through ref", () => {
+    const data = diagramFor(`namespace app:
+  entity posts:
+    id: serial @pk
+  entity tags:
+    id: serial @pk
+  entity post_tags:
+    post_id: integer! @fk(> posts.id)
+    tag_id: integer! @fk(> tags.id)
+  ref PostTags: posts.id <> tags.id [through: post_tags]
+`);
+
+    expect(data.edges.some((edge) => edge.cardinality === "N:N")).toBe(true);
+  });
+
   it("includes views and their fields", () => {
     const data = diagramFor(`namespace app:
   view active_users:

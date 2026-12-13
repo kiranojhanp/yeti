@@ -401,10 +401,13 @@ ref PostTags: posts.id <> tags.id
 - Settings: `map`, `name`, `onDelete`, `onUpdate`. (done)
 - Formatter, validation, diff, and generation. (done)
 - Grouped `refs:` blocks and multiline ref settings. (done)
-- Consumer migration to the relationship resolver. (pending)
+- Consumer migration to the relationship resolver: validation, diagrams, and
+  the `expandRefs` DDL projection. (done)
 - `yeti migrate refs` command for legacy relationship syntax. (done)
 - `through:` refs for existing join entities. (done)
 - Logical refs (`~>`, `~<`, `~-`) for relations with no foreign key. (done)
+- Deprecation warnings for legacy relationship syntax. (done)
+- Remove legacy relationship syntax in a major release. (pending)
 
 ## Phase 4 — Application semantics
 

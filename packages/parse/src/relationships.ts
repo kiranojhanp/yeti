@@ -3,10 +3,19 @@ import {
   buildRefIndex,
   isRefEndpoint,
   resolveRefEndpoint,
+  type ResolvedRefEndpoint,
 } from "./ref-endpoints";
-import { isLogicalOperator } from "./refs";
+import { isLogicalOperator } from "./ref-operators";
 import { analyzeRelations } from "./relations-analysis";
-import type { Field, Location, Namespace, Ref, YetiError } from "./types";
+import type { RelationInfo } from "./relations";
+import type {
+  Field,
+  Location,
+  Namespace,
+  Ref,
+  RefOperator,
+  YetiError,
+} from "./types";
 
 export type RelationshipOrigin = "ref" | "relation-field";
 
@@ -45,6 +54,17 @@ export interface Relationship {
   through?: string;
   /** True for a logical ref with no database foreign key. */
   logical?: boolean;
+  /** Ref operator for ref-origin edges. */
+  operator?: RefOperator;
+  /** Original ref declaration. */
+  ref?: Ref;
+  /** Resolved endpoints for DDL projection. */
+  left?: ResolvedRefEndpoint;
+  right?: ResolvedRefEndpoint;
+  /** Legacy field this relationship came from. */
+  field?: Field;
+  /** Legacy relation metadata. */
+  relation?: RelationInfo;
   loc?: Location;
 }
 
@@ -250,20 +270,22 @@ export function resolveRelationships(ast: Namespace[]): {
         const properties = [forward, inverse].filter(
           (property): property is RelationshipProperty => Boolean(property)
         );
-        if (properties.length > 0) {
-          relationships.push({
-            source: endpointOf(left),
-            target: endpointOf(right),
-            properties,
-            origin: "ref",
-            name: ref.name,
-            onDelete: options.onDelete,
-            onUpdate: options.onUpdate,
-            map: options.map,
-            through: options.through,
-            loc: ref.loc,
-          });
-        }
+        relationships.push({
+          source: endpointOf(left),
+          target: endpointOf(right),
+          properties,
+          origin: "ref",
+          name: ref.name,
+          onDelete: options.onDelete,
+          onUpdate: options.onUpdate,
+          map: options.map,
+          through: options.through,
+          operator: ref.operator,
+          ref,
+          left,
+          right,
+          loc: ref.loc,
+        });
         continue;
       }
 
@@ -356,7 +378,6 @@ export function resolveRelationships(ast: Namespace[]): {
       const properties = [forward, inverse].filter(
         (property): property is RelationshipProperty => Boolean(property)
       );
-      if (properties.length === 0) continue;
 
       relationships.push({
         source: endpointOf(source),
@@ -368,6 +389,10 @@ export function resolveRelationships(ast: Namespace[]): {
         onUpdate: options.onUpdate,
         map: options.map,
         through: options.through,
+        operator: ref.operator,
+        ref,
+        left,
+        right,
         loc: ref.loc,
       });
     }
@@ -416,6 +441,8 @@ function addFieldRelationships(
           onDelete: relation.onDelete,
           onUpdate: relation.onUpdate,
           map: relation.map,
+          field,
+          relation,
           loc: field.loc,
         });
       }

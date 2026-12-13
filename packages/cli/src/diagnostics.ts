@@ -7,13 +7,11 @@ export function collectDiagnostics(
   parseErrors: YetiError[],
   extra: YetiError[] = []
 ): YetiError[] {
-  return [...parseErrors, ...extra, ...validate(ast)];
+  return [...parseErrors, ...extra, ...validate(ast, { deprecations: true })];
 }
 
 export function hasErrors(diagnostics: YetiError[]): boolean {
-  return diagnostics.some(
-    (diagnostic) => diagnostic.severity === "error"
-  );
+  return diagnostics.some((diagnostic) => diagnostic.severity === "error");
 }
 
 export function reportDiagnostics(
