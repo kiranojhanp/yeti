@@ -726,6 +726,8 @@ ref posts.author_id > users.id [as: author, inverse: authored_posts, onDelete: c
   names.
 - A `<>` ref uses `map:` for the join-table name. Without it, the join table is
   named after the two entities, e.g. `posts_tags`.
+- `through:` names an existing join entity for a `<>` ref. The entity must exist
+  and define foreign keys to both sides; Yeti does not create a join table.
 
 When two refs point at the same entity, give them distinct inverse names:
 

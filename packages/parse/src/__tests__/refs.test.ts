@@ -1,6 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { YetiParser } from "../parse";
 import { expandRefs } from "../refs";
+import { resolveRelationships } from "../relationships";
 
 describe("top-level refs", () => {
   test("parses short-form refs with settings", () => {
@@ -277,6 +278,54 @@ namespace app:
       "Constraint note",
     ]);
     expect(ref.headerComment?.text).toBe("inline note");
+  });
+
+  test("resolves a through ref without creating a join entity", () => {
+    const source = `
+namespace app:
+  entity posts:
+    id: serial @pk
+  entity tags:
+    id: serial @pk
+  entity post_tags:
+    post_id: integer! @fk(> posts.id)
+    tag_id: integer! @fk(> tags.id)
+  ref PostTags: posts.id <> tags.id [through: post_tags]
+`;
+    const { ast } = new YetiParser(source).parse();
+    const expanded = expandRefs(ast);
+
+    expect(expanded.errors).toEqual([]);
+    expect(
+      expanded.ast[0].entities.some((entity) => entity.name === "posts_tags")
+    ).toBe(false);
+
+    const relationship = resolveRelationships(ast).relationships.find(
+      (candidate) => candidate.name === "PostTags"
+    );
+    expect(relationship?.through).toBe("post_tags");
+    expect(relationship?.properties.map((property) => property.name)).toEqual([
+      "tags",
+      "posts",
+    ]);
+  });
+
+  test("reports an unknown through entity", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity posts:
+    id: serial @pk
+  entity tags:
+    id: serial @pk
+  ref PostTags: posts.id <> tags.id [through: missing]
+`).parse();
+    const expanded = expandRefs(ast);
+
+    expect(
+      expanded.errors.some(
+        (error) => error.code === "VALIDATE.UNKNOWN_THROUGH_ENTITY"
+      )
+    ).toBe(true);
   });
 
   test("reports unknown tables and columns", () => {

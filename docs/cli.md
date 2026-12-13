@@ -150,9 +150,8 @@ yeti migrate refs schema.yeti -o migrated.yeti
 The command is idempotent. It skips and warns about declarations it cannot move
 without guessing:
 
-- `@relation(through:)` join entities
 - relation fields with no database foreign key
-- relation fields with doc or trailing comments
+- unsupported or conflicting `through:` shapes
 - malformed targets and property-name collisions
 
 A ref is the relationship source, so migrating a bare `@fk` also adds the

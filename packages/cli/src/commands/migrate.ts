@@ -247,19 +247,24 @@ function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
         : undefined;
       const pairedRelation = paired ? relations.get(paired) : undefined;
       const fields = paired ? [field, paired] : [field];
+      const through = relation.through ?? pairedRelation?.through;
 
-      if (relation.through || pairedRelation?.through) {
+      if (
+        relation.through &&
+        pairedRelation?.through &&
+        relation.through !== pairedRelation.through
+      ) {
         skipRelation(
           state,
           fields,
           "through-unsupported",
-          `Cannot migrate relation "${entity.name}.${field.name}" with through:`,
+          `Relation "${entity.name}.${field.name}" has conflicting through: entities`,
           field.loc
         );
         continue;
       }
 
-      if (relation.kind !== "manyToMany") continue;
+      if (relation.kind !== "manyToMany" && !through) continue;
 
       if (!target) {
         skipRelation(
@@ -285,13 +290,20 @@ function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
 
       const leftPk = findPrimaryKey(entity);
       const rightPk = findPrimaryKey(target);
+      const implicitJoin = through === undefined;
 
-      if (!leftPk || !rightPk || leftPk !== "id" || rightPk !== "id") {
+      if (
+        !leftPk ||
+        !rightPk ||
+        (implicitJoin && (leftPk !== "id" || rightPk !== "id"))
+      ) {
         skipRelation(
           state,
           fields,
           "unsupported-relation",
-          `Many-to-many relation "${entity.name}.${field.name}" needs "id" primary keys on both entities`,
+          implicitJoin
+            ? `Many-to-many relation "${entity.name}.${field.name}" needs "id" primary keys on both entities`
+            : `Many-to-many relation "${entity.name}.${field.name}" needs single-column primary keys`,
           field.loc
         );
         continue;
@@ -312,8 +324,22 @@ function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
         continue;
       }
 
-      const map = relation.map ?? pairedRelation?.map;
-      const options = map ? [`map: ${map}`] : [];
+      if (through && (relation.map || pairedRelation?.map)) {
+        skipRelation(
+          state,
+          fields,
+          "unsupported-relation",
+          `Relation "${entity.name}.${field.name}" cannot use both through: and map:`,
+          field.loc
+        );
+        continue;
+      }
+
+      const map = through ? undefined : (relation.map ?? pairedRelation?.map);
+      const options = [
+        ...(map ? [`map: ${map}`] : []),
+        ...(through ? [`through: ${through}`] : []),
+      ];
       const ref: Ref = {
         operator: "<>",
         left: { table: entity.name, columns: [leftPk] },

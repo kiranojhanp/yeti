@@ -13,6 +13,7 @@ interface RefOptions {
   onUpdate?: string;
   map?: string;
   name?: string;
+  through?: string;
 }
 
 /**
@@ -133,6 +134,7 @@ function refOptions(ref: Ref): RefOptions {
     onUpdate: options.onupdate,
     map: options.map,
     name: options.name,
+    through: options.through,
   };
 }
 
@@ -233,6 +235,22 @@ function createManyToMany(
   errors: YetiError[]
 ): void {
   const options = refOptions(ref);
+
+  if (options.through) {
+    const through = namespace.entities.find(
+      (entity) => entity.name === options.through
+    );
+    if (!through) {
+      errors.push({
+        message: `Ref "${ref.name ?? "unnamed"}" references unknown through entity "${options.through}"`,
+        severity: "error",
+        code: "VALIDATE.UNKNOWN_THROUGH_ENTITY",
+        loc: ref.loc,
+      });
+    }
+    return;
+  }
+
   const tableName =
     options.map ?? [left.entity.name, right.entity.name].sort().join("_");
 
