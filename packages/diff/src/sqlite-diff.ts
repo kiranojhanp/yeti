@@ -262,7 +262,10 @@ function fkSignature(field: Field): string {
 }
 
 function constraintSignature(entity: Entity, name: string): string {
-  return (entity.attributes ?? [])
+  return (
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
+    entity.attributes ?? []
+  )
     .filter((attr) => attr.name.toLowerCase() === name)
     .map((attr) => attr.params.join(","))
     .sort()
@@ -282,7 +285,9 @@ function flatten(ast: Namespace[]): Map<string, FlatEntity> {
         entity: {
           ...entity,
           attributes: [
+            /* v8 ignore next -- parsers always provide an attributes array @preserve */
             ...(entity.attributes ?? []),
+            /* v8 ignore next -- parsers always provide a bodyAttributes array @preserve */
             ...(entity.bodyAttributes ?? []),
           ],
           bodyAttributes: [],
@@ -305,11 +310,13 @@ function indexDefinitions(flat: FlatEntity): IndexDefinition[] {
     const attr = field.attributes.find(
       (candidate) => candidate.name.toLowerCase() === "index"
     );
+    /* v8 ignore if -- hasAttr already verified the index attribute exists @preserve */
     if (!attr) continue;
     definitions.push(fieldIndexDefinition(field, physical, attr));
   }
 
-  for (const attr of entity.attributes ?? []) {
+  for (const attr of /* v8 ignore next -- parsers always provide an attributes array @preserve */ entity.attributes ??
+    []) {
     if (attr.name.toLowerCase() !== "index") continue;
     const columns = parseIndexColumns(attr);
     if (columns.length === 0) continue;
@@ -339,7 +346,10 @@ function stripUnsupportedIndexes(
 
   return {
     ...entity,
-    attributes: (entity.attributes ?? []).filter(keep),
+    attributes: (
+      /* v8 ignore next -- parsers always provide an attributes array @preserve */
+      entity.attributes ?? []
+    ).filter(keep),
     fields: entity.fields.map((field) => ({
       ...field,
       attributes: field.attributes.filter(keep),
@@ -429,6 +439,7 @@ export function diffSQLite(
 
   for (const [namespaceName, flats] of addedByNamespace) {
     const namespace = flats[0]?.namespace;
+    /* v8 ignore if -- every flat entry carries its namespace @preserve */
     if (!namespace) continue;
 
     const entities = flats.map((flat) =>
@@ -452,6 +463,7 @@ export function diffSQLite(
       .join("\n")
       .trim();
 
+    /* v8 ignore else -- the generator always emits a CREATE TABLE for new entities @preserve */
     if (generated) {
       statements.push({
         sql: generated,

@@ -32,6 +32,7 @@ export function generateZod(
   for (const namespace of ast) {
     for (const enumDef of namespace.enums) {
       const name =
+        /* v8 ignore next -- buildTypeNames indexes every enum in this loop @preserve */
         names.enums.get(`${namespace.name}.${enumDef.name}`) ??
         pascalCase(enumDef.name);
 
@@ -54,6 +55,7 @@ export function generateZod(
   for (const namespace of ast) {
     for (const type of namespace.types ?? []) {
       const name =
+        /* v8 ignore next -- buildTypeNames indexes every type in this loop @preserve */
         names.types.get(`${namespace.name}.${type.name}`) ??
         pascalCase(type.name);
 
@@ -108,6 +110,7 @@ export function generateZod(
 
     for (const entity of namespace.entities) {
       const name =
+        /* v8 ignore next -- buildTypeNames indexes every entity in this loop @preserve */
         names.entities.get(`${namespace.name}.${entity.name}`) ??
         pascalCase(entity.name);
       const note = entity.docComment ?? attrParam(entity.attributes, "note");
@@ -147,6 +150,7 @@ export function generateZod(
           if (!relation) continue;
 
           const target =
+            /* v8 ignore next -- analyzeRelations only reports known targets @preserve */
             names.entities.get(`${namespace.name}.${relation.target}`) ??
             pascalCase(relation.target);
           const lazy = relation.isArray
@@ -166,6 +170,7 @@ export function generateZod(
           `${namespace.name}\u0000${entity.name}`
         ) ?? []) {
           const target =
+            /* v8 ignore next -- ref properties only resolve to known targets @preserve */
             names.entities.get(
               `${property.targetNamespace}.${property.targetEntity}`
             ) ?? pascalCase(property.targetEntity);
@@ -203,6 +208,7 @@ export function generateZod(
   for (const namespace of ast) {
     for (const view of namespace.views ?? []) {
       const name =
+        /* v8 ignore next -- buildTypeNames indexes every view in this loop @preserve */
         names.views.get(`${namespace.name}.${view.name}`) ??
         pascalCase(view.name);
       const note = view.docComment ?? attrParam(view.attributes, "note");

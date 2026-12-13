@@ -41,6 +41,7 @@ export function validateLifecycle(
 
   for (const namespace of ast) {
     const relations =
+      /* v8 ignore next -- validate() always supplies the relation index @preserve */
       relationIndex?.get(namespace) ?? analyzeRelations(namespace);
     for (const entity of namespace.entities) {
       validateEntityLifecycle(entity, relations, diagnostics);

@@ -3,6 +3,7 @@
 <img src="https://raw.githubusercontent.com/kiranojhanp/yeti/main/assets/banners/yeti-jojo.png" alt="Yeti striking a JoJo pose: Write your schema once. Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server." width="100%" />
 
 [![CI](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml/badge.svg)](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml)
+[![Coverage](https://raw.githubusercontent.com/kiranojhanp/yeti/gh-pages/badges/coverage.svg)](https://github.com/kiranojhanp/yeti/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Status: pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange)](#status)
 [![Playground](https://img.shields.io/badge/try-playground-2ea44f)](https://kiranojhanp.github.io/yeti/playground/)

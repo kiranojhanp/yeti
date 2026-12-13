@@ -154,12 +154,14 @@ export function buildTypeNames(ast: Namespace[], prefix: boolean): TypeNames {
   return { entities, enums, types, views, enumDefs, typeDefs };
 }
 
+/* v8 ignore next @preserve -- legacy helper; generators resolve enums through TypeNames */
 export function findEnum(namespace: Namespace, type: string): Enum | undefined {
   return namespace.enums.find(
     (enumDef) => enumDef.name.toLowerCase() === type.toLowerCase()
   );
 }
 
+/* v8 ignore next @preserve -- legacy helper; generators resolve types through TypeNames */
 export function findTypeDeclaration(
   namespace: Namespace,
   name: string
@@ -169,6 +171,7 @@ export function findTypeDeclaration(
   );
 }
 
+/* v8 ignore next @preserve -- legacy helper; generators resolve names through TypeNames */
 export function typeName(
   namespace: Namespace,
   type: string,
@@ -193,8 +196,9 @@ export function tsBaseType(
   const enumDef = names.enumDefs.get(typeKey);
   const declaration = names.typeDefs.get(typeKey);
   const declared = declaration
-    ? (names.types.get(`${namespace.name}.${declaration.name}`) ??
-      pascalCase(declaration.name))
+    ? (/* v8 ignore next -- buildTypeNames indexes every declaration @preserve */ names.types.get(
+        `${namespace.name}.${declaration.name}`
+      ) ?? pascalCase(declaration.name))
     : undefined;
 
   let base: string;
@@ -202,6 +206,7 @@ export function tsBaseType(
     base = declared;
   } else if (enumDef) {
     base =
+      /* v8 ignore next -- buildTypeNames indexes every enum @preserve */
       names.enums.get(`${namespace.name}.${enumDef.name}`) ??
       pascalCase(enumDef.name);
   } else if (NUMBER_TYPES.has(normalized)) {
@@ -243,8 +248,9 @@ export function zodBaseType(
   const enumDef = names.enumDefs.get(typeKey);
   const declaration = names.typeDefs.get(typeKey);
   const declared = declaration
-    ? (names.types.get(`${namespace.name}.${declaration.name}`) ??
-      pascalCase(declaration.name))
+    ? (/* v8 ignore next -- buildTypeNames indexes every declaration @preserve */ names.types.get(
+        `${namespace.name}.${declaration.name}`
+      ) ?? pascalCase(declaration.name))
     : undefined;
 
   let base: string;
@@ -252,6 +258,7 @@ export function zodBaseType(
     base = declared;
   } else if (enumDef) {
     base =
+      /* v8 ignore next -- buildTypeNames indexes every enum @preserve */
       names.enums.get(`${namespace.name}.${enumDef.name}`) ??
       pascalCase(enumDef.name);
   } else if (INTEGER_TYPES.has(normalized)) {

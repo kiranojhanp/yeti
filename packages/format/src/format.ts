@@ -200,6 +200,7 @@ function renderEnum(enumDef: Enum): string {
 
   getEnumMembers(enumDef).forEach((member, index) => {
     const attributes = sortAttributes(
+      /* v8 ignore next -- EnumMember.attributes is required by the AST type @preserve */
       member.attributes ?? [],
       ENUM_MEMBER_ATTRIBUTE_ORDER
     )
@@ -368,6 +369,7 @@ function renderRefSettings(ref: Ref, indent: number): string[] {
   if (!ref.multiline) return [];
 
   const attribute = ref.attributes?.[0];
+  /* v8 ignore next -- Attribute.params is required by the AST type @preserve */
   return (attribute?.params ?? []).map(
     (param, index) =>
       `${indentation(indent)}${renderAttributeParam(
@@ -644,6 +646,7 @@ function isPrimaryKeyField(entity: Entity, field: Field): boolean {
   let composite = primaryKeyCache.get(entity);
   if (!composite) {
     composite = new Set();
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
     for (const attribute of entity.attributes ?? []) {
       if (attribute.name.toLowerCase() !== "primary_key") continue;
       for (const name of attribute.params) composite.add(name);

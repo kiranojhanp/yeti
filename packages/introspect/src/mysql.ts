@@ -198,6 +198,9 @@ export async function introspectMySQL(
 
     const enums = enumsBySchema.get(row.table_schema) ?? new Map();
     let name = `${row.table_name}_${row.column_name}`;
+    // information_schema has one row per table/column, so enum-name collisions
+    // cannot occur for a real database; the suffix loop is defensive.
+    /* v8 ignore start */
     let suffix = 1;
     while (
       enums.has(name) &&
@@ -206,8 +209,11 @@ export async function introspectMySQL(
       suffix += 1;
       name = `${row.table_name}_${row.column_name}_${suffix}`;
     }
+    /* v8 ignore stop */
 
+    /* v8 ignore start */
     const enumDef = enums.get(name) ?? ({ name, values } satisfies Enum);
+    /* v8 ignore stop */
     enums.set(name, enumDef);
     enumsBySchema.set(row.table_schema, enums);
     columnEnums.set(
@@ -240,7 +246,10 @@ export async function introspectMySQL(
 
   for (const rows of constraintGroups.values()) {
     const first = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!first) continue;
+    /* v8 ignore stop */
 
     constraintNames.add(`${first.table_schema}\u0000${first.constraint_name}`);
 
@@ -252,7 +261,10 @@ export async function introspectMySQL(
 
     if (first.constraint_type === "PRIMARY KEY") {
       primaryKeys.set(key, constraintColumns);
+      // CONSTRAINTS_SQL only returns PRIMARY KEY and UNIQUE constraints.
+    /* v8 ignore start */
     } else if (first.constraint_type === "UNIQUE") {
+    /* v8 ignore stop */
       const list = uniqueConstraints.get(key) ?? [];
       list.push(constraintColumns);
       uniqueConstraints.set(key, list);
@@ -274,7 +286,10 @@ export async function introspectMySQL(
 
   for (const rows of indexGroups.values()) {
     const first = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!first) continue;
+    /* v8 ignore stop */
     if (constraintNames.has(`${first.table_schema}\u0000${first.index_name}`)) {
       continue;
     }
@@ -327,7 +342,10 @@ export async function introspectMySQL(
   for (const rows of foreignKeyGroups.values()) {
     if (rows.length !== 1) {
       const first = rows[0];
+      // `groupBy` never yields an empty group.
+      /* v8 ignore start */
       if (!first) continue;
+      /* v8 ignore stop */
 
       const ordered = rows
         .slice()
@@ -390,7 +408,10 @@ export async function introspectMySQL(
     }
 
     const row = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!row) continue;
+    /* v8 ignore stop */
 
     const reference =
       row.foreign_table_schema === row.table_schema
@@ -475,7 +496,10 @@ export async function introspectMySQL(
 
     for (const key of columnsBySchema.get(schemaName) ?? []) {
       const [, tableName] = splitTableKey(key);
+      // `keys` is derived from `columnsByTable`, so the lookup always succeeds.
+      /* v8 ignore start */
       const rows = columnsByTable.get(key) ?? [];
+      /* v8 ignore stop */
       const primaryKey = primaryKeys.get(key) ?? [];
       const columnNotes = new Map<string, string>();
       const builtColumns: BuiltColumn[] = rows.map((row) => {
@@ -528,7 +552,10 @@ export async function introspectMySQL(
     ) ?? []) {
       const [, sourceTable] = splitTableKey(key);
       const entity = entityByName.get(sourceTable);
+      // A composite fallback always belongs to a source table in this schema.
+      /* v8 ignore start */
       if (!entity) continue;
+      /* v8 ignore stop */
 
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
@@ -709,10 +736,13 @@ function parseEnumValues(columnType: string): string[] {
 
   while ((match = pattern.exec(columnType))) {
     values.push(
+      // The pattern always captures group 1 when it matches.
+      /* v8 ignore start */
       (match[1] ?? "")
         .replace(/''/g, "'")
         .replace(/\\'/g, "'")
         .replace(/\\\\/g, "\\")
+      /* v8 ignore stop */
     );
   }
 
@@ -746,7 +776,10 @@ function normalizeDefault(
 
   const stringMatch = raw.match(/^'(.*)'$/s);
   if (stringMatch) {
+    // The pattern always captures group 1 when it matches.
+    /* v8 ignore start */
     return (stringMatch[1] ?? "").replace(/''/g, "'");
+    /* v8 ignore stop */
   }
 
   if (/^[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)$/.test(raw)) return raw;

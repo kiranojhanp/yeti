@@ -55,6 +55,9 @@ const relationTransformer = (lines: number[]): ShikiTransformer => ({
   line(node, line) {
     if (!lines.includes(line)) return;
     const current = node.properties.class;
+    // Shiki always gives a line element the `line` class. The empty fallback is
+    // defensive so the marker never renders as `undefined is-rel`.
+    /* v8 ignore next -- @preserve */
     node.properties.class = `${
       typeof current === "string" ? `${current} ` : ""
     }is-rel`;

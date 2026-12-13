@@ -31,7 +31,9 @@ export function analyzeRelations(
   for (const entity of namespace.entities) {
     for (const field of entity.fields) {
       // `relationOwner` walked entities in order and returned the first match.
+      /* v8 ignore start -- the parser gives every field a unique object per entity */
       if (!ownerByField.has(field)) {
+      /* v8 ignore stop */
         ownerByField.set(field, entity.name);
       }
 
@@ -83,7 +85,9 @@ export function analyzeRelations(
     if (!source) continue;
 
     const owner = ownerByField.get(field);
+    /* v8 ignore start -- every relation field was assigned an owner above */
     if (!owner) continue;
+    /* v8 ignore stop */
 
     const candidates = pairBuckets.get(
       `${source.name.toLowerCase()}\u0000${owner.toLowerCase()}`
@@ -94,8 +98,12 @@ export function analyzeRelations(
     for (const candidate of candidates) {
       if (candidate === field) continue;
       const paired = relations.get(candidate);
+      /* v8 ignore start -- buckets only contain fields with relations */
       if (!paired) continue;
+      /* v8 ignore stop */
+      /* v8 ignore start -- bucket keys guarantee the target matches the owner */
       if (paired.target.toLowerCase() !== owner.toLowerCase()) continue;
+      /* v8 ignore stop */
       pair = candidate;
       break;
     }
@@ -121,6 +129,7 @@ export function findEntity(
   );
 }
 
+/* v8 ignore start -- unused legacy helper kept for parity with old callers */
 function relationOwner(namespace: Namespace, field: Field): string | undefined {
   for (const entity of namespace.entities) {
     if (entity.fields.includes(field)) return entity.name;
@@ -128,3 +137,4 @@ function relationOwner(namespace: Namespace, field: Field): string | undefined {
 
   return undefined;
 }
+/* v8 ignore stop */

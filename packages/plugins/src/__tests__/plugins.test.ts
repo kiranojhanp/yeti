@@ -80,6 +80,43 @@ describe("plugin hooks", () => {
     ]);
   });
 
+  it("uses a replacement AST returned by a transform hook", () => {
+    const replace = definePlugin({
+      name: "rename",
+      transformAst(ast) {
+        return ast.map((namespace) => ({
+          ...namespace,
+          entities: namespace.entities.map((entity) => ({
+            ...entity,
+            name: `${entity.name}_v2`,
+          })),
+        }));
+      },
+    });
+
+    const result = applyAstPlugins(ast(), [replace]);
+
+    expect(result.ast[0]?.entities[0]?.name).toBe("users_v2");
+  });
+
+  it("ignores hooks that return nothing and plugins without hooks", () => {
+    const silent = definePlugin({
+      name: "silent",
+      transformAst() {
+        return undefined;
+      },
+      validate() {
+        return undefined;
+      },
+    });
+    const unrelated = definePlugin({ name: "unrelated" });
+
+    const result = applyAstPlugins(ast(), [silent, unrelated]);
+
+    expect(result.ast[0]?.entities[0]?.name).toBe("users");
+    expect(result.diagnostics).toEqual([]);
+  });
+
   it("replaces or appends generated SQL", () => {
     const append = definePlugin({
       name: "append",
@@ -105,5 +142,21 @@ describe("plugin hooks", () => {
         dialect: "postgres",
       })
     ).toBe("SELECT 1;\n-- replaced");
+  });
+
+  it("skips plugins without a generate hook and generate results that are void", () => {
+    const unrelated = definePlugin({ name: "unrelated" });
+    const silent = definePlugin({
+      name: "silent",
+      generate() {
+        return undefined;
+      },
+    });
+
+    expect(
+      applyGeneratePlugins("SELECT 1;", ast(), [unrelated, silent], {
+        dialect: undefined as unknown as string,
+      })
+    ).toBe("SELECT 1;");
   });
 });

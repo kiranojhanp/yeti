@@ -1,16 +1,18 @@
 import { Command } from "commander";
+import { pathToFileURL } from "node:url";
 import type { PullOptions } from "./commands/pull";
 
 function collect(value: string, previous: string[] = []): string[] {
   return [...previous, value];
 }
 
-const program = new Command();
+export function createProgram(): Command {
+  const program = new Command();
 
-program
-  .name("yeti")
-  .description("Generate SQL from Yeti schemas")
-  .version("0.0.4");
+  program
+    .name("yeti")
+    .description("Generate SQL from Yeti schemas")
+    .version("0.0.4");
 
 program
   .command("generate <file>")
@@ -197,4 +199,10 @@ program
     }
   );
 
-await program.parseAsync();
+  return program;
+}
+
+const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : undefined;
+if (entry === import.meta.url) {
+  await createProgram().parseAsync();
+}

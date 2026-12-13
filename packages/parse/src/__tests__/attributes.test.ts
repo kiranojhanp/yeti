@@ -51,3 +51,49 @@ describe("foreign key parameters", () => {
     ]);
   });
 });
+
+describe("attribute helpers", () => {
+  test("returns options case-insensitively", async () => {
+    const { attributeOption } = await import("../attribute");
+    const attribute = {
+      name: "note",
+      params: ["hello"],
+      paramKinds: ["string" as const],
+    };
+
+    expect(attributeOption(attribute, "NOTE")).toBeUndefined();
+  });
+
+  test("reads key/value options and ignores malformed keyValue params", async () => {
+    const { attributeOption, splitAttributeParams } = await import(
+      "../attribute"
+    );
+
+    expect(
+      attributeOption(
+        {
+          name: "check",
+          params: ["name: 'users_name_check'"],
+          paramKinds: ["keyValue"],
+        },
+        "NAME"
+      )
+    ).toBe("'users_name_check'");
+
+    expect(
+      splitAttributeParams({
+        name: "check",
+        params: ["not-an-option"],
+        paramKinds: ["keyValue"],
+      })
+    ).toEqual({ positional: [], options: {} });
+
+    expect(
+      splitAttributeParams({
+        name: "check",
+        params: ["name: x", "value"],
+        paramKinds: ["keyValue", "string"],
+      })
+    ).toEqual({ positional: ["value"], options: { name: "x" } });
+  });
+});

@@ -141,6 +141,7 @@ export function validateAttributes(
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
+    /* v8 ignore next -- validate() always supplies the relation index @preserve */
     const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
 
     for (const entity of ns.entities) {
@@ -153,6 +154,7 @@ export function validateAttributes(
 
     for (const enumDef of ns.enums) {
       for (const member of enumDef.members ?? []) {
+        /* v8 ignore next -- EnumMember.attributes is required by the AST type @preserve */
         for (const attr of member.attributes ?? []) {
           validateEnumMemberAttribute(
             enumDef.name,

@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { compile, DIALECTS } from "../compile";
+import type { Namespace } from "@yeti-org/parse";
+import {
+  analyze,
+  compile,
+  compileFromAnalysis,
+  DIALECTS,
+  isDialect,
+} from "../compile";
 import { EXAMPLES } from "../examples";
 import { sampleSchema } from "../sample";
 
@@ -226,6 +233,115 @@ describe("playground compiler", () => {
     expect(result.sql).toBe("");
     expect(result.types).toBe("");
     expect(result.zod).toBe("");
+  });
+
+  it("recognises exactly the supported dialects", () => {
+    expect(DIALECTS.map((dialect) => dialect.id)).toEqual([
+      "postgres",
+      "mysql",
+      "sqlite",
+      "mssql",
+    ]);
+    expect(DIALECTS.map((dialect) => dialect.file)).toEqual([
+      "postgres.sql",
+      "mysql.sql",
+      "sqlite.sql",
+      "mssql.sql",
+    ]);
+
+    for (const dialect of DIALECTS) {
+      expect(isDialect(dialect.id)).toBe(true);
+    }
+    for (const value of ["oracle", "Postgres", "", null, undefined, 1, {}]) {
+      expect(isDialect(value)).toBe(false);
+    }
+  });
+
+  it("separates parse and validation diagnostics from generation", () => {
+    const analysis = analyze(
+      "namespace app:\n  entity users:\n    name: text"
+    );
+
+    expect(analysis.ast.map((namespace) => namespace.name)).toEqual(["app"]);
+    expect(analysis.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: "warning",
+        code: "VALIDATE.MISSING_PRIMARY_KEY",
+      }),
+    ]);
+
+    // Warnings are reported but do not blank the generated output.
+    const result = compileFromAnalysis(analysis, "postgres");
+    expect(result.diagnostics).toEqual(analysis.diagnostics);
+    expect(result.sql).toContain('CREATE TABLE "app"."users"');
+    expect(result.types).toContain("export interface Users");
+  });
+
+  it("caches generated output per analysis and dialect", () => {
+    const analysis = analyze(
+      "namespace app:\n  entity users:\n    id: serial @pk"
+    );
+
+    const postgres = compileFromAnalysis(analysis, "postgres");
+    const again = compileFromAnalysis(analysis, "postgres");
+    const mysql = compileFromAnalysis(analysis, "mysql");
+
+    expect(again).toBe(postgres);
+    expect(mysql).not.toBe(postgres);
+    expect(mysql.sql).toContain("CREATE TABLE `app`.`users`");
+    expect(compileFromAnalysis(analysis, "mysql")).toBe(mysql);
+  });
+
+  it("caches the skipped result for an analysis with errors", () => {
+    const analysis = {
+      ast: [],
+      diagnostics: [
+        { message: "boom", severity: "error" as const, code: "PARSE.ERROR" },
+      ],
+    };
+
+    const first = compileFromAnalysis(analysis, "postgres");
+    const second = compileFromAnalysis(analysis, "postgres");
+
+    expect(second).toBe(first);
+    expect(first.sql).toBe("");
+    expect(first.types).toBe("");
+    expect(first.zod).toBe("");
+    expect(first.diagnostics).toEqual(analysis.diagnostics);
+  });
+
+  it("stringifies non-Error generator failures", () => {
+    const throwingNamespace = {
+      name: "app",
+      get entities(): never {
+        throw "generator exploded";
+      },
+    } as unknown as Namespace;
+    const result = compileFromAnalysis(
+      { ast: [throwingNamespace], diagnostics: [] },
+      "postgres"
+    );
+
+    expect(result.sql).toBe("");
+    expect(result.types).toBe("");
+    expect(result.zod).toBe("");
+    expect(result.diagnostics).toEqual([
+      {
+        message: "SQL: generator exploded",
+        severity: "error",
+        code: "GENERATE.ERROR",
+      },
+      {
+        message: "TypeScript: generator exploded",
+        severity: "error",
+        code: "GENERATE.ERROR",
+      },
+      {
+        message: "Zod: generator exploded",
+        severity: "error",
+        code: "GENERATE.ERROR",
+      },
+    ]);
   });
 
   it("turns generator failures into diagnostics", () => {

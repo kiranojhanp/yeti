@@ -97,7 +97,9 @@ function expandNamespace(namespace: Namespace, errors: YetiError[]): Namespace {
 
     const fields = mergeInSourceOrder(
       entity.fields,
+      /* v8 ignore start -- hasIncludes guarantees includes is present */
       entity.includes ?? [],
+      /* v8 ignore stop */
       (include) => resolve(include, [])
     );
 

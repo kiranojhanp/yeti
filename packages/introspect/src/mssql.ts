@@ -245,7 +245,10 @@ export async function introspectMSSQL(
 
   for (const rows of indexGroups.values()) {
     const first = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!first) continue;
+    /* v8 ignore stop */
 
     const indexColumns = rows
       .slice()
@@ -290,7 +293,10 @@ export async function introspectMSSQL(
   for (const rows of foreignKeyGroups.values()) {
     if (rows.length !== 1) {
       const first = rows[0];
+      // `groupBy` never yields an empty group.
+      /* v8 ignore start */
       if (!first) continue;
+      /* v8 ignore stop */
 
       const ordered = rows
         .slice()
@@ -350,7 +356,10 @@ export async function introspectMSSQL(
     }
 
     const row = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!row) continue;
+    /* v8 ignore stop */
 
     const reference =
       row.foreign_table_schema === row.table_schema
@@ -431,7 +440,10 @@ export async function introspectMSSQL(
 
     for (const key of columnsBySchema.get(schemaName) ?? []) {
       const [, tableName] = splitTableKey(key);
+      // `keys` is derived from `columnsByTable`, so the lookup always succeeds.
+      /* v8 ignore start */
       const rows = columnsByTable.get(key) ?? [];
+      /* v8 ignore stop */
       const primaryKey = primaryKeys.get(key) ?? [];
       const columnNotes = new Map<string, string>();
       const builtColumns: BuiltColumn[] = rows.map((row) => {
@@ -483,7 +495,10 @@ export async function introspectMSSQL(
     ) ?? []) {
       const [, sourceTable] = splitTableKey(key);
       const entity = entityByName.get(sourceTable);
+      // A composite fallback always belongs to a source table in this schema.
+      /* v8 ignore start */
       if (!entity) continue;
+      /* v8 ignore stop */
 
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
@@ -666,12 +681,18 @@ function normalizeDefault(
 
   const unicodeString = raw.match(/^N'(.*)'$/s);
   if (unicodeString) {
+    // The pattern always captures group 1 when it matches.
+    /* v8 ignore start */
     return (unicodeString[1] ?? "").replace(/''/g, "'");
+    /* v8 ignore stop */
   }
 
   const stringMatch = raw.match(/^'(.*)'$/s);
   if (stringMatch) {
+    // The pattern always captures group 1 when it matches.
+    /* v8 ignore start */
     return (stringMatch[1] ?? "").replace(/''/g, "'");
+    /* v8 ignore stop */
   }
 
   if (
@@ -747,7 +768,11 @@ function isFullyWrapped(value: string): boolean {
     }
   }
 
+  // `stripOuterParens` only calls this for values starting with "(" and ending
+  // with ")", so the depth always returns to zero before the scan completes.
+  /* v8 ignore start */
   return false;
+  /* v8 ignore stop */
 }
 
 function toBoolean(value: unknown): boolean {

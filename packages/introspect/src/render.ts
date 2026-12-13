@@ -80,7 +80,11 @@ export function renderSchema(
         enumDef.values.map((name) => ({ name, attributes: [] }));
       for (const member of members) {
         const attributes = sortAttributes(
+          // `attributes` is required on modern members; the fallback supports
+          // older ASTs that omit it.
+          /* v8 ignore start */
           member.attributes ?? [],
+          /* v8 ignore stop */
           ENUM_MEMBER_ATTRIBUTE_ORDER
         )
           .map(renderAttribute)
