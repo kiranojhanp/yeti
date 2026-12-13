@@ -1,6 +1,6 @@
 {
   "name": "@yeti-org/ts",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Generate TypeScript types and Zod schemas from Yeti schemas.",
   "license": "MIT",
   "type": "module",

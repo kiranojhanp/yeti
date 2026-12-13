@@ -12,7 +12,7 @@ export function createProgram(): Command {
   program
     .name("yeti")
     .description("Generate SQL from Yeti schemas")
-    .version("0.0.4");
+    .version("0.0.5");
 
 program
   .command("generate <file>")

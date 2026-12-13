@@ -1,6 +1,6 @@
 {
   "name": "@yeti-org/diff",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Schema diffing for Yeti, producing migration-ready PostgreSQL and SQLite SQL.",
   "license": "MIT",
   "type": "module",

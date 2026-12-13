@@ -39,7 +39,7 @@ Check the install:
 
 ```bash
 yeti --version
-# 0.0.4
+# 0.0.5
 ```
 
 You can also run the CLI without installing it globally:

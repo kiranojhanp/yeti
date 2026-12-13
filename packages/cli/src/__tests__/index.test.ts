@@ -69,7 +69,7 @@ describe("createProgram", () => {
     const program = createProgram();
 
     expect(program.name()).toBe("yeti");
-    expect(program.version()).toBe("0.0.4");
+    expect(program.version()).toBe("0.0.5");
     expect(program.commands.map((command) => command.name())).toEqual([
       "generate",
       "validate",
@@ -180,7 +180,7 @@ describe("createProgram", () => {
     vi.resetModules();
     try {
       await import("../index");
-      expect(stdout.join("")).toContain("0.0.4");
+      expect(stdout.join("")).toContain("0.0.5");
     } finally {
       process.argv = originalArgv;
       process.exit = originalExit;
