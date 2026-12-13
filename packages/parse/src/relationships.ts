@@ -25,6 +25,8 @@ export interface RelationshipProperty {
   targetEntity: string;
   array: boolean;
   origin: RelationshipOrigin;
+  /** JSDoc carried from the declaration. */
+  docComment?: string;
 }
 
 export interface Relationship {
@@ -107,6 +109,7 @@ export function resolveRelationships(ast: Namespace[]): {
           name: options.as ?? right.entity.name,
           array: true,
           origin: "ref",
+          docComment: ref.docComment,
           label,
           loc: ref.loc,
           used,
@@ -127,6 +130,7 @@ export function resolveRelationships(ast: Namespace[]): {
             name: options.inverse ?? left.entity.name,
             array: true,
             origin: "ref",
+            docComment: ref.docComment,
             label,
             loc: ref.loc,
             used,
@@ -217,6 +221,7 @@ export function resolveRelationships(ast: Namespace[]): {
             name: forwardName,
             array: false,
             origin: "ref",
+            docComment: ref.docComment,
             label,
             loc: ref.loc,
             used,
@@ -237,6 +242,7 @@ export function resolveRelationships(ast: Namespace[]): {
             name: inverseName,
             array: ref.operator !== "-",
             origin: "ref",
+            docComment: ref.docComment,
             label,
             loc: ref.loc,
             used,
@@ -298,6 +304,7 @@ function addFieldRelationships(
               targetEntity: relation.target,
               array: Boolean(field.isArray),
               origin: "relation-field",
+              docComment: field.docComment,
             },
           ],
           origin: "relation-field",
@@ -320,6 +327,7 @@ function addProperty(input: {
   origin: RelationshipOrigin;
   label: string;
   loc?: Location;
+  docComment?: string;
   used: Map<string, Set<string>>;
   errors: YetiError[];
 }): RelationshipProperty | undefined {
@@ -360,6 +368,7 @@ function addProperty(input: {
     targetEntity: input.target.entity,
     array: input.array,
     origin: input.origin,
+    docComment: input.docComment,
   };
 }
 

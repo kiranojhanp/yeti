@@ -258,6 +258,27 @@ namespace app:
     });
   });
 
+  test("attaches comments to refs", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  # Constraint note
+  /// Post author.
+  ref posts.author_id > users.id # inline note
+`).parse();
+    const ref = ast[0].refs![0]!;
+
+    expect(ref.docComment).toBe("Post author.");
+    expect(ref.comments?.map((comment) => comment.text)).toEqual([
+      "Constraint note",
+    ]);
+    expect(ref.headerComment?.text).toBe("inline note");
+  });
+
   test("reports unknown tables and columns", () => {
     const { ast } = new YetiParser(`
 namespace app:

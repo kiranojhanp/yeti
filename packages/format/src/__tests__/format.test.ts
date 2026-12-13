@@ -293,6 +293,35 @@ namespace app:
     expect(formatSource(source).code).toBe(expected);
   });
 
+  it("formats ref comments", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  # Constraint note
+  /// Post author.
+  ref posts.author_id>users.id # inline note
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+
+  /// Post author.
+  # Constraint note
+  ref posts.author_id > users.id # inline note
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("preserves and formats views", () => {
     const source = `namespace app:
   view active_users:

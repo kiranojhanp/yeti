@@ -163,6 +163,12 @@ export function generateTypes(
             ) ?? pascalCase(property.targetEntity);
           const type = property.array ? `${target}[]` : target;
 
+          if (property.docComment) {
+            lines.push(
+              ...renderJsDoc(property.docComment).map((line) => `  ${line}`)
+            );
+          }
+
           lines.push(`  ${propertyName(property.name)}?: ${type};`);
         }
       }

@@ -99,6 +99,23 @@ namespace app:
     expect(output).toContain("tags?: Tags[];");
     expect(output).toContain("posts?: Posts[];");
   });
+
+  it("emits ref doc comments as JSDoc", () => {
+    const output = generateTypes(
+      ast(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  /// Post author.
+  ref posts.author_id > users.id
+`)
+    );
+
+    expect(output).toContain("/** Post author. */");
+  });
 });
 
 describe("ref-derived Zod properties", () => {

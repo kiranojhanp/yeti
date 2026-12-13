@@ -134,24 +134,31 @@ describe("migrateSource", () => {
     expect(sql(result.code)).toBe(sql(source));
   });
 
-  it("skips a relation field with a doc comment", () => {
+  it("preserves comments when migrating a relation field", () => {
     const source = `namespace app:
   entity users:
     id: serial @pk
+    # Back relation note
+    posts: posts[]
   entity posts:
     id: serial @pk
     author_id: integer! @fk(> users.id)
     /// Author of the post.
-    author: users
+    author: users # inline author
 `;
 
     const result = migrateSource(source);
 
-    expect(result.skipped).toContainEqual(
+    expect(result.skipped).not.toContainEqual(
       expect.objectContaining({ reason: "comment" })
     );
-    expect(result.code).toContain("author: users");
-    expect(result.code).toContain("@fk(> users.id)");
+    expect(result.code).toContain("/// Author of the post.");
+    expect(result.code).toContain("# Back relation note");
+    expect(result.code).toContain("inline author");
+    expect(result.code).toContain(
+      "ref posts.author_id > users.id [as: author, inverse: posts]"
+    );
+    expect(sql(result.code)).toBe(sql(source));
   });
 
   it("migrates an implicit many-to-many pair", () => {

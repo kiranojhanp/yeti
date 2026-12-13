@@ -1224,6 +1224,7 @@ type CommentTargetKind =
   | "partial"
   | "type"
   | "view"
+  | "ref"
   | "field"
   | "enumValue";
 
@@ -1321,6 +1322,10 @@ function attachComments(
         }
       }
     }
+
+    for (const ref of namespace.refs ?? []) {
+      if (ref.loc) targets.push(refTarget(namespace, ref));
+    }
   }
 
   targets.sort(
@@ -1413,7 +1418,8 @@ function buildInlineIndex(targets: CommentTarget[]): InlineIndex {
       target.kind === "enum" ||
       target.kind === "partial" ||
       target.kind === "type" ||
-      target.kind === "view"
+      target.kind === "view" ||
+      target.kind === "ref"
     ) {
       const list = headersByLine.get(target.startLine);
       if (list) list.push(target);
@@ -1482,6 +1488,34 @@ function entityTarget(namespace: Namespace, entity: Entity): CommentTarget {
     },
     doc: docSetter((value) => {
       entity.docComment = value;
+    }),
+    namespace,
+  };
+}
+
+function refTarget(namespace: Namespace, ref: Ref): CommentTarget {
+  const loc = ref.loc!;
+
+  return {
+    kind: "ref",
+    startLine: loc.startLine,
+    startColumn: loc.startColumn,
+    endLine: loc.endLine,
+    endColumn: loc.endColumn,
+    leading: (comment) => {
+      ref.comments = ref.comments ?? [];
+      ref.comments.push(comment);
+    },
+    inline: (comment) => {
+      if (comment.loc?.startLine === loc.startLine) {
+        ref.headerComment = comment;
+      } else {
+        ref.trailingComments = ref.trailingComments ?? [];
+        ref.trailingComments.push(comment);
+      }
+    },
+    doc: docSetter((value) => {
+      ref.docComment = value;
     }),
     namespace,
   };
