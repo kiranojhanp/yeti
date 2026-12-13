@@ -163,6 +163,10 @@ export type Ref = {
   right: RefEndpoint;
   /** Bracket settings such as onDelete, onUpdate, map, and name. */
   attributes?: Attribute[];
+  /** Written inside a `refs:` block. */
+  grouped?: boolean;
+  /** Settings written as an indented block instead of brackets. */
+  multiline?: boolean;
   docComment?: string;
   comments?: Comment[];
   headerComment?: Comment;

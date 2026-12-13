@@ -135,17 +135,25 @@ function renderNamespace(namespace: Namespace): string {
   for (const view of namespace.views ?? []) {
     children.push(renderView(view));
   }
-  for (const ref of namespace.refs ?? []) {
-    const rendered = renderRef(ref);
-    if (!rendered) continue;
 
-    const block = [
-      ...renderDocComment(ref.docComment, 2),
-      ...renderComments(ref.comments, 2),
-      rendered + inline(ref.headerComment),
-      ...renderComments(ref.trailingComments, 2),
-    ];
-    children.push(block.join("\n"));
+  const refs = namespace.refs ?? [];
+  let refIndex = 0;
+  while (refIndex < refs.length) {
+    const ref = refs[refIndex]!;
+
+    if (!ref.grouped) {
+      const block = renderRefBlock(ref);
+      if (block) children.push(block);
+      refIndex += 1;
+      continue;
+    }
+
+    const group: string[] = ["  refs:"];
+    while (refIndex < refs.length && refs[refIndex]!.grouped) {
+      group.push(renderGroupedRef(refs[refIndex]!));
+      refIndex += 1;
+    }
+    children.push(group.join("\n"));
   }
 
   if (children.length > 0) {
@@ -284,21 +292,68 @@ function renderSqlBody(sql: string, indent: number): string[] {
   ];
 }
 
-function renderRef(ref: Ref): string | undefined {
+function renderRefBlock(ref: Ref): string | undefined {
   if (!ref.left?.table || !ref.right?.table) return undefined;
 
-  const name = ref.name ? `ref ${renderIdentifier(ref.name)}:` : "ref";
-  const settings = ref.attributes?.[0]?.params.map((param, index) =>
-    renderAttributeParam(
-      "ref",
-      param,
-      ref.attributes?.[0]?.paramKinds?.[index],
-      2
-    )
-  );
-  const suffix = settings?.length ? ` [${settings.join(", ")}]` : "";
+  return [
+    ...renderDocComment(ref.docComment, 2),
+    ...renderComments(ref.comments, 2),
+    `  ${renderRefBody(ref, true)}${inline(ref.headerComment)}`,
+    ...renderRefSettings(ref, 4),
+    ...renderComments(ref.trailingComments, 2),
+  ].join("\n");
+}
 
-  return `  ${name} ${renderRefEndpoint(ref.left)} ${ref.operator} ${renderRefEndpoint(ref.right)}${suffix}`;
+function renderGroupedRef(ref: Ref): string {
+  return [
+    ...renderDocComment(ref.docComment, 4),
+    ...renderComments(ref.comments, 4),
+    `    ${renderRefBody(ref, false)}${inline(ref.headerComment)}`,
+    ...renderRefSettings(ref, 6),
+    ...renderComments(ref.trailingComments, 4),
+  ].join("\n");
+}
+
+function renderRefBody(ref: Ref, prefix: boolean): string {
+  const head = prefix
+    ? ref.name
+      ? `ref ${renderIdentifier(ref.name)}:`
+      : "ref"
+    : "";
+  const parts = [
+    head,
+    renderRefEndpoint(ref.left),
+    ref.operator,
+    renderRefEndpoint(ref.right),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const attribute = ref.attributes?.[0];
+  const settings = attribute?.params ?? [];
+
+  if (settings.length === 0) return parts;
+
+  if (ref.multiline) return `${parts}:`;
+
+  const rendered = settings.map((param, index) =>
+    renderAttributeParam("ref", param, attribute?.paramKinds?.[index], 2)
+  );
+  return `${parts} [${rendered.join(", ")}]`;
+}
+
+function renderRefSettings(ref: Ref, indent: number): string[] {
+  if (!ref.multiline) return [];
+
+  const attribute = ref.attributes?.[0];
+  return (attribute?.params ?? []).map(
+    (param, index) =>
+      `${indentation(indent)}${renderAttributeParam(
+        "ref",
+        param,
+        attribute?.paramKinds?.[index],
+        indent
+      )}`
+  );
 }
 
 function renderRefEndpoint(endpoint: Ref["left"]): string {

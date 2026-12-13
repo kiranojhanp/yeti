@@ -93,6 +93,11 @@ export const RefKeyword = createToken({
   pattern: /ref/,
   longer_alt: Identifier,
 });
+export const RefsKeyword = createToken({
+  name: "RefsKeyword",
+  pattern: /refs/,
+  longer_alt: Identifier,
+});
 export const True = createToken({
   name: "True",
   pattern: /true/,
@@ -193,6 +198,7 @@ export const allTokens = [
   TypeKeyword,
   ViewKeyword,
   SqlKeyword,
+  RefsKeyword,
   RefKeyword,
   True,
   False,
@@ -261,6 +267,7 @@ export class YetiCstParser extends CstParser {
         { ALT: () => this.SUBRULE(this.parsedPartial) },
         { ALT: () => this.SUBRULE(this.parsedType) },
         { ALT: () => this.SUBRULE(this.parsedView) },
+        { ALT: () => this.SUBRULE(this.parsedRefsBlock) },
         { ALT: () => this.SUBRULE(this.parsedRef) },
       ]);
     });
@@ -413,6 +420,22 @@ export class YetiCstParser extends CstParser {
       });
       this.CONSUME(RBracket);
     });
+    this.OPTION2(() => {
+      this.CONSUME(Colon);
+      this.MANY(() => this.SUBRULE(this.parsedRefSetting));
+    });
+  });
+
+  public parsedRefsBlock = this.RULE("parsedRefsBlock", () => {
+    this.CONSUME(RefsKeyword);
+    this.CONSUME(Colon);
+    this.MANY(() => this.SUBRULE(this.parsedRefLine));
+  });
+
+  public parsedRefSetting = this.RULE("parsedRefSetting", () => {
+    this.CONSUME(Identifier);
+    this.CONSUME(Colon);
+    this.SUBRULE(this.parsedParam);
   });
 
   public parsedRefEndpoint = this.RULE("parsedRefEndpoint", () => {
@@ -708,6 +731,19 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedNamespace(ctx: any): Namespace {
+    const refs = [
+      ...(ctx.parsedRef?.map((node: CstNode) => {
+        const ref = this.visit(node);
+        ref.loc = toLocation(node.location);
+        return ref;
+      }) ?? []),
+      ...((ctx.parsedRefsBlock ?? []) as CstNode[]).flatMap((node) =>
+        this.visit(node)
+      ),
+    ].sort(
+      (a: Ref, b: Ref) => (a.loc?.startLine ?? 0) - (b.loc?.startLine ?? 0)
+    );
+
     return {
       name: tokenText(ctx.Identifier?.[0]),
       entities:
@@ -740,13 +776,17 @@ class YetiAstVisitor extends BaseYetiVisitor {
           view.loc = toLocation(node.location);
           return view;
         }) || [],
-      refs:
-        ctx.parsedRef?.map((node: CstNode) => {
-          const ref = this.visit(node);
-          ref.loc = toLocation(node.location);
-          return ref;
-        }) || [],
+      refs,
     };
+  }
+
+  parsedRefsBlock(ctx: any): Ref[] {
+    return (ctx.parsedRefLine ?? []).map((node: CstNode) => {
+      const ref = this.visit(node) as Ref;
+      ref.loc = toLocation(node.location);
+      ref.grouped = true;
+      return ref;
+    });
   }
 
   parsedEntity(ctx: any): Entity {
@@ -947,14 +987,49 @@ class YetiAstVisitor extends BaseYetiVisitor {
       ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
     const paramKinds =
       ctx.parsedParam?.map((node: CstNode) => this.paramKind(node)) || [];
+    const settings = (ctx.parsedRefSetting ?? []).map(
+      (node: CstNode) =>
+        this.visit(node) as { param: string; kind: AttributeParamKind }
+    );
 
     return {
       operator,
       left,
       right,
+      multiline: settings.length > 0,
       attributes:
-        params.length > 0 ? [{ name: "ref", params, paramKinds }] : undefined,
+        params.length + settings.length > 0
+          ? [
+              {
+                name: "ref",
+                params: [
+                  ...params,
+                  ...settings.map(
+                    (setting: { param: string; kind: AttributeParamKind }) =>
+                      setting.param
+                  ),
+                ],
+                paramKinds: [
+                  ...paramKinds,
+                  ...settings.map(
+                    (setting: { param: string; kind: AttributeParamKind }) =>
+                      setting.kind
+                  ),
+                ],
+              },
+            ]
+          : undefined,
     };
+  }
+
+  parsedRefSetting(ctx: any): {
+    param: string;
+    kind: AttributeParamKind;
+  } {
+    const key = tokenText(ctx.Identifier?.[0]);
+    const value = this.visit(ctx.parsedParam?.[0]);
+
+    return { param: `${key}: ${value}`, kind: "keyValue" };
   }
 
   parsedRefEndpoint(ctx: any): RefEndpoint {
