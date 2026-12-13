@@ -3,7 +3,6 @@ import Script from "next/script";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import localFont from "next/font/local";
-import { Host_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const spaceGrotesk = localFont({
@@ -15,16 +14,16 @@ const spaceGrotesk = localFont({
 
 // the landing's faces: self-hosted, with a metric-adjusted fallback so the
 // swap from the fallback to the real face cannot reflow the hero
-const hostGrotesk = Host_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const hostGrotesk = localFont({
+  src: "./fonts/host-grotesk-latin.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-host-grotesk",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "400 500",
   display: "swap",
   variable: "--font-jetbrains-mono",
 });
