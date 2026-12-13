@@ -1,8 +1,10 @@
 import { defineConfig } from "bumpp";
 
 export default defineConfig({
-  // Bump the root and every workspace package to the same version.
-  recursive: true,
+  // Bump the root and every library package to the same version. The web app is
+  // private and tracks its own version line, so leaving it out stops the
+  // release from moving it backwards (0.1.0 -> 0.0.5).
+  files: ["package.json", "packages/**/package.json"],
   // Keep bun.lock in sync with the new workspace versions before committing.
   install: true,
   // Stage every file changed by the bump, including the regenerated bun.lock.
