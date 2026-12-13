@@ -27,6 +27,7 @@ suite("Yeti extension", () => {
       "yeti.regenerateSql",
       "yeti.saveGeneratedSql",
       "yeti.selectDialect",
+      "yeti.exportDiagram",
     ]) {
       assert.ok(commands.includes(command), `${command} should be registered`);
     }

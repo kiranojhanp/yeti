@@ -66,6 +66,7 @@ describe("webview bootstrap", () => {
 
     expect(mocks.mountDiagram).toHaveBeenCalledWith({
       container: document.body,
+      host: "vscode",
       postMessage: expect.any(Function),
     });
     expect(mocks.postMessage).toHaveBeenCalledWith({ type: "ready" });

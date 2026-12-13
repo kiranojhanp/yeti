@@ -27,6 +27,9 @@ diagram.setData({
   collapsed: [],
   colors: {},
   layout: "snowflake",
+  spacing: 80,
+  notation: "crows-foot",
+  symbols: "always",
   fontSize: 0,
 });
 ```
@@ -42,6 +45,47 @@ posts `{ type: "saveColors", colors }` when a user picks a color. Call
 `diagram.destroy()` when the container is removed; the package disconnects its
 observers and removes its global listeners.
 
+## Layout engine
+
+`@yeti-org/diagram/layout` is DOM-free. It is the same engine the webview uses,
+and the extension host calls it to export a standalone SVG.
+
+```ts
+import {
+  toLayoutSchema,
+  layout,
+  renderSvg,
+} from "@yeti-org/diagram/layout";
+
+const schema = toLayoutSchema(diagramData, {
+  collapsed: new Set(),
+  scale: 1,
+});
+
+const diagram = layout(schema, {
+  algorithm: "hierarchical", // or "radial", "force-directed"
+  orientation: "horizontal", // or "vertical"
+  spacing: 80,
+});
+
+const svg = renderSvg(diagram, {
+  notation: "crows-foot", // or "numeric"
+  symbols: "always", // or "auto", "hidden"
+});
+```
+
+- **Placement:** Sugiyama-style hierarchical layers (longest-path ranks,
+  barycenter ordering, isotonic relaxation), radial elliptical sectors, and a
+  deterministic force simulation.
+- **Routing:** orthogonal candidates with bend, shared-run and crossing
+  penalties, and an A* fallback on a sparse obstacle grid. Ports split when
+  several links share a field.
+- **Metrics:** proper edge crossings, overlapping card pairs, exact bounds and
+  intersection points for the crossing markers.
+- **Notation:** crow's-foot or numeric glyphs per endpoint cardinality.
+
+All functions are synchronous, deterministic for the same input, and run
+without a DOM.
+
 The package includes inline [Phosphor Icons](https://phosphoricons.com/)
-(MIT) and uses [Eclipse Layout Kernel](https://eclipse.dev/elk/) through
-`elkjs` (EPL-2.0 OR GPL-3.0-or-later).
+(MIT).

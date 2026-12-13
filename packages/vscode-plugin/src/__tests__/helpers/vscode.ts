@@ -104,6 +104,8 @@ export interface FakeWebviewPanel {
     onDidReceiveMessage(listener: (message: unknown) => void): FakeDisposable;
     postMessage(message: unknown): Promise<boolean>;
   };
+  visible: boolean;
+  onDidChangeViewState(listener: () => void): FakeDisposable;
   onDidDispose(listener: () => void): FakeDisposable;
   reveal: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
@@ -282,6 +284,7 @@ export const vscodeMock = {
     createWebviewPanel: vi.fn(() => {
       const messageListeners: ((message: unknown) => void)[] = [];
       const disposeListeners: (() => void)[] = [];
+      const viewStateListeners: (() => void)[] = [];
       const panel: FakeWebviewPanel = {
         webview: {
           html: "",
@@ -292,6 +295,11 @@ export const vscodeMock = {
             return new FakeDisposable();
           },
           postMessage: vi.fn(async () => true),
+        },
+        visible: true,
+        onDidChangeViewState: (listener) => {
+          viewStateListeners.push(listener);
+          return new FakeDisposable();
         },
         onDidDispose: (listener) => {
           disposeListeners.push(listener);
