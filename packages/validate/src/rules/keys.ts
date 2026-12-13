@@ -31,6 +31,7 @@ export function validateKeys(
       );
     }
 
+    /* v8 ignore next -- validate() always supplies the relation index @preserve */
     const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
 
     for (const entity of ns.entities) {

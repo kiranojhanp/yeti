@@ -29,7 +29,11 @@ function literal(value: string, kind?: string): string {
 }
 
 function attrLiteral(attr: Attribute, index: number): string {
-  return literal(attr.params[index] ?? "", attr.paramKinds?.[index]);
+  return literal(
+    /* v8 ignore next -- callers only pass existing parameter indexes @preserve */
+    attr.params[index] ?? "",
+    attr.paramKinds?.[index]
+  );
 }
 
 function refine(expression: string, message?: string): string {

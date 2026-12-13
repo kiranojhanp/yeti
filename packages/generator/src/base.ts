@@ -635,11 +635,15 @@ export abstract class BaseSQLGenerator {
       .filter(
         (attr) =>
           attr.name.toLowerCase() === "fk" &&
+          /* v8 ignore start -- params is required by the Attribute type, and validationChecks reads it before this filter runs */
           attr.params &&
+          /* v8 ignore stop */
           attr.params.length > 0
       )
       .map((attr) => {
+        /* v8 ignore start -- the filter above only keeps attributes with params */
         const params = attr.params ?? [];
+        /* v8 ignore stop */
         const reference = params.find((param) => param.trim().startsWith(">"));
 
         if (!reference) {

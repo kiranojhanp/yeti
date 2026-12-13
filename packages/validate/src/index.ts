@@ -45,6 +45,7 @@ export function validate(
     const namespace = expanded.ast.find(
       (candidate) => candidate.name === relationship.source.namespace
     );
+    /* v8 ignore else -- relationships always resolve to a namespace in the expanded AST @preserve */
     if (namespace) {
       relationIndex
         .get(namespace)
@@ -74,6 +75,7 @@ export function validate(
   const seen = new Set<string>();
 
   return diagnostics.filter((diagnostic) => {
+    /* v8 ignore next -- every diagnostic emitted above supplies a code @preserve */
     const key = `${diagnostic.code ?? ""}\u0000${
       diagnostic.loc?.startLine ?? 0
     }\u0000${diagnostic.loc?.startColumn ?? 0}\u0000${diagnostic.message}`;

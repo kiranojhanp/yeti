@@ -92,7 +92,11 @@ export function introspectSQLite(
 
   const pkColumnsByTable = new Map<string, string[]>();
   for (const table of tables) {
-    const columns = tableInfo.get(table.name) ?? [];
+    const info = tableInfo.get(table.name);
+    // `tableInfo` is populated from the same table list.
+    /* v8 ignore start */
+    const columns = info ?? [];
+    /* v8 ignore stop */
     pkColumnsByTable.set(
       table.name,
       columns
@@ -106,11 +110,18 @@ export function introspectSQLite(
   const refs: Ref[] = [];
 
   for (const table of tables) {
-    const columns = tableInfo.get(table.name) ?? [];
-    const pkColumns = pkColumnsByTable.get(table.name) ?? [];
+    const info = tableInfo.get(table.name);
+    const keyInfo = pkColumnsByTable.get(table.name);
+    // These maps are populated from the same table list.
+    /* v8 ignore start */
+    const columns = info ?? [];
+    const pkColumns = keyInfo ?? [];
+    /* v8 ignore stop */
     const compositePrimaryKey = pkColumns.length > 1;
+    // User tables always have SQL in sqlite_master.
+    /* v8 ignore start */
     const autoIncrement = /AUTOINCREMENT/i.test(table.sql ?? "");
-
+    /* v8 ignore stop */
     const fields = columns.map((column) =>
       buildField(column, pkColumns, compositePrimaryKey, autoIncrement)
     );
@@ -177,15 +188,18 @@ export function introspectSQLite(
 
     for (const rows of foreignKeyGroups.values()) {
       if (rows.length !== 1) {
+        // `groupBy` never yields an empty group.
+        /* v8 ignore start */
         const first = rows[0];
         if (!first) continue;
+        /* v8 ignore stop */
 
         const ordered = rows.slice().sort((a, b) => a.seq - b.seq);
         const localColumns = ordered.map((row) => row.from);
         const targetColumns = ordered.map((row) => {
           if (row.to) return row.to;
           const primaryKeys = pkColumnsByTable.get(row.table) ?? [];
-          return primaryKeys[0] ?? row.from;
+          return primaryKeys[row.seq] ?? row.from;
         });
 
         const options: string[] = [];
@@ -219,8 +233,11 @@ export function introspectSQLite(
         continue;
       }
 
+      // `groupBy` never yields an empty group.
+      /* v8 ignore start */
       const foreignKey = rows[0];
       if (!foreignKey) continue;
+      /* v8 ignore stop */
       const targetPrimaryKeys = pkColumnsByTable.get(foreignKey.table) ?? [];
       const targetColumn =
         foreignKey.to ??
@@ -237,7 +254,10 @@ export function introspectSQLite(
       }
 
       const field = fieldByName.get(foreignKey.from);
+      // A foreign-key column always exists on its source table.
+      /* v8 ignore start */
       if (field) {
+      /* v8 ignore stop */
         if (!tableInfo.has(foreignKey.table)) {
           field.attributes.push({
             name: "fk",

@@ -182,8 +182,10 @@ namespace app:
     created_at: timestamp
   type address:
     street: text!
+  type email = varchar(255)
   view active:
     sql('SELECT 1')
+    id: integer!
   ref SelfRef: users.id > users.id
   entity users:
     id: serial @pk
@@ -195,9 +197,88 @@ namespace app:
 
     expect(errors).toEqual([]);
     expect(namespace?.views?.[0]?.loc?.file).toBe(main);
+    expect(namespace?.views?.[0]?.fields[0]?.loc?.file).toBe(main);
     expect(namespace?.partials?.[0]?.loc?.file).toBe(main);
+    expect(namespace?.partials?.[0]?.fields[0]?.loc?.file).toBe(main);
     expect(namespace?.types?.[0]?.loc?.file).toBe(main);
+    const composite = namespace?.types?.[0];
+    expect(
+      composite?.kind === "composite"
+        ? composite.fields[0]?.loc?.file
+        : undefined
+    ).toBe(main);
+    expect(namespace?.types?.[1]?.loc?.file).toBe(main);
     expect(namespace?.refs?.[0]?.loc?.file).toBe(main);
     expect(namespace?.enums[0]?.valueLocs?.[0]?.file).toBe(main);
+  });
+
+  it("reports read failures for files that cannot be read", () => {
+    const dir = tempDir();
+    const main = join(dir, "main.yeti");
+    writeFileSync(main, `namespace app:\n  entity t:\n    id: serial @pk\n`);
+
+    const { ast, errors } = loadProject(main, {
+      readFile: () => {
+        throw new Error("disk on fire");
+      },
+    });
+
+    expect(ast).toEqual([]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        code: "PROJECT.READ_ERROR",
+        message: expect.stringContaining("disk on fire"),
+      }),
+    ]);
+  });
+
+  it("stringifies non-Error read failures", () => {
+    const dir = tempDir();
+    const main = join(dir, "main.yeti");
+    writeFileSync(main, `namespace app:\n  entity t:\n    id: serial @pk\n`);
+
+    const { errors } = loadProject(main, {
+      readFile: () => {
+        throw "disk unavailable";
+      },
+    });
+
+    expect(errors[0]?.code).toBe("PROJECT.READ_ERROR");
+    expect(errors[0]?.message).toContain("disk unavailable");
+  });
+
+  it("loads a repeated existing import once and reports each missing import", () => {
+    const dir = tempDir();
+    writeFileSync(
+      join(dir, "base.yeti"),
+      `namespace app:
+  entity users:
+    id: serial @pk
+`
+    );
+    const main = join(dir, "main.yeti");
+    writeFileSync(
+      main,
+      `use * from './base'
+use * from './base'
+use * from './missing'
+use * from './missing'
+namespace app:
+  entity posts:
+    id: serial @pk
+`
+    );
+
+    const { ast, errors } = loadProject(main);
+
+    expect(ast[0]?.entities.map((entity) => entity.name).sort()).toEqual([
+      "posts",
+      "users",
+    ]);
+    const missing = errors.filter(
+      (error) => error.code === "PROJECT.IMPORT_NOT_FOUND"
+    );
+    expect(missing).toHaveLength(2);
+    expect(missing.map((error) => error.loc?.startLine)).toEqual([3, 4]);
   });
 });

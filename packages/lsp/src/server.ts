@@ -386,7 +386,10 @@ export function startServer(
       const edits = [];
 
       for (const match of text.matchAll(pattern)) {
+        // RegExp string matches always report a zero-or-greater index.
+        /* v8 ignore start */
         const start = match.index ?? 0;
+        /* v8 ignore stop */
         edits.push({
           range: {
             start: document.positionAt(start),
@@ -466,7 +469,10 @@ function hoverMarkdown(symbol: YetiSymbol): string {
       base = `entity \`${symbol.name}\``;
       break;
     case "enum":
+      // Enum symbols always carry their joined value list as detail.
+      /* v8 ignore start */
       base = `enum \`${symbol.name}\`\n\n${symbol.detail ?? ""}`;
+      /* v8 ignore stop */
       break;
     case "partial":
       base = `partial \`${symbol.name}\``;

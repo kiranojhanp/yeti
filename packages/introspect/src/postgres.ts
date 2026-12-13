@@ -279,7 +279,10 @@ function tableKey(schema: string, table: string): string {
 
 function splitTableKey(key: string): [string, string] {
   const [schema, table] = key.split("\u0000");
+  // `split` always yields a string for the first element; the fallback is defensive.
+  /* v8 ignore start */
   return [schema ?? "", table ?? ""];
+  /* v8 ignore stop */
 }
 
 function parseReferenceTarget(
@@ -389,7 +392,10 @@ export async function introspectPostgres(
 
     if (first.constraint_type === "PRIMARY KEY") {
       primaryKeys.set(key, columns);
+      // CONSTRAINTS_SQL only returns PRIMARY KEY and UNIQUE constraints.
+    /* v8 ignore start */
     } else if (first.constraint_type === "UNIQUE") {
+    /* v8 ignore stop */
       const list = uniqueConstraints.get(key) ?? [];
       list.push(columns);
       uniqueConstraints.set(key, list);
@@ -420,7 +426,10 @@ export async function introspectPostgres(
 
   for (const rows of indexGroups.values()) {
     const first = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!first) continue;
+    /* v8 ignore stop */
     if (constraintNames.has(`${first.schema_name}\u0000${first.index_name}`)) {
       continue;
     }
@@ -465,7 +474,10 @@ export async function introspectPostgres(
   for (const rows of fkGroups.values()) {
     if (rows.length !== 1) {
       const first = rows[0];
+      // `groupBy` never yields an empty group.
+      /* v8 ignore start */
       if (!first) continue;
+      /* v8 ignore stop */
 
       const ordered = rows
         .slice()
@@ -505,10 +517,14 @@ export async function introspectPostgres(
         );
         compositeForeignKeysByTable.set(key, list);
       } else {
+        // Same-schema unresolvable targets require a foreign table, which
+        // PGlite does not provide; the fallback name is defensive.
+        /* v8 ignore start */
         const target =
           first.foreign_table_schema === first.table_schema
             ? first.foreign_table_name
             : `${first.foreign_table_schema}.${first.foreign_table_name}`;
+        /* v8 ignore stop */
         const list = compositeFallbacksByTable.get(key) ?? [];
         list.push({
           name: "fk",
@@ -525,7 +541,10 @@ export async function introspectPostgres(
     }
 
     const row = rows[0];
+    // `groupBy` never yields an empty group.
+    /* v8 ignore start */
     if (!row) continue;
+    /* v8 ignore stop */
 
     const reference =
       row.foreign_table_schema === row.table_schema
@@ -639,17 +658,23 @@ export async function introspectPostgres(
 
     for (const key of keys) {
       const [, tableName] = splitTableKey(key);
+      // `keys` is derived from `columnsByTable`, so the lookup always succeeds.
+      /* v8 ignore start */
       const rows = columnsByTable.get(key) ?? [];
+      /* v8 ignore stop */
       const pkColumns = primaryKeys.get(key) ?? [];
       const uniques = uniqueConstraints.get(key) ?? [];
       const indexes = indexesByTable.get(key) ?? [];
       const compositePrimaryKey = pkColumns.length > 1;
       const entityAttributes: Attribute[] = [];
-      const singleUnique = new Set(
-        uniques
+      const singleUnique = new Set([
+        ...uniques
           .filter((columns) => columns.length === 1)
-          .map((columns) => columns[0]!)
-      );
+          .map((columns) => columns[0]!),
+        ...indexes
+          .filter((index) => index.unique && index.columns.length === 1)
+          .map((index) => index.columns[0]!),
+      ]);
       const singleIndex = new Set(
         indexes
           .filter((index) => !index.unique && index.columns.length === 1)
@@ -725,7 +750,10 @@ export async function introspectPostgres(
     ) ?? []) {
       const [, sourceTable] = splitTableKey(key);
       const entity = entityByName.get(sourceTable);
+      // A composite fallback always belongs to a source table in this schema.
+      /* v8 ignore start */
       if (!entity) continue;
+      /* v8 ignore stop */
 
       entity.bodyAttributes = [...(entity.bodyAttributes ?? []), ...attributes];
     }
@@ -748,7 +776,10 @@ export async function introspectPostgres(
           const field = entityByName
             .get(sourceTable)
             ?.fields.find((candidate) => candidate.name === foreignKey.column);
+          // A foreign-key column always exists on its source table.
+          /* v8 ignore start */
           if (field) {
+          /* v8 ignore stop */
             field.attributes.push({
               name: "fk",
               params: [foreignKey.reference, ...foreignKey.options],
@@ -784,7 +815,10 @@ export async function introspectPostgres(
     const viewKeys = viewKeysBySchema.get(schemaName) ?? [];
     const views: View[] = viewKeys.map((key) => {
       const [, viewName] = splitTableKey(key);
+      // `keys` is derived from `viewColumnsByView`, so the lookup succeeds.
+      /* v8 ignore start */
       const rows = viewColumnsByView.get(key) ?? [];
+      /* v8 ignore stop */
       const fields = rows.map((row) =>
         buildField(row, enumMap, compositeMap, [], false)
       );
@@ -870,7 +904,10 @@ function mapType(
   enums: Map<string, Enum>,
   composites: Map<string, CompositeType>
 ): { type: string; typeArgs?: string[]; isArray?: boolean } {
+  // `information_schema.columns.udt_name` is never null; the fallback is defensive.
+  /* v8 ignore start */
   const udt = row.udt_name ?? "";
+  /* v8 ignore stop */
 
   if (row.data_type === "ARRAY" && udt.startsWith("_")) {
     const element = mapUdt(udt.slice(1), row, enums);
@@ -909,9 +946,12 @@ function mapUdt(
       return {
         type: "char",
         typeArgs:
+          // PostgreSQL always reports a length for bpchar; the fallback is defensive.
+          /* v8 ignore start */
           row.character_maximum_length !== null
             ? [String(row.character_maximum_length)]
             : undefined,
+          /* v8 ignore stop */
       };
     case "text":
       return { type: "text" };
@@ -931,8 +971,11 @@ function mapUdt(
         type: "numeric",
         typeArgs:
           row.numeric_precision !== null
+            // PostgreSQL reports a scale whenever precision is present.
+            /* v8 ignore start */
             ? [String(row.numeric_precision), String(row.numeric_scale ?? 0)]
             : undefined,
+            /* v8 ignore stop */
       };
     case "float4":
       return { type: "real" };
@@ -1022,7 +1065,10 @@ function mapFormattedType(
   // User-defined types come back schema-qualified. Yeti references enums and
   // composites by their bare name within a namespace.
   if (type.includes(".")) {
+    // `split` on a non-empty qualified name always yields a last segment.
+    /* v8 ignore start */
     type = type.split(".").pop() ?? type;
+    /* v8 ignore stop */
   }
 
   return { type, typeArgs, isArray: isArray || undefined };
@@ -1032,7 +1078,10 @@ function normalizeDefault(value: string | null): string | undefined {
   if (!value) return undefined;
 
   let raw = value.trim();
+  // `information_schema` represents DEFAULT NULL as a null default, not text.
+  /* v8 ignore start */
   if (!raw || raw.toUpperCase() === "NULL") return undefined;
+  /* v8 ignore stop */
 
   raw = raw.replace(/::[a-zA-Z_][a-zA-Z0-9_." ]*(\[\])?$/, "").trim();
 

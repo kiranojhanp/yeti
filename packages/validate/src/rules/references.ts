@@ -35,6 +35,7 @@ function resolveEntityTarget(
   }
 
   const current = namespaces.get(currentNamespace);
+  /* v8 ignore next -- currentNamespace comes from the AST, so the lookup always succeeds @preserve */
   const local = current ? entityIndex.get(current.name)?.get(table) : undefined;
   if (current && local) return { ok: true, namespace: current, entity: local };
 
@@ -83,6 +84,7 @@ export function validateReferences(
   }
 
   for (const ns of ast) {
+    /* v8 ignore next -- validate() always supplies the relation index @preserve */
     const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
 
     for (const entity of ns.entities) {

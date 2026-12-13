@@ -372,7 +372,9 @@ function crossFieldExpression(
   const name = normalize(attr.name);
   const target = attr.params[0];
   const left = columns.get(field.name);
+  /* v8 ignore start -- the columns map is built from the same fields, so every field has an entry */
   if (!left) return undefined;
+  /* v8 ignore stop */
 
   if (name === "exactlyoneof" || name === "atleastoneof") {
     const names = attr.params;

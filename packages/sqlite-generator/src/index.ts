@@ -50,7 +50,10 @@ export class SQLiteGenerator extends BaseSQLGenerator {
       );
       if (!fkAttr) continue;
 
+      // The filter above requires params to exist, so the fallback is defensive.
+      /* v8 ignore start */
       const params = fkAttr.params ?? [];
+      /* v8 ignore stop */
       const reference = params.find((param) => param.trim().startsWith(">"));
       if (!reference) {
         throw new Error(

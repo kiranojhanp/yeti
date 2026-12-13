@@ -56,6 +56,7 @@ export function validateRelations(
       namespace.entities.map((entity) => [entity.name, entity])
     );
     const relations =
+      /* v8 ignore next -- validate() always supplies the relation index @preserve */
       relationIndex?.get(namespace) ?? analyzeRelations(namespace);
     const fieldsByEntity = new Map<string, Map<string, Field>>();
     const relationFieldsByEntity = new Map<
@@ -313,6 +314,7 @@ function hasPairedRelation(
   relationFieldsByEntity: Map<string, Array<[Field, RelationInfo]>>
 ): boolean {
   const candidates = relationFieldsByEntity.get(target.name);
+  /* v8 ignore next -- the target entity is already present in the namespace map @preserve */
   if (!candidates) return false;
 
   for (const [, paired] of candidates) {

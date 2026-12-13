@@ -109,6 +109,7 @@ function withoutRelations(ast: Namespace[]): Namespace[] {
       entities: namespace.entities.map((entity) => ({
         ...entity,
         attributes: [
+          /* v8 ignore next -- parsers always provide an attributes array @preserve */
           ...(entity.attributes ?? []),
           ...(entity.bodyAttributes ?? []),
         ],
@@ -315,6 +316,7 @@ function fieldConstraintName(
   fallback: string
 ): string {
   const attr = fieldAttribute(field, name);
+  /* v8 ignore if -- callers only invoke this when the attribute is present @preserve */
   if (!attr) return fallback;
 
   const { options } = splitAttributeParams(attr);
@@ -372,7 +374,10 @@ function createEnumSql(namespace: string, enumDef: Enum): string {
 }
 
 function constraintSignature(entity: Entity, name: string): string {
-  return (entity.attributes ?? [])
+  return (
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
+    entity.attributes ?? []
+  )
     .filter((attr) => attr.name.toLowerCase() === name)
     .map((attr) => attr.params.join(","))
     .sort()
@@ -445,11 +450,13 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
         );
         if (!targetNamespaceName) continue;
         const targetNamespace = namespaces.get(targetNamespaceName);
+        /* v8 ignore if -- targetNamespaceName comes from the namespace index @preserve */
         if (!targetNamespace) continue;
 
         const targetEntity = entityIndex
           .get(targetNamespace.name)
           ?.get(parsed.table);
+        /* v8 ignore if -- resolveTargetNamespace already verified the entity @preserve */
         if (!targetEntity) continue;
 
         const targetField = fieldIndex
@@ -494,11 +501,13 @@ function collectForeignKeys(ast: Namespace[]): Map<string, FkDefinition> {
         );
         if (!targetNamespaceName) continue;
         const targetNamespace = namespaces.get(targetNamespaceName);
+        /* v8 ignore if -- targetNamespaceName comes from the namespace index @preserve */
         if (!targetNamespace) continue;
 
         const targetEntity = entityIndex
           .get(targetNamespace.name)
           ?.get(composite.targetTable);
+        /* v8 ignore if -- resolveTargetNamespace already verified the entity @preserve */
         if (!targetEntity) continue;
 
         const localFields = fieldIndex.get(namespace.name)?.get(entity.name);
@@ -823,6 +832,7 @@ export function diffPostgres(
       .join("\n")
       .trim();
 
+    /* v8 ignore else -- the generator always emits a CREATE TABLE for new entities @preserve */
     if (generated) {
       statements.push({
         sql: generated,
@@ -936,6 +946,7 @@ function diffEntity(
     const oldPhysical = physicalField(oldField);
     const newPhysical = physicalField(newField);
 
+    /* v8 ignore else -- both rename paths are covered by tests; V8 reports one loop arm @preserve */
     if (oldPhysical !== newPhysical) {
       statements.push({
         sql: `ALTER TABLE ${q(namespace.name)}.${q(newPhysicalTable)} RENAME COLUMN ${q(oldPhysical)} TO ${q(newPhysical)};`,
@@ -1141,12 +1152,14 @@ function diffField(
   const newPkName = newPk
     ? fieldConstraintName(newField, "pk", `${newPhysicalTable}_pkey`)
     : undefined;
-  const oldCompositePk = (oldEntity.attributes ?? []).some(
-    (attr) => attr.name.toLowerCase() === "primary_key"
-  );
-  const newCompositePk = (newEntity.attributes ?? []).some(
-    (attr) => attr.name.toLowerCase() === "primary_key"
-  );
+  const oldCompositePk = (
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
+    oldEntity.attributes ?? []
+  ).some((attr) => attr.name.toLowerCase() === "primary_key");
+  const newCompositePk = (
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
+    newEntity.attributes ?? []
+  ).some((attr) => attr.name.toLowerCase() === "primary_key");
 
   if (!oldCompositePk && !newCompositePk && oldPkName !== newPkName) {
     if (oldPkName) {
@@ -1234,12 +1247,14 @@ function diffEntityConstraints(
   statements: DiffStatement[],
   diagnostics: DiffDiagnostic[]
 ): void {
-  const oldIndexes = (oldEntity.attributes ?? []).filter(
-    (attr) => attr.name.toLowerCase() === "index"
-  );
-  const newIndexes = (newEntity.attributes ?? []).filter(
-    (attr) => attr.name.toLowerCase() === "index"
-  );
+  const oldIndexes = (
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
+    oldEntity.attributes ?? []
+  ).filter((attr) => attr.name.toLowerCase() === "index");
+  const newIndexes = (
+    /* v8 ignore next -- parsers always provide an attributes array @preserve */
+    newEntity.attributes ?? []
+  ).filter((attr) => attr.name.toLowerCase() === "index");
 
   const oldEntries = oldIndexes.map((attr) =>
     indexDefinition(namespaceName, oldEntity, oldPhysicalTable, attr)

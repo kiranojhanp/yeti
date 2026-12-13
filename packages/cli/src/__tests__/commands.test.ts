@@ -1,0 +1,636 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runGenerate } from "../commands/generate";
+import { runValidate } from "../commands/validate";
+import { runParse } from "../commands/parse";
+import { runTypes } from "../commands/types";
+import { runFormat } from "../commands/format";
+import { runDiff } from "../commands/diff";
+import { EXIT } from "../errors";
+import { formatSource } from "@yeti-org/format";
+
+vi.mock("../io", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../io")>();
+  return { ...actual, parseSchemaFile: vi.fn(actual.parseSchemaFile) };
+});
+
+import { parseSchemaFile } from "../io";
+
+function tempDir() {
+  return mkdtempSync(join(tmpdir(), "yeti-command-"));
+}
+
+const valid = `namespace app:
+  entity users:
+    id: serial @pk
+`;
+
+const warningOnly = `namespace app:
+  entity users:
+    name: varchar
+`;
+
+const duplicate = `namespace app:
+  entity users:
+    id: serial @pk
+  entity users:
+    id: serial @pk
+`;
+
+function writeSchema(source = valid) {
+  const file = join(tempDir(), "schema.yeti");
+  writeFileSync(file, source);
+  return file;
+}
+
+const stdout: string[] = [];
+const stderr: string[] = [];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  stdout.length = 0;
+  stderr.length = 0;
+});
+
+function capture() {
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+    stdout.push(String(chunk));
+    return true;
+  });
+  vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+    stderr.push(String(chunk));
+    return true;
+  });
+}
+
+describe("runGenerate", () => {
+  it("rejects unsupported dialects", async () => {
+    capture();
+    expect(await runGenerate(writeSchema(), { dialect: "oracle" })).toBe(
+      EXIT.USAGE
+    );
+    expect(stderr.join("")).toContain('Unsupported dialect "oracle"');
+  });
+
+  it("reports missing files as findings", async () => {
+    capture();
+    expect(await runGenerate(join(tempDir(), "missing.yeti"))).toBe(
+      EXIT.FINDINGS
+    );
+    expect(stderr.join("")).toContain("PROJECT.IMPORT_NOT_FOUND");
+  });
+
+  it("surfaces unexpected read failures", async () => {
+    capture();
+    vi.mocked(parseSchemaFile).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    expect(await runGenerate(join(tempDir(), "missing.yeti"))).toBe(
+      EXIT.USAGE
+    );
+    expect(stderr.join("")).toContain("Failed to read");
+    expect(stderr.join("")).toContain("boom");
+  });
+
+  it("reports plugin loading failures", async () => {
+    capture();
+    expect(
+      await runGenerate(writeSchema(), { plugins: ["./missing-plugin.mjs"] })
+    ).toBe(EXIT.INTERNAL);
+    expect(stderr.join("")).toContain("Plugin error:");
+  });
+
+  it("stringifies non-Error AST transform failures", async () => {
+    const dir = tempDir();
+    const plugin = join(dir, "transform.mjs");
+    writeFileSync(
+      plugin,
+      `export default { name: "boom", transformAst() { throw "transform-boom"; } };`
+    );
+
+    capture();
+    expect(await runGenerate(writeSchema(), { plugins: [plugin] })).toBe(
+      EXIT.INTERNAL
+    );
+    expect(stderr.join("")).toContain("Plugin error: transform-boom");
+  });
+
+  it("reports generate-hook failures", async () => {
+    const dir = tempDir();
+    const errorPlugin = join(dir, "error.mjs");
+    writeFileSync(
+      errorPlugin,
+      `export default { name: "boom", generate() { throw new Error("boom"); } };`
+    );
+    const stringPlugin = join(dir, "string.mjs");
+    writeFileSync(
+      stringPlugin,
+      `export default { name: "boom", generate() { throw "string-boom"; } };`
+    );
+
+    capture();
+    expect(await runGenerate(writeSchema(), { plugins: [errorPlugin] })).toBe(
+      EXIT.INTERNAL
+    );
+    expect(stderr.join("")).toContain("Plugin error: boom");
+
+    stderr.length = 0;
+    expect(await runGenerate(writeSchema(), { plugins: [stringPlugin] })).toBe(
+      EXIT.INTERNAL
+    );
+    expect(stderr.join("")).toContain("Plugin error: string-boom");
+  });
+
+  it("blocks generation on validation errors", async () => {
+    capture();
+    expect(await runGenerate(writeSchema(duplicate))).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+
+  it("emits validation errors as JSON", async () => {
+    capture();
+    expect(
+      await runGenerate(writeSchema(duplicate), { json: true })
+    ).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join("")).ok).toBe(false);
+  });
+
+  it("writes generated SQL with a header and warnings", async () => {
+    capture();
+    const out = join(tempDir(), "schema.sql");
+    const file = writeSchema(warningOnly);
+
+    expect(
+      await runGenerate(file, { header: true, outFile: out })
+    ).toBe(EXIT.OK);
+    const sql = readFileSync(out, "utf8");
+    expect(sql).toContain("-- Generated by Yeti");
+    expect(sql).toContain(`-- Source: ${file}`);
+    expect(sql).toContain("-- Dialect: postgres");
+    expect(stderr.join("")).toContain("VALIDATE.MISSING_PRIMARY_KEY");
+  });
+
+  it("emits SQL as JSON", async () => {
+    capture();
+    const result = await runGenerate(writeSchema(), { json: true });
+    const payload = JSON.parse(stdout.join(""));
+
+    expect(result).toBe(EXIT.OK);
+    expect(payload).toMatchObject({ ok: true, dialect: "postgres" });
+    expect(payload.sql).toContain('CREATE TABLE "app"."users"');
+  });
+});
+
+describe("runValidate", () => {
+  it("reports missing files as findings", async () => {
+    capture();
+    expect(await runValidate(join(tempDir(), "missing.yeti"))).toBe(
+      EXIT.FINDINGS
+    );
+    expect(stderr.join("")).toContain("PROJECT.IMPORT_NOT_FOUND");
+  });
+
+  it("surfaces unexpected read failures", async () => {
+    capture();
+    vi.mocked(parseSchemaFile).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    expect(await runValidate(join(tempDir(), "missing.yeti"))).toBe(
+      EXIT.USAGE
+    );
+    expect(stderr.join("")).toContain("boom");
+  });
+
+  it("reports plugin loading failures", async () => {
+    capture();
+    expect(
+      await runValidate(writeSchema(), { plugins: ["./missing.mjs"] })
+    ).toBe(EXIT.INTERNAL);
+    expect(stderr.join("")).toContain("Plugin error:");
+  });
+
+  it("stringifies non-Error plugin failures", async () => {
+    const dir = tempDir();
+    const plugin = join(dir, "throw.mjs");
+    writeFileSync(plugin, `throw "string-plugin-error";`);
+
+    capture();
+    expect(await runValidate(writeSchema(), { plugins: [plugin] })).toBe(
+      EXIT.INTERNAL
+    );
+    expect(stderr.join("")).toContain("Plugin error: string-plugin-error");
+  });
+
+  it("prints OK for clean schemas", async () => {
+    capture();
+    expect(await runValidate(writeSchema())).toBe(EXIT.OK);
+    expect(stdout.join("")).toContain(": OK");
+  });
+
+  it("reports findings as text and JSON", async () => {
+    capture();
+    const file = writeSchema(duplicate);
+    expect(await runValidate(file)).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("VALIDATE.DUPLICATE_ENTITY");
+
+    stderr.length = 0;
+    capture();
+    expect(await runValidate(file, { json: true })).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join("")).ok).toBe(false);
+  });
+});
+
+describe("runParse", () => {
+  it("reports missing files as findings", () => {
+    capture();
+    expect(runParse(join(tempDir(), "missing.yeti"))).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("PROJECT.IMPORT_NOT_FOUND");
+  });
+
+  it("surfaces unexpected read failures", () => {
+    capture();
+    vi.mocked(parseSchemaFile).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    expect(runParse(join(tempDir(), "missing.yeti"))).toBe(EXIT.USAGE);
+    expect(stderr.join("")).toContain("boom");
+  });
+
+  it("reports parse errors as text and JSON", () => {
+    capture();
+    const file = writeSchema("namespace app:\n  entity t:\n    x: ;;;");
+    expect(runParse(file)).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("PARSE.");
+
+    stderr.length = 0;
+    capture();
+    expect(runParse(file, { json: true })).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join("")).ok).toBe(false);
+  });
+
+  it("prints a successful AST", () => {
+    capture();
+    expect(runParse(writeSchema())).toBe(EXIT.OK);
+    expect(JSON.parse(stdout.join(""))[0].name).toBe("app");
+  });
+});
+
+describe("runTypes", () => {
+  it("reports missing files as findings", async () => {
+    capture();
+    expect(await runTypes(join(tempDir(), "missing.yeti"))).toBe(
+      EXIT.FINDINGS
+    );
+    expect(stderr.join("")).toContain("PROJECT.IMPORT_NOT_FOUND");
+  });
+
+  it("surfaces unexpected read failures", async () => {
+    capture();
+    vi.mocked(parseSchemaFile).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    expect(await runTypes(join(tempDir(), "missing.yeti"))).toBe(
+      EXIT.USAGE
+    );
+    expect(stderr.join("")).toContain("boom");
+  });
+
+  it("reports plugin loading failures", async () => {
+    capture();
+    expect(
+      await runTypes(writeSchema(), { plugins: ["./missing.mjs"] })
+    ).toBe(EXIT.INTERNAL);
+    expect(stderr.join("")).toContain("Plugin error:");
+  });
+
+  it("stringifies non-Error plugin failures", async () => {
+    const dir = tempDir();
+    const plugin = join(dir, "throw.mjs");
+    writeFileSync(plugin, `throw "types-plugin-error";`);
+
+    capture();
+    expect(await runTypes(writeSchema(), { plugins: [plugin] })).toBe(
+      EXIT.INTERNAL
+    );
+    expect(stderr.join("")).toContain("Plugin error: types-plugin-error");
+  });
+
+  it("reports validation findings", async () => {
+    capture();
+    const file = writeSchema(duplicate);
+    expect(await runTypes(file)).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("VALIDATE.DUPLICATE_ENTITY");
+
+    capture();
+    expect(await runTypes(file, { json: true })).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join("")).ok).toBe(false);
+  });
+
+  it("writes TypeScript and Zod output", async () => {
+    capture();
+    const file = writeSchema();
+    const out = join(tempDir(), "types.ts");
+    expect(
+      await runTypes(file, {
+        namespacePrefix: true,
+        header: false,
+        outFile: out,
+      })
+    ).toBe(EXIT.OK);
+    const code = readFileSync(out, "utf8");
+    expect(code).toContain("export interface AppUsers");
+    expect(code).not.toContain("Generated by Yeti");
+
+    stdout.length = 0;
+    capture();
+    expect(await runTypes(file, { zod: true, json: true })).toBe(EXIT.OK);
+    const payload = JSON.parse(stdout.join(""));
+    expect(payload.code).toContain("z.object");
+  });
+
+  it("prints warnings for successful generation", async () => {
+    capture();
+    expect(await runTypes(writeSchema(warningOnly))).toBe(EXIT.OK);
+    expect(stdout.join("")).toContain("export interface Users");
+    expect(stderr.join("")).toContain("VALIDATE.MISSING_PRIMARY_KEY");
+  });
+});
+
+describe("runFormat", () => {
+  const unformatted = `namespace app:
+  entity users:
+    id:serial @pk
+`;
+
+  it("reports unreadable files", () => {
+    capture();
+    expect(runFormat(join(tempDir(), "missing.yeti"))).toBe(EXIT.USAGE);
+    expect(stderr.join("")).toContain("Failed to read");
+  });
+
+  it("reports parse errors as text and JSON", () => {
+    capture();
+    const file = writeSchema("namespace app:\n  entity");
+    expect(runFormat(file)).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("PARSE.");
+
+    capture();
+    expect(runFormat(file, { json: true })).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join("")).ok).toBe(false);
+  });
+
+  it("checks formatting in text and JSON modes", () => {
+    capture();
+    const file = writeSchema(unformatted);
+    expect(runFormat(file, { check: true })).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("is not formatted");
+
+    capture();
+    expect(runFormat(file, { check: true, json: true })).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join(""))).toMatchObject({
+      ok: false,
+      formatted: false,
+    });
+
+    const formattedFile = writeSchema(formatSource(valid).code);
+    capture();
+    expect(runFormat(formattedFile, { check: true })).toBe(EXIT.OK);
+    expect(stdout.join("")).toContain(": OK");
+
+    stdout.length = 0;
+    capture();
+    expect(runFormat(formattedFile, { check: true, json: true })).toBe(
+      EXIT.OK
+    );
+    expect(JSON.parse(stdout.join("")).formatted).toBe(true);
+  });
+
+  it("writes formatted output in place", () => {
+    capture();
+    const file = writeSchema(unformatted);
+    expect(runFormat(file, { write: true })).toBe(EXIT.OK);
+    expect(readFileSync(file, "utf8")).toContain("id: serial @pk");
+  });
+
+  it("emits formatted source as JSON", () => {
+    capture();
+    const file = writeSchema(unformatted);
+    expect(runFormat(file, { json: true })).toBe(EXIT.OK);
+    expect(JSON.parse(stdout.join(""))).toMatchObject({
+      ok: true,
+      changed: true,
+    });
+
+    const formatted = writeSchema(formatSource(valid).code);
+    stdout.length = 0;
+    capture();
+    expect(runFormat(formatted, { json: true })).toBe(EXIT.OK);
+    expect(JSON.parse(stdout.join("")).changed).toBe(false);
+  });
+
+  it("writes formatted source to an out-file", () => {
+    capture();
+    const out = join(tempDir(), "formatted.yeti");
+    expect(runFormat(writeSchema(unformatted), { outFile: out })).toBe(
+      EXIT.OK
+    );
+    expect(readFileSync(out, "utf8")).toContain("id: serial @pk");
+  });
+});
+
+describe("runDiff", () => {
+  const oldSchema = `namespace app:
+  entity users:
+    id: serial @pk
+`;
+  const newSchema = `namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar
+`;
+  const destructive = `namespace app:
+  entity users:
+    id: serial @pk
+`;
+
+  it("rejects unsupported dialects", async () => {
+    capture();
+    expect(
+      await runDiff(writeSchema(), writeSchema(), { dialect: "mysql" })
+    ).toBe(EXIT.USAGE);
+    expect(stderr.join("")).toContain("only supported");
+  });
+
+  it("reports missing files as findings", async () => {
+    capture();
+    expect(
+      await runDiff(join(tempDir(), "missing.yeti"), writeSchema())
+    ).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("PROJECT.IMPORT_NOT_FOUND");
+  });
+
+  it("surfaces unexpected read failures", async () => {
+    capture();
+    vi.mocked(parseSchemaFile).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    expect(
+      await runDiff(join(tempDir(), "missing.yeti"), writeSchema())
+    ).toBe(EXIT.USAGE);
+    expect(stderr.join("")).toContain("boom");
+  });
+
+  it("reports validation errors as text and JSON", async () => {
+    capture();
+    const bad = writeSchema(duplicate);
+    expect(await runDiff(bad, writeSchema())).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("VALIDATE.DUPLICATE_ENTITY");
+
+    capture();
+    expect(await runDiff(bad, writeSchema(), { json: true })).toBe(
+      EXIT.FINDINGS
+    );
+    expect(JSON.parse(stdout.join("")).ok).toBe(false);
+  });
+
+  it("refuses destructive changes by default", async () => {
+    capture();
+    const result = await runDiff(writeSchema(oldSchema), writeSchema(""));
+    expect(result).toBe(EXIT.FINDINGS);
+    expect(stderr.join("")).toContain("Refusing destructive changes");
+    expect(stderr.join("")).toContain("Drop namespace");
+  });
+
+  it("emits destructive changes as JSON", async () => {
+    capture();
+    const result = await runDiff(writeSchema(oldSchema), writeSchema(""), {
+      json: true,
+    });
+    expect(result).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join(""))).toMatchObject({
+      ok: false,
+      destructive: true,
+    });
+  });
+
+  it("allows destructive changes and wraps transactions", async () => {
+    capture();
+    const result = await runDiff(
+      writeSchema(destructive),
+      writeSchema(""),
+      { allowDestructive: true, transaction: true }
+    );
+    expect(result).toBe(EXIT.OK);
+    expect(stdout.join("")).toContain("BEGIN;");
+    expect(stdout.join("")).toContain("DROP SCHEMA");
+  });
+
+  it("emits additive statements and JSON summaries", async () => {
+    capture();
+    expect(await runDiff(writeSchema(oldSchema), writeSchema(newSchema))).toBe(
+      EXIT.OK
+    );
+    expect(stdout.join("")).toContain('ADD COLUMN "email"');
+
+    stdout.length = 0;
+    capture();
+    expect(
+      await runDiff(writeSchema(oldSchema), writeSchema(newSchema), {
+        json: true,
+      })
+    ).toBe(EXIT.OK);
+    expect(JSON.parse(stdout.join("")).ok).toBe(true);
+  });
+
+  it("reports validation errors from the new file", async () => {
+    capture();
+    expect(await runDiff(writeSchema(), writeSchema(duplicate))).toBe(
+      EXIT.FINDINGS
+    );
+    expect(stderr.join("")).toContain("VALIDATE.DUPLICATE_ENTITY");
+  });
+
+  it("reports diff errors as text and JSON", async () => {
+    const oldEnum = `namespace app:
+  enum role:
+    admin
+    member
+`;
+    const newEnum = `namespace app:
+  enum role:
+    member
+    admin
+`;
+    capture();
+    expect(await runDiff(writeSchema(oldEnum), writeSchema(newEnum))).toBe(
+      EXIT.FINDINGS
+    );
+    expect(stderr.join("")).toContain("DIFF.ENUM_VALUES_CHANGED");
+
+    capture();
+    expect(
+      await runDiff(writeSchema(oldEnum), writeSchema(newEnum), { json: true })
+    ).toBe(EXIT.FINDINGS);
+    expect(JSON.parse(stdout.join("")).diagnostics[0].code).toBe(
+      "DIFF.ENUM_VALUES_CHANGED"
+    );
+  });
+
+  it("prints diff warnings alongside successful output", async () => {
+    capture();
+    const result = await runDiff(
+      writeSchema(oldSchema),
+      writeSchema(`namespace app:
+  entity users:
+    id: serial @pk
+    email: varchar!
+`)
+    );
+    expect(result).toBe(EXIT.OK);
+    expect(stderr.join("")).toContain("DIFF.NOT_NULL_WITHOUT_DEFAULT");
+    expect(stdout.join("")).toContain('ADD COLUMN "email"');
+  });
+
+  it("warns about enum additions inside transactions", async () => {
+    capture();
+    const oldEnum = `namespace app:
+  enum role:
+    admin
+`;
+    const newEnum = `namespace app:
+  enum role:
+    admin
+    member
+`;
+    expect(
+      await runDiff(writeSchema(oldEnum), writeSchema(newEnum), {
+        transaction: true,
+      })
+    ).toBe(EXIT.OK);
+    expect(stderr.join("")).toContain("enum value additions");
+    expect(stdout.join("")).toContain("ADD VALUE IF NOT EXISTS");
+  });
+
+  it("reports no changes", async () => {
+    capture();
+    expect(await runDiff(writeSchema(oldSchema), writeSchema(oldSchema))).toBe(
+      EXIT.OK
+    );
+    expect(stdout.join("")).toContain("No schema changes detected");
+  });
+
+  it("diffs SQLite schemas and writes output", async () => {
+    capture();
+    const out = join(tempDir(), "diff.sql");
+    const result = await runDiff(writeSchema(oldSchema), writeSchema(newSchema), {
+      dialect: "sqlite",
+      outFile: out,
+    });
+    expect(result).toBe(EXIT.OK);
+    expect(readFileSync(out, "utf8")).toContain(
+      'ALTER TABLE "users" ADD COLUMN "email" TEXT;'
+    );
+  });
+});

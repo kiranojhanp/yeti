@@ -474,10 +474,12 @@ function addProperty(input: {
 
   const key = entityKey(input.owner.namespace, input.owner.entity);
   let names = input.used.get(key);
+  /* v8 ignore start -- every entity is seeded into the used map up front */
   if (!names) {
     names = new Set();
     input.used.set(key, names);
   }
+  /* v8 ignore stop */
 
   if (names.has(input.name)) {
     input.errors.push({

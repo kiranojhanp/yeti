@@ -206,3 +206,205 @@ namespace app:
     );
   });
 });
+
+describe("symbols for the remaining declaration kinds", () => {
+  const source = `namespace app:
+  type email = varchar(255)
+  type address:
+    street: text!
+  view active_users:
+    sql('SELECT 1')
+    id: integer!
+  view legacy @map('legacy_view'):
+    id: integer!
+  partial audit:
+    created_at: timestamp
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref PostAuthor: posts.author_id > users.id
+  ref users.id - posts.author_id
+`;
+
+  it("collects types, views, partials, refs, and their fields", () => {
+    const { ast, errors } = new YetiParser(source).parse();
+    expect(errors).toEqual([]);
+
+    const symbols = collectSymbols(ast);
+    const type = symbols.find(
+      (symbol) => symbol.kind === "type" && symbol.name === "email"
+    );
+    const composite = symbols.find(
+      (symbol) => symbol.kind === "type" && symbol.name === "address"
+    );
+    const view = symbols.find(
+      (symbol) => symbol.kind === "view" && symbol.name === "active_users"
+    );
+    const legacyView = symbols.find(
+      (symbol) => symbol.kind === "view" && symbol.name === "legacy"
+    );
+    const partial = symbols.find((symbol) => symbol.kind === "partial");
+    const refs = symbols.filter((symbol) => symbol.kind === "ref");
+
+    expect(type?.detail).toBe("varchar");
+    expect(composite?.detail).toBeUndefined();
+    expect(
+      symbols.find((symbol) => symbol.name === "street")?.entity
+    ).toBe("address");
+    expect(view?.detail).toBe("sql view");
+    expect(legacyView?.detail).toBe("existing view");
+    expect(
+      symbols.find(
+        (symbol) => symbol.name === "id" && symbol.entity === "active_users"
+      )
+    ).toBeDefined();
+    expect(partial?.name).toBe("audit");
+    expect(
+      symbols.find((symbol) => symbol.name === "created_at")?.entity
+    ).toBe("audit");
+    expect(refs.map((symbol) => symbol.name)).toEqual(
+      expect.arrayContaining(["PostAuthor", "users_posts"])
+    );
+    expect(refs[0]?.detail).toContain("posts.author_id > users.id");
+  });
+
+  it("filters symbols by namespace and entity before falling back to a global match", () => {
+    const { ast } = new YetiParser(source).parse();
+    const symbols = collectSymbols(ast);
+
+    expect(findSymbolByName(symbols, "users", "other")?.kind).toBe("entity");
+    expect(findSymbolByName(symbols, "id", "app", "active_users")?.entity).toBe(
+      "active_users"
+    );
+    expect(findSymbolByName(symbols, "missing")).toBeUndefined();
+  });
+
+  it("handles positions outside a symbol's range", () => {
+    const { ast } = new YetiParser(source).parse();
+    const symbols = collectSymbols(ast);
+    const namespace = symbols.find((symbol) => symbol.kind === "namespace")!;
+
+    expect(findSymbolAt(symbols, 1, 1)?.kind).toBe("namespace");
+    expect(findSymbolAt(symbols, 100, 1)).toBeUndefined();
+    expect(
+      findSymbolAt([namespace], namespace.loc!.startLine - 1, 1)
+    ).toBeUndefined();
+    expect(
+      findSymbolAt([namespace], namespace.loc!.endLine + 1, 1)
+    ).toBeUndefined();
+    expect(
+      findSymbolAt([namespace], namespace.loc!.startLine, 0)
+    ).toBeUndefined();
+    expect(
+      findSymbolAt([namespace], namespace.loc!.endLine, 9999)
+    ).toBeUndefined();
+  });
+
+  it("returns no word for offsets on whitespace", () => {
+    expect(wordAt("namespace app:\n  entity users:", 15)).toBeNull();
+    expect(wordAt("", 0)).toBeNull();
+    expect(wordAt("id", -1)).toBeNull();
+  });
+});
+
+describe("completion details", () => {
+  const source = `namespace app:
+  type email = varchar(255)
+  type address:
+    street: text!
+  view active_users:
+    sql('SELECT 1')
+    id: integer!
+  partial audit:
+    created_at: timestamp
+  entity users:
+    id: serial @pk
+`;
+
+  it("completes partials after ~", () => {
+    const items = getCompletions(
+      `namespace app:\n  partial audit:\n    created_at: timestamp\n  entity users:\n    id: serial @pk\n    ~`,
+      5,
+      5
+    );
+
+    expect(items.find((item) => item.label === "audit")?.detail).toBe("Partial");
+  });
+
+  it("completes declared types, views, and partials", () => {
+    const labels = getCompletions(source, 12, 2).map((item) => item.label);
+
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "email",
+        "address",
+        "street",
+        "active_users",
+        "audit",
+        "created_at",
+      ])
+    );
+  });
+
+  it("uses a pre-parsed AST when supplied", () => {
+    const { ast } = new YetiParser(source).parse();
+    const labels = getCompletions(source, 12, 2, ast).map(
+      (item) => item.label
+    );
+
+    expect(labels).toContain("active_users");
+  });
+
+  it("replaces the word under the cursor", () => {
+    const items = getCompletions(
+      "namespace app:\n  entity users:\n    id: serial",
+      1,
+      4
+    );
+
+    const range = items[0]?.textEdit;
+    expect(range && "range" in range ? range.range : undefined).toEqual({
+      start: { line: 1, character: 2 },
+      end: { line: 1, character: 8 },
+    });
+  });
+
+  it("tolerates a cursor past the end of the document", () => {
+    expect(() => getCompletions("namespace app:", 10, 0)).not.toThrow();
+  });
+});
+
+describe("diagnostic details", () => {
+  it("maps warnings and diagnostics without locations", () => {
+    const [warning, located] = toLspDiagnostics([
+      {
+        message: "heads up",
+        severity: "warning",
+        code: "VALIDATE.WARNING",
+      },
+      {
+        message: "still here",
+        severity: "error",
+        code: "VALIDATE.ERROR",
+        loc: {
+          startLine: 2,
+          startColumn: 3,
+          endLine: 2,
+          endColumn: 7,
+        },
+      },
+    ]);
+
+    expect(warning?.severity).toBe(DiagnosticSeverity.Warning);
+    expect(warning?.range).toEqual({
+      start: { line: 0, character: 0 },
+      end: { line: 0, character: 1 },
+    });
+    expect(located?.range).toEqual({
+      start: { line: 1, character: 2 },
+      end: { line: 1, character: 6 },
+    });
+  });
+});

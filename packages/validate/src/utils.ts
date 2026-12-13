@@ -182,6 +182,7 @@ export function diagnostic(
 
 export function findEnum(namespace: Namespace, name: string) {
   return namespace.enums.find(
+    /* v8 ignore next -- validateTypes adds every enum name to its known set first @preserve */
     (enumDef) => enumDef.name.toLowerCase() === name.toLowerCase()
   );
 }

@@ -34,7 +34,10 @@ export function tableKey(schema: string, table: string): string {
 
 export function splitTableKey(key: string): [string, string] {
   const [schema, table] = key.split("\u0000");
+  // `split` always yields a string for the first element; the fallback is defensive.
+  /* v8 ignore start */
   return [schema ?? "", table ?? ""];
+  /* v8 ignore stop */
 }
 
 export function parseReferenceTarget(

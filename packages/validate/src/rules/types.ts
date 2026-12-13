@@ -19,6 +19,7 @@ export function validateTypes(
   const diagnostics: Diagnostic[] = [];
 
   for (const ns of ast) {
+    /* v8 ignore next -- validate() always supplies the relation index @preserve */
     const relations = relationIndex?.get(ns) ?? analyzeRelations(ns);
     const namespaceKnown = new Set(known);
     for (const type of ns.types ?? []) {

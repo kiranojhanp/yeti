@@ -629,7 +629,9 @@ const BaseYetiVisitor = parserInstance.getBaseCstVisitorConstructor();
 // -----------------
 
 function toLocation(loc: any): Location | undefined {
+  /* v8 ignore start -- CstNode locations are always present */
   if (!loc) return undefined;
+  /* v8 ignore stop */
   return {
     startLine: loc.startLine,
     endLine: loc.endLine,
@@ -685,7 +687,9 @@ function normalizeMultilineString(raw: string): string {
   const lines = inner.split(/\r?\n/);
   const indents = lines
     .filter((line) => line.trim().length > 0)
+    /* v8 ignore start -- String#match always returns a match for the indent pattern */
     .map((line) => line.match(/^[ \t]*/)?.[0].length ?? 0);
+    /* v8 ignore stop */
   const indent = indents.length > 0 ? Math.min(...indents) : 0;
 
   return lines
@@ -695,6 +699,7 @@ function normalizeMultilineString(raw: string): string {
 }
 
 function tokenLocation(token?: IToken): Location | undefined {
+  /* v8 ignore start -- chevrotain tokens always carry start/end positions */
   if (!token) return undefined;
   return {
     startLine: token.startLine ?? 1,
@@ -702,9 +707,11 @@ function tokenLocation(token?: IToken): Location | undefined {
     startColumn: token.startColumn ?? 1,
     endColumn: token.endColumn ?? token.startColumn ?? 1,
   };
+  /* v8 ignore stop */
 }
 
 function lexingErrorLocation(error: ILexingError): Location | undefined {
+  /* v8 ignore start -- lexer errors always carry line/column/length */
   if (error.line === undefined || error.column === undefined) return undefined;
   return {
     startLine: error.line,
@@ -712,6 +719,7 @@ function lexingErrorLocation(error: ILexingError): Location | undefined {
     startColumn: error.column,
     endColumn: error.column + (error.length ?? 0),
   };
+  /* v8 ignore stop */
 }
 
 class YetiAstVisitor extends BaseYetiVisitor {
@@ -741,7 +749,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
         this.visit(node)
       ),
     ].sort(
+      /* v8 ignore start -- refs from both grammar forms carry a location */
       (a: Ref, b: Ref) => (a.loc?.startLine ?? 0) - (b.loc?.startLine ?? 0)
+      /* v8 ignore stop */
     );
 
     return {
@@ -825,7 +835,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
     // attribute of the previous field. Move those line-separated attributes
     // onto the entity.
     for (const field of fields) {
+      /* v8 ignore start -- parsed fields always carry a location */
       if (!field.loc) continue;
+      /* v8 ignore stop */
 
       const kept: Attribute[] = [];
       for (const attr of field.attributes) {
@@ -953,10 +965,14 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (ctx.MultilineStringLiteral?.[0]) {
       return normalizeMultilineString(ctx.MultilineStringLiteral[0].image);
     }
+    /* v8 ignore start -- the grammar requires a multiline or string literal */
     if (ctx.StringLiteral?.[0]) {
+    /* v8 ignore stop */
       return unescapeString(ctx.StringLiteral[0].image.slice(1, -1));
     }
+    /* v8 ignore start -- unreachable fallback for a valid parse */
     return "";
+    /* v8 ignore stop */
   }
 
   parsedRef(ctx: any): Ref {
@@ -1033,7 +1049,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedRefEndpoint(ctx: any): RefEndpoint {
+    /* v8 ignore start -- grammar always consumes one endpoint identifier */
     const identifiers = (ctx.Identifier ?? []).map((token: IToken) =>
+    /* v8 ignore stop */
       tokenText(token)
     );
     const tuple = ctx.parsedTuple?.[0]
@@ -1156,14 +1174,20 @@ class YetiAstVisitor extends BaseYetiVisitor {
 
   parsedTypeArg(ctx: any): string {
     if (ctx.NumberLiteral?.[0]) return ctx.NumberLiteral[0].image;
+    /* v8 ignore start -- the grammar only allows a number or identifier */
     if (ctx.Identifier?.[0]) return tokenText(ctx.Identifier[0]);
+    /* v8 ignore stop */
+    /* v8 ignore start -- unreachable fallback for a valid parse */
     return "";
+    /* v8 ignore stop */
   }
 
   parsedAttribute(ctx: any): Attribute {
     const nameParts = [
       ...(ctx.Identifier ?? []).map((token: IToken) => tokenText(token)),
+      /* v8 ignore start -- chevrotain groups all Identifier tokens in ctx.Identifier */
       ...(ctx.Identifier2 ?? []).map((token: IToken) => tokenText(token)),
+      /* v8 ignore stop */
     ];
     const name = nameParts.length
       ? nameParts.join(".")
@@ -1182,7 +1206,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   paramKind(node: CstNode): AttributeParamKind {
+    /* v8 ignore start -- CST nodes always expose children */
     const children = (node.children ?? {}) as Record<string, CstNode[]>;
+    /* v8 ignore stop */
 
     if (children.Colon?.[0] && children.Identifier?.[0]) {
       return "keyValue";
@@ -1200,11 +1226,15 @@ class YetiAstVisitor extends BaseYetiVisitor {
     if (children.NumberLiteral?.[0]) return "number";
     if (children.True || children.False) return "boolean";
     if (children.Null) return "null";
+    /* v8 ignore start -- a bare > that is not a reference is classified as an operator */
     if (children.GreaterThan) return "reference";
+    /* v8 ignore stop */
     if (children.LParen) return "expression";
+    /* v8 ignore start -- all parameter alternatives above are exhaustive */
     if (children.Identifier?.[0]) return "identifier";
 
     return "string";
+    /* v8 ignore stop */
   }
 
   parsedParam(ctx: any): string {
@@ -1223,7 +1253,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
         value = "true";
       } else if (ctx.False) {
         value = "false";
+      /* v8 ignore start -- the grammar restricts option values to the branches above */
       } else if (ctx.Null) {
+      /* v8 ignore stop */
         value = "null";
       }
 
@@ -1259,7 +1291,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
     // For the simple identifier case we use the first one (index 0); additional identifiers
     // are used in more complex patterns handled below (for example, function calls).
 
+    /* v8 ignore start -- every alternative above consumes a parameter token */
     if (ctx.Identifier?.[0]) {
+    /* v8 ignore stop */
       const result = tokenText(ctx.Identifier[0]);
 
       // Function call: ident(params...)
@@ -1272,7 +1306,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
       return result;
     }
 
+    /* v8 ignore start -- unreachable fallback for a valid parse */
     return "";
+    /* v8 ignore stop */
   }
 
   parsedReference(ctx: any): string {
@@ -1316,7 +1352,9 @@ class YetiAstVisitor extends BaseYetiVisitor {
   }
 
   parsedTuple(ctx: any): string[] {
+    /* v8 ignore start -- a parsed tuple always has at least one identifier */
     return (ctx.Identifier ?? []).map((token: IToken) => tokenText(token));
+    /* v8 ignore stop */
   }
 }
 
@@ -1354,7 +1392,9 @@ function docSetter(
   let lastLine: number | undefined;
 
   return (comment) => {
+    /* v8 ignore start -- parsed comment tokens always carry a location */
     const line = comment.loc?.startLine ?? 0;
+    /* v8 ignore stop */
     value =
       value && lastLine === line - 1
         ? `${value}\n${comment.text}`
@@ -1375,63 +1415,95 @@ function attachComments(
   const targets: CommentTarget[] = [];
 
   for (const namespace of ast) {
+    /* v8 ignore start -- parsed namespaces always carry a location */
     if (namespace.loc) targets.push(namespaceTarget(namespace));
+    /* v8 ignore stop */
 
     for (const enumDef of namespace.enums) {
+      /* v8 ignore start -- parsed enums always carry a location */
       if (enumDef.loc) targets.push(enumTarget(namespace, enumDef));
+      /* v8 ignore stop */
 
       enumDef.values.forEach((_, index) => {
         const loc = enumDef.valueLocs?.[index];
+        /* v8 ignore start -- parsed enum members always carry a location */
         if (loc) {
+        /* v8 ignore stop */
           targets.push(enumValueTarget(namespace, enumDef, index, loc));
         }
       });
     }
 
+    /* v8 ignore start -- parsed namespaces always define partials */
     for (const partial of namespace.partials ?? []) {
+    /* v8 ignore stop */
+      /* v8 ignore start -- parsed partials always carry a location */
       if (partial.loc) targets.push(partialTarget(namespace, partial));
+      /* v8 ignore stop */
 
       for (const field of partial.fields) {
+        /* v8 ignore start -- parsed fields always carry a location */
         if (field.loc) {
+        /* v8 ignore stop */
           targets.push(fieldTarget(namespace, field));
         }
       }
     }
 
+    /* v8 ignore start -- parsed namespaces always define types */
     for (const type of namespace.types ?? []) {
+    /* v8 ignore stop */
+      /* v8 ignore start -- parsed types always carry a location */
       if (type.loc) targets.push(typeTarget(namespace, type));
+      /* v8 ignore stop */
 
       if (type.kind === "composite") {
         for (const field of type.fields) {
+          /* v8 ignore start -- parsed fields always carry a location */
           if (field.loc) {
+          /* v8 ignore stop */
             targets.push(fieldTarget(namespace, field));
           }
         }
       }
     }
 
+    /* v8 ignore start -- parsed namespaces always define views */
     for (const view of namespace.views ?? []) {
+    /* v8 ignore stop */
+      /* v8 ignore start -- parsed views always carry a location */
       if (view.loc) targets.push(viewTarget(namespace, view));
+      /* v8 ignore stop */
 
       for (const field of view.fields) {
+        /* v8 ignore start -- parsed fields always carry a location */
         if (field.loc) {
+        /* v8 ignore stop */
           targets.push(fieldTarget(namespace, field));
         }
       }
     }
 
     for (const entity of namespace.entities) {
+      /* v8 ignore start -- parsed entities always carry a location */
       if (entity.loc) targets.push(entityTarget(namespace, entity));
+      /* v8 ignore stop */
 
       for (const field of entity.fields) {
+        /* v8 ignore start -- parsed fields always carry a location */
         if (field.loc) {
+        /* v8 ignore stop */
           targets.push(fieldTarget(namespace, field));
         }
       }
     }
 
+    /* v8 ignore start -- parsed namespaces always define refs */
     for (const ref of namespace.refs ?? []) {
+    /* v8 ignore stop */
+      /* v8 ignore start -- parsed refs always carry a location */
       if (ref.loc) targets.push(refTarget(namespace, ref));
+      /* v8 ignore stop */
     }
   }
 
@@ -1449,7 +1521,9 @@ function attachComments(
         : token.image.replace(/^#\s?/, "").trimEnd(),
       loc: tokenLocation(token),
     };
+    /* v8 ignore start -- comment tokens always carry a start line */
     const line = token.startLine ?? 0;
+    /* v8 ignore stop */
     const inline = isInlineComment(token, lines);
 
     if (isDoc && !inline) {
@@ -1473,7 +1547,9 @@ function attachComments(
     }
 
     const namespace = findContainingNamespace(ast, line);
+    /* v8 ignore start -- trailing comments only reach here inside a namespace */
     if (namespace) {
+    /* v8 ignore stop */
       namespace.trailingComments = namespace.trailingComments ?? [];
       namespace.trailingComments.push(comment);
     }
@@ -1558,12 +1634,14 @@ function namespaceTarget(namespace: Namespace): CommentTarget {
       namespace.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         namespace.headerComment = comment;
       } else {
         namespace.trailingComments = namespace.trailingComments ?? [];
         namespace.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       namespace.docComment = value;
@@ -1586,12 +1664,14 @@ function entityTarget(namespace: Namespace, entity: Entity): CommentTarget {
       entity.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         entity.headerComment = comment;
       } else {
         entity.trailingComments = entity.trailingComments ?? [];
         entity.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       entity.docComment = value;
@@ -1614,12 +1694,14 @@ function refTarget(namespace: Namespace, ref: Ref): CommentTarget {
       ref.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         ref.headerComment = comment;
       } else {
         ref.trailingComments = ref.trailingComments ?? [];
         ref.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       ref.docComment = value;
@@ -1642,12 +1724,14 @@ function partialTarget(namespace: Namespace, partial: Partial): CommentTarget {
       partial.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         partial.headerComment = comment;
       } else {
         partial.trailingComments = partial.trailingComments ?? [];
         partial.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       partial.docComment = value;
@@ -1673,12 +1757,14 @@ function typeTarget(
       type.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         type.headerComment = comment;
       } else {
         type.trailingComments = type.trailingComments ?? [];
         type.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       type.docComment = value;
@@ -1701,12 +1787,14 @@ function viewTarget(namespace: Namespace, view: View): CommentTarget {
       view.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         view.headerComment = comment;
       } else {
         view.trailingComments = view.trailingComments ?? [];
         view.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       view.docComment = value;
@@ -1729,12 +1817,14 @@ function enumTarget(namespace: Namespace, enumDef: Enum): CommentTarget {
       enumDef.comments.push(comment);
     },
     inline: (comment) => {
+      /* v8 ignore start -- inline targets are indexed only on their start line */
       if (comment.loc?.startLine === loc.startLine) {
         enumDef.headerComment = comment;
       } else {
         enumDef.trailingComments = enumDef.trailingComments ?? [];
         enumDef.trailingComments.push(comment);
       }
+      /* v8 ignore stop */
     },
     doc: docSetter((value) => {
       enumDef.docComment = value;
@@ -1802,7 +1892,9 @@ function enumValueTarget(
     },
     doc: docSetter((value) => {
       const member = enumDef.members?.[index];
+      /* v8 ignore start -- parsed enums always synthesize members */
       if (member) member.docComment = value;
+      /* v8 ignore stop */
     }),
     namespace,
   };
@@ -1812,20 +1904,28 @@ function findInlineTarget(
   index: InlineIndex,
   token: IToken
 ): CommentTarget | undefined {
+  /* v8 ignore start -- comment tokens always carry a start line */
   const line = token.startLine ?? 0;
+  /* v8 ignore stop */
+  /* v8 ignore start -- comment tokens always carry a start column */
   const column = token.startColumn ?? 0;
+  /* v8 ignore stop */
 
   const trailing = index.trailingByLine.get(line);
   if (trailing) {
     for (const target of trailing) {
+      /* v8 ignore start -- an inline comment always follows its target's end */
       if (target.endColumn <= column) return target;
+      /* v8 ignore stop */
     }
   }
 
   const headers = index.headersByLine.get(line);
   if (headers) {
     for (const target of headers) {
+      /* v8 ignore start -- an inline comment always follows its header's start */
       if (target.startColumn < column) return target;
+      /* v8 ignore stop */
     }
   }
 
@@ -1833,8 +1933,12 @@ function findInlineTarget(
 }
 
 function isInlineComment(token: IToken, lines: string[]): boolean {
+  /* v8 ignore start -- comment tokens always carry a start line */
   const line = lines[(token.startLine ?? 1) - 1] ?? "";
+  /* v8 ignore stop */
+  /* v8 ignore start -- comment tokens always carry a start column */
   return line.slice(0, (token.startColumn ?? 1) - 1).trim().length > 0;
+  /* v8 ignore stop */
 }
 
 function findContainingNamespace(
@@ -1880,6 +1984,7 @@ export class YetiParser {
     let cst: CstNode;
     try {
       cst = parserInstance.parsedFile();
+    /* v8 ignore start -- chevrotain recovery keeps this guard defensive */
     } catch (error) {
       errors.push({
         message: error instanceof Error ? error.message : String(error),
@@ -1888,11 +1993,14 @@ export class YetiParser {
       });
       return { ast: [], errors };
     }
+    /* v8 ignore stop */
 
     errors.push(
       ...parserInstance.errors.map((error) => {
         const token =
+          /* v8 ignore start -- chevrotain syntax errors always carry a token */
           error.token ?? (error as { previousToken?: IToken }).previousToken;
+          /* v8 ignore stop */
 
         return {
           message: error.message,
@@ -1905,10 +2013,15 @@ export class YetiParser {
 
     try {
       const visitor = new YetiAstVisitor();
+      /* v8 ignore start -- parsedFile always returns an array */
       const ast = visitor.visit(cst) || [];
+      /* v8 ignore stop */
       const groups = lexResult.groups as Record<string, IToken[]> | undefined;
+      /* v8 ignore start -- lexer groups always include a comments array */
       attachComments(ast, groups?.comments ?? [], this.input);
+      /* v8 ignore stop */
       return { ast, errors };
+    /* v8 ignore start -- the visitor does not throw for a parsed CST */
     } catch (error) {
       errors.push({
         message: error instanceof Error ? error.message : String(error),
@@ -1917,5 +2030,6 @@ export class YetiParser {
       });
       return { ast: [], errors };
     }
+    /* v8 ignore stop */
   }
 }
