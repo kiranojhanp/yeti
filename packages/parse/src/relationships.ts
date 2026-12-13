@@ -41,6 +41,7 @@ export interface Relationship {
   onDelete?: string;
   onUpdate?: string;
   map?: string;
+  through?: string;
   loc?: Location;
 }
 
@@ -50,6 +51,7 @@ interface RefOptions {
   onDelete?: string;
   onUpdate?: string;
   map?: string;
+  through?: string;
 }
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -158,6 +160,7 @@ export function resolveRelationships(ast: Namespace[]): {
             onDelete: options.onDelete,
             onUpdate: options.onUpdate,
             map: options.map,
+            through: options.through,
             loc: ref.loc,
           });
         }
@@ -264,6 +267,7 @@ export function resolveRelationships(ast: Namespace[]): {
         onDelete: options.onDelete,
         onUpdate: options.onUpdate,
         map: options.map,
+        through: options.through,
         loc: ref.loc,
       });
     }
@@ -445,6 +449,7 @@ function refOptions(ref: Ref): RefOptions {
     onDelete: options.ondelete,
     onUpdate: options.onupdate,
     map: options.map,
+    through: options.through,
   };
 }
 

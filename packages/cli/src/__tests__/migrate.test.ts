@@ -179,7 +179,7 @@ describe("migrateSource", () => {
     expect(sql(result.code)).toBe(sql(source));
   });
 
-  it("skips a through relation", () => {
+  it("migrates a through relation to a through ref", () => {
     const source = `namespace app:
   entity posts:
     id: serial @pk
@@ -193,10 +193,17 @@ describe("migrateSource", () => {
 
     const result = migrateSource(source);
 
-    expect(result.skipped).toContainEqual(
+    expect(result.code).toContain(
+      "ref posts.id <> tags.id [through: post_tags]"
+    );
+    expect(result.code).not.toContain("tags: tags[]");
+    expect(result.skipped).not.toContainEqual(
       expect.objectContaining({ reason: "through-unsupported" })
     );
-    expect(result.code).toContain("through: post_tags");
+    expect(sql(result.code)).toBe(sql(source));
+    expect(sql(result.code)).not.toContain('"posts_tags"');
+    expect(generateTypes(ast(result.code))).toContain("tags?: Tags[];");
+    expect(generateTypes(ast(result.code))).toContain("posts?: Posts[];");
   });
 
   it("reports logical-only relations and leaves them alone", () => {
@@ -294,7 +301,7 @@ namespace app:
     expect(sql(result.code)).toBe(sql(source));
   });
 
-  it("skips both sides when the paired M:N relation uses through:", () => {
+  it("migrates a paired M:N relation with through:", () => {
     const source = `namespace app:
   entity posts:
     id: serial @pk
@@ -309,9 +316,12 @@ namespace app:
 
     const result = migrateSource(source);
 
-    expect(result.code).toContain("tags: tags[]");
-    expect(result.code).toContain("through: post_tags");
-    expect(result.code).not.toContain("<>");
+    expect(result.code).toContain(
+      "ref posts.id <> tags.id [through: post_tags]"
+    );
+    expect(result.code).not.toContain("tags: tags[]");
+    expect(result.code).not.toContain("posts: posts[]");
+    expect(sql(result.code)).toBe(sql(source));
   });
 
   it("does not emit duplicate refs for a self many-to-many pair", () => {

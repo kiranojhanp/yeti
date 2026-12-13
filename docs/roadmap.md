@@ -403,6 +403,7 @@ ref PostTags: posts.id <> tags.id
 - Grouped `refs:` blocks and consumer migration to the relationship resolver.
   (pending)
 - `yeti migrate refs` command for legacy relationship syntax. (done)
+- `through:` refs for existing join entities. (done)
 
 ## Phase 4 — Application semantics
 
