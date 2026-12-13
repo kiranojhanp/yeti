@@ -87,12 +87,27 @@ jobs:
           path: apps/web/out
           if-no-files-found: error
 
+      # GitHub shows a "recently pushed branch" prompt for non-default branches.
+      # The badge action commits to gh-pages, and badgen embeds a random id in
+      # the SVG, so running it every time would push a new commit every run and
+      # keep that prompt alive. Republish only when the number changes.
+      - name: Check published coverage badge
+        id: coverage-badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          COV=$(node -p 'const t=require("./coverage/coverage-summary.json").total; Math.min(...["lines","statements","functions","branches"].map(k=>t[k].pct))')
+          if curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/gh-pages/badges/coverage.svg" | grep -q "coverage: ${COV}%"; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # Runs last: the action switches to gh-pages and checks the repository
       # back out, which would wipe build artifacts needed by later steps.
       # Badge publishing must never block the site deployment, so a failure
       # here is allowed and leaves the previous badge in place.
       - name: Update coverage badge
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.coverage-badge.outputs.current != 'true'
         continue-on-error: true
         uses: we-cli/coverage-badge-action@v1.0.1
 
