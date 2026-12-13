@@ -73,17 +73,37 @@ function indentation(width: number): string {
   return cached;
 }
 
-export function formatSource(source: string): FormatResult {
-  const imports: string[] = [];
-  const stripped = source
+export interface ImportLine {
+  /** Original trimmed line. */
+  line: string;
+  /** Imported path. */
+  path: string;
+}
+
+/**
+ * Split import lines from a schema source. The returned body has the import
+ * lines blanked so the parser can read the rest.
+ */
+export function splitImports(source: string): {
+  imports: ImportLine[];
+  body: string;
+} {
+  const imports: ImportLine[] = [];
+  const body = source
     .split(/\r?\n/)
     .map((line) => {
       const match = line.match(IMPORT_PATTERN);
       if (!match) return line;
-      imports.push(`use * from '${match[1]}'`);
+      imports.push({ line: line.trim(), path: match[1]! });
       return "";
     })
     .join("\n");
+
+  return { imports, body };
+}
+
+export function formatSource(source: string): FormatResult {
+  const { imports, body: stripped } = splitImports(source);
 
   const parsed = new YetiParser(stripped).parse();
 
@@ -97,7 +117,10 @@ export function formatSource(source: string): FormatResult {
     return { code: "", errors: [] };
   }
 
-  const prefix = imports.length > 0 ? `${imports.join("\n")}\n\n` : "";
+  const prefix =
+    imports.length > 0
+      ? `${imports.map((entry) => `use * from '${entry.path}'`).join("\n")}\n\n`
+      : "";
   const code = `${prefix}${body}`.replace(/\s+$/, "") + "\n";
 
   return { code, errors: [] };
