@@ -345,6 +345,95 @@ namespace app:
     expect(formatSource(source).code).toBe(expected);
   });
 
+  it("formats grouped refs", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  refs:
+    posts.author_id>users.id
+    posts.id<>users.id
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+
+  refs:
+    posts.author_id > users.id
+    posts.id <> users.id
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
+  it("formats multiline ref settings", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref posts.author_id>users.id:
+    onDelete: cascade
+    map: 'posts_author_fk'
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+
+  ref posts.author_id > users.id:
+    onDelete: cascade
+    map: 'posts_author_fk'
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
+  it("formats grouped multiline ref settings", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  refs:
+    posts.author_id>users.id:
+      onDelete: cascade
+      map: 'posts_author_fk'
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+
+  refs:
+    posts.author_id > users.id:
+      onDelete: cascade
+      map: 'posts_author_fk'
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("preserves and formats views", () => {
     const source = `namespace app:
   view active_users:

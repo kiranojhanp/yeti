@@ -736,6 +736,27 @@ ref posts.author_id > users.id [inverse: authored_posts]
 ref posts.editor_id > users.id [inverse: edited_posts]
 ```
 
+Refs can be grouped under `refs:`:
+
+```yeti
+refs:
+  posts.author_id > users.id
+  comments.post_id > posts.id
+```
+
+Each grouped line uses the same syntax without the `ref` keyword. The formatter
+preserves grouping.
+
+Settings can also be written as an indented block:
+
+```yeti
+ref posts.author_id > users.id:
+  onDelete: cascade
+  map: 'posts_author_fk'
+```
+
+Both forms are equivalent; the formatter preserves whichever you wrote.
+
 Self-references also benefit from explicit names:
 
 ```yeti

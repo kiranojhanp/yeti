@@ -400,8 +400,8 @@ ref PostTags: posts.id <> tags.id
 - Composite and namespaced endpoints. (done)
 - Settings: `map`, `name`, `onDelete`, `onUpdate`. (done)
 - Formatter, validation, diff, and generation. (done)
-- Grouped `refs:` blocks and consumer migration to the relationship resolver.
-  (pending)
+- Grouped `refs:` blocks and multiline ref settings. (done)
+- Consumer migration to the relationship resolver. (pending)
 - `yeti migrate refs` command for legacy relationship syntax. (done)
 - `through:` refs for existing join entities. (done)
 - Logical refs (`~>`, `~<`, `~-`) for relations with no foreign key. (done)

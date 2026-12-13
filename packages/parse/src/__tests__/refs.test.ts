@@ -346,6 +346,45 @@ namespace app:
     });
   });
 
+  test("parses grouped refs", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  refs:
+    posts.author_id > users.id
+    posts.id <> users.id
+`).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0].refs).toHaveLength(2);
+    expect(ast[0].refs?.every((ref) => ref.grouped)).toBe(true);
+  });
+
+  test("parses multiline ref settings", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+  ref posts.author_id > users.id:
+    onDelete: cascade
+    map: 'posts_author_fk'
+`).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0].refs![0]?.multiline).toBe(true);
+    expect(ast[0].refs![0]?.attributes?.[0]?.params).toEqual([
+      "onDelete: cascade",
+      "map: posts_author_fk",
+    ]);
+  });
+
   test("reports unknown tables and columns", () => {
     const { ast } = new YetiParser(`
 namespace app:
