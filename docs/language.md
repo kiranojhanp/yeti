@@ -745,6 +745,28 @@ ref employees.manager_id > employees.id [as: manager, inverse: reports]
 Top-level refs generate DDL, diff changes, and TypeScript/Zod relationship
 properties. They are the recommended relationship syntax.
 
+### Logical refs
+
+Use a logical ref when the relationship has no database foreign key. The left
+endpoint is `entity.property`; the right endpoint is an entity. The inverse is
+emitted only when `inverse:` is set.
+
+```yeti
+ref posts.author ~> users [inverse: posts]
+ref users.posts ~< posts
+ref users.account ~- profiles [inverse: user]
+```
+
+| Operator | Meaning     | Property shape             |
+| -------- | ----------- | -------------------------- |
+| `~>`     | many-to-one | forward scalar             |
+| `~<`     | one-to-many | forward array              |
+| `~-`     | one-to-one  | forward and inverse scalar |
+
+Logical refs generate TypeScript/Zod properties but no SQL constraints or join
+tables. Use `yeti migrate refs` to convert entity-typed relation fields that have
+no backing foreign key.
+
 Run `yeti migrate refs <file>` to convert inline `@fk`, composite body `@fk`, and
 entity-typed relation fields in an existing schema. The command reports
 declarations it cannot migrate, such as `through:` relations and logical-only

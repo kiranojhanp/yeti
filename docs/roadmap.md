@@ -404,6 +404,7 @@ ref PostTags: posts.id <> tags.id
   (pending)
 - `yeti migrate refs` command for legacy relationship syntax. (done)
 - `through:` refs for existing join entities. (done)
+- Logical refs (`~>`, `~<`, `~-`) for relations with no foreign key. (done)
 
 ## Phase 4 — Application semantics
 

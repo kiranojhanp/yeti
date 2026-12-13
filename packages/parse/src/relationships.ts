@@ -4,6 +4,7 @@ import {
   isRefEndpoint,
   resolveRefEndpoint,
 } from "./ref-endpoints";
+import { isLogicalOperator } from "./refs";
 import { analyzeRelations } from "./relations-analysis";
 import type { Field, Location, Namespace, Ref, YetiError } from "./types";
 
@@ -42,6 +43,8 @@ export interface Relationship {
   onUpdate?: string;
   map?: string;
   through?: string;
+  /** True for a logical ref with no database foreign key. */
+  logical?: boolean;
   loc?: Location;
 }
 
@@ -83,6 +86,103 @@ export function resolveRelationships(ast: Namespace[]): {
 
   for (const namespace of ast) {
     for (const ref of namespace.refs ?? []) {
+      if (isLogicalOperator(ref.operator)) {
+        const leftEntity = namespace.entities.find(
+          (entity) => entity.name === ref.left.table
+        );
+        const rightEntity = namespace.entities.find(
+          (entity) => entity.name === ref.right.table
+        );
+        const options = refOptions(ref);
+        const label = refLabel(ref);
+
+        if (!leftEntity || ref.left.columns.length !== 1) {
+          errors.push({
+            message: `Logical ref "${label}" must start from an entity and property`,
+            severity: "error",
+            code: "VALIDATE.INCOMPLETE_REF",
+            loc: ref.loc,
+          });
+          continue;
+        }
+
+        if (!rightEntity) {
+          errors.push({
+            message: `Logical ref "${label}" targets unknown entity "${ref.right.table}"`,
+            severity: "error",
+            code: "VALIDATE.UNKNOWN_REF_TABLE",
+            loc: ref.loc,
+          });
+          continue;
+        }
+
+        const propertyName = options.as ?? ref.left.columns[0]!;
+        const forward = addProperty({
+          owner: {
+            namespace: namespace.name,
+            entity: leftEntity.name,
+          },
+          target: {
+            namespace: namespace.name,
+            entity: rightEntity.name,
+          },
+          name: propertyName,
+          array: ref.operator === "~<",
+          origin: "ref",
+          label,
+          loc: ref.loc,
+          docComment: ref.docComment,
+          used,
+          errors,
+        });
+
+        const inverse = options.inverse
+          ? addProperty({
+              owner: {
+                namespace: namespace.name,
+                entity: rightEntity.name,
+              },
+              target: {
+                namespace: namespace.name,
+                entity: leftEntity.name,
+              },
+              name: options.inverse,
+              array: ref.operator === "~>",
+              origin: "ref",
+              label,
+              loc: ref.loc,
+              docComment: ref.docComment,
+              used,
+              errors,
+            })
+          : undefined;
+
+        const properties = [forward, inverse].filter(
+          (property): property is RelationshipProperty => Boolean(property)
+        );
+
+        if (properties.length > 0) {
+          relationships.push({
+            source: {
+              namespace: namespace.name,
+              entity: leftEntity.name,
+              columns: [],
+            },
+            target: {
+              namespace: namespace.name,
+              entity: rightEntity.name,
+              columns: [],
+            },
+            properties,
+            origin: "ref",
+            name: ref.name,
+            logical: true,
+            loc: ref.loc,
+          });
+        }
+        continue;
+      }
+
       if (!isRefEndpoint(ref.left) || !isRefEndpoint(ref.right)) {
         errors.push({
           message: `Ref "${ref.name ?? "unnamed"}" is incomplete`,

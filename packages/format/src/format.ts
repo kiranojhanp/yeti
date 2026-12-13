@@ -305,6 +305,11 @@ function renderRefEndpoint(endpoint: Ref["left"]): string {
   const namespace = endpoint.namespace
     ? `${renderIdentifier(endpoint.namespace)}.`
     : "";
+
+  if (endpoint.columns.length === 0) {
+    return `${namespace}${renderIdentifier(endpoint.table)}`;
+  }
+
   const columns =
     endpoint.columns.length === 1
       ? renderIdentifier(endpoint.columns[0]!)

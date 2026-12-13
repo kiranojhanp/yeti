@@ -147,7 +147,7 @@ export type View = {
   loc?: Location;
 };
 
-export type RefOperator = ">" | "<" | "-" | "<>";
+export type RefOperator = ">" | "<" | "-" | "<>" | "~>" | "~<" | "~-";
 
 export type RefEndpoint = {
   namespace?: string;

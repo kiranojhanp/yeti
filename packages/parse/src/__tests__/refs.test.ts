@@ -328,6 +328,24 @@ namespace app:
     ).toBe(true);
   });
 
+  test("parses logical refs", () => {
+    const { ast, errors } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+  ref posts.author ~> users [inverse: posts]
+`).parse();
+
+    expect(errors).toEqual([]);
+    expect(ast[0].refs![0]).toMatchObject({
+      operator: "~>",
+      left: { table: "posts", columns: ["author"] },
+      right: { table: "users", columns: [] },
+    });
+  });
+
   test("reports unknown tables and columns", () => {
     const { ast } = new YetiParser(`
 namespace app:

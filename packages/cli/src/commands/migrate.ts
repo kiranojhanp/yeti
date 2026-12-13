@@ -194,6 +194,7 @@ export function migrateSource(source: string): MigrationResult {
   for (const namespace of parsed.ast) {
     migrateScalarRelationFields(namespace, state);
     migrateManyToMany(namespace, state);
+    migrateLogicalArrayRelations(namespace, state);
     migrateCompositeForeignKeys(namespace, state);
     migrateInlineForeignKeys(namespace, state);
     cleanupRedundantRelationFields(namespace, state);
@@ -223,6 +224,154 @@ export function migrateSource(source: string): MigrationResult {
     skipped: state.skipped,
     errors: [],
   };
+}
+
+function migrateLogicalRelation(
+  namespace: Namespace,
+  entity: Entity,
+  field: Field,
+  relation: RelationInfo,
+  relations: Map<Field, RelationInfo>,
+  state: MigrationState
+): boolean {
+  const target = namespace.entities.find(
+    (candidate) => candidate.name === relation.target
+  );
+  if (!target) return false;
+
+  const paired = findPairedField(relations, target, entity.name, relation, {
+    allowScalar: true,
+    exclude: field,
+  });
+
+  if (paired) {
+    const pairedRelation = relations.get(paired);
+    if (pairedRelation) {
+      const pairedFk = findBackingField(target, paired, pairedRelation);
+      if (
+        pairedFk?.attributes.some(
+          (attribute) => attribute.name.toLowerCase() === "fk"
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+
+  const operator = field.isArray
+    ? "~<"
+    : paired
+      ? paired.isArray
+        ? "~>"
+        : "~-"
+      : "~>";
+  const options = paired ? [`inverse: ${paired.name}`] : [];
+  const ref: Ref = {
+    operator,
+    left: { table: entity.name, columns: [field.name] },
+    right: { table: target.name, columns: [] },
+    loc: field.loc,
+    docComment: relationDocComment(field, paired),
+    comments: relationComments(field, paired),
+    headerComment: field.trailingComment ?? paired?.trailingComment,
+    attributes:
+      options.length > 0
+        ? [
+            {
+              name: "ref",
+              params: options,
+              paramKinds: ["keyValue"],
+            },
+          ]
+        : undefined,
+  };
+  const removed = new Set([field, ...(paired ? [paired] : [])]);
+  const accepted = tryEmitRef(namespace, ref, removed, entity.name, [
+    field.name,
+  ]);
+
+  if (!accepted) {
+    skipRelation(
+      state,
+      [field, ...(paired ? [paired] : [])],
+      "ambiguous-property",
+      `Cannot migrate relation "${entity.name}.${field.name}" without a property collision`,
+      field.loc
+    );
+    return true;
+  }
+
+  entity.fields = entity.fields.filter((candidate) => candidate !== field);
+  state.claimed.add(field);
+
+  if (paired) {
+    target.fields = target.fields.filter((candidate) => candidate !== paired);
+    state.claimed.add(paired);
+  }
+
+  namespace.refs = [...(namespace.refs ?? []), accepted];
+  state.migrated += 1;
+  return true;
+}
+
+function migrateLogicalArrayRelations(
+  namespace: Namespace,
+  state: MigrationState
+): void {
+  const relations = analyzeRelations(namespace);
+
+  for (const entity of namespace.entities) {
+    for (const field of [...entity.fields]) {
+      if (state.claimed.has(field) || !field.isArray) continue;
+
+      const relation = relations.get(field);
+      if (!relation || relation.kind === "manyToMany" || relation.through) {
+        continue;
+      }
+
+      if (hasForwardBackingRelation(namespace, entity, relation, relations)) {
+        continue;
+      }
+
+      const target = namespace.entities.find(
+        (candidate) => candidate.name === relation.target
+      );
+      if (!target) continue;
+
+      const ref: Ref = {
+        operator: "~<",
+        left: { table: entity.name, columns: [field.name] },
+        right: { table: target.name, columns: [] },
+        loc: field.loc,
+        docComment: field.docComment,
+        comments: field.comments,
+        headerComment: field.trailingComment,
+      };
+      const accepted = tryEmitRef(
+        namespace,
+        ref,
+        new Set([field]),
+        entity.name,
+        [field.name]
+      );
+
+      if (!accepted) {
+        skipRelation(
+          state,
+          [field],
+          "ambiguous-property",
+          `Cannot migrate relation "${entity.name}.${field.name}" without a property collision`,
+          field.loc
+        );
+        continue;
+      }
+
+      entity.fields = entity.fields.filter((candidate) => candidate !== field);
+      state.claimed.add(field);
+      namespace.refs = [...(namespace.refs ?? []), accepted];
+      state.migrated += 1;
+    }
+  }
 }
 
 function migrateManyToMany(namespace: Namespace, state: MigrationState): void {
@@ -466,6 +615,19 @@ function migrateScalarRelationFields(
 
       if (!fkField || !fkAttr) {
         if (hasForwardBackingRelation(namespace, entity, relation, relations)) {
+          continue;
+        }
+
+        if (
+          migrateLogicalRelation(
+            namespace,
+            entity,
+            field,
+            relation,
+            relations,
+            state
+          )
+        ) {
           continue;
         }
 
@@ -753,6 +915,9 @@ function collidesWithSourceField(
   removedFields: Set<Field>
 ): boolean {
   if (ref.operator === "<>") return false;
+  if (ref.operator === "~>" || ref.operator === "~<" || ref.operator === "~-") {
+    return false;
+  }
 
   const source = ref.operator === ">" ? ref.left : ref.right;
   const target = ref.operator === ">" ? ref.right : ref.left;

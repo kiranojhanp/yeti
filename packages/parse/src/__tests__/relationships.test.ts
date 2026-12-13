@@ -343,6 +343,36 @@ namespace app:
     expect(result.errors).toEqual([]);
   });
 
+  test("resolves logical refs without a foreign key", () => {
+    const result = resolve(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+  ref posts.author ~> users [inverse: posts]
+`);
+
+    expect(result.errors).toEqual([]);
+    expect(properties(result, "posts")).toContainEqual(
+      expect.objectContaining({
+        name: "author",
+        targetEntity: "users",
+        array: false,
+        origin: "ref",
+      })
+    );
+    expect(properties(result, "users")).toContainEqual(
+      expect.objectContaining({
+        name: "posts",
+        targetEntity: "posts",
+        array: true,
+        origin: "ref",
+      })
+    );
+    expect(result.relationships[0]?.logical).toBe(true);
+  });
+
   test("mirrors the FK side for the < operator", () => {
     const result = resolve(`
 namespace app:
