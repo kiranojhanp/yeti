@@ -18,7 +18,9 @@
     "release": "bumpp"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "4.0.18",
     "bumpp": "^12.3.0",
+    "fast-check": "^4.11.0",
     "prettier": "^3.2.5",
     "turbo": "^2.3.3",
     "typescript": "5.5.4",
