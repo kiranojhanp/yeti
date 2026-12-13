@@ -392,7 +392,7 @@ export const faqSectionContent = {
     {
       question: "What version is this?",
       answer:
-        "v0.0.4. The project is early. The syntax is usable, but the APIs may change before 1.0. Check the release notes or commit history before upgrading in production.",
+        "v0.0.5. The project is early. The syntax is usable, but the APIs may change before 1.0. Check the release notes or commit history before upgrading in production.",
     },
     {
       question: "Can I use Yeti without VS Code?",
