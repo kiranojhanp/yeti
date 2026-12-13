@@ -764,7 +764,9 @@ ref employees.manager_id > employees.id [as: manager, inverse: reports]
 ```
 
 Top-level refs generate DDL, diff changes, and TypeScript/Zod relationship
-properties. They are the recommended relationship syntax.
+properties. They are the recommended relationship syntax. `yeti validate`
+warns when a schema still uses inline `@fk`, composite body `@fk`, `@relation`,
+or entity-typed relation fields.
 
 ### Logical refs
 

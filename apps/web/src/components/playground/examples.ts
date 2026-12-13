@@ -108,7 +108,6 @@ namespace app:
     email: varchar(255)! @unique(name: 'customers_email_key') @email
     name: varchar(120)! @length(2, 120)
     phone: varchar(32) @phone
-    orders: orders[] @relation('OrderCustomer', <)
 
   entity products @index(category, name, name: 'products_category_name_idx', type: btree):
     id: serial @pk
@@ -122,7 +121,6 @@ namespace app:
   entity orders @index(customer_id, placed_at, sort: desc) @check('total >= 0', name: 'orders_total_nonnegative'):
     id: serial @pk
     customer_id: integer!
-    customer: customers @relation('OrderCustomer', >, from: customer_id, references: id, map: 'orders_customer_fk')
     warehouse_region: varchar(8)!
     warehouse_code: varchar(16)!
     status: order_status! @default('pending')

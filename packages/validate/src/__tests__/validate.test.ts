@@ -1339,6 +1339,21 @@ namespace app:
 });
 
 describe("top-level refs", () => {
+  it("reports relationship property collisions", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer!
+    author: text
+  ref posts.author_id > users.id
+`);
+
+    expect(result).toContain("VALIDATE.RELATION_PROPERTY_COLLISION");
+  });
+
   it("accepts a valid ref", () => {
     const result = codes(`
 namespace app:
@@ -1727,5 +1742,50 @@ namespace app:
 `);
 
     expect(result).toContain("VALIDATE.RELATION_COLUMN");
+  });
+});
+
+describe("deprecations", () => {
+  it("warns about legacy relationship syntax", () => {
+    const { ast } = new YetiParser(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+    author: users @relation(from: author_id)
+  entity orders:
+    id: integer!
+    region: varchar!
+    @primary_key(id, region)
+  entity order_items:
+    order_id: integer!
+    region: varchar!
+    @fk((order_id, region), > orders.(id, region))
+`).parse();
+    const diagnostics = validate(ast, { deprecations: true });
+    const result = diagnostics.map((diagnostic) => diagnostic.code);
+
+    expect(result).toContain("VALIDATE.DEPRECATED_INLINE_FK");
+    expect(result).toContain("VALIDATE.DEPRECATED_COMPOSITE_FK");
+    expect(result).toContain("VALIDATE.DEPRECATED_RELATION_ATTRIBUTE");
+    expect(result).toContain("VALIDATE.DEPRECATED_RELATION_FIELD");
+    expect(
+      diagnostics.every((diagnostic) => diagnostic.severity === "warning")
+    ).toBe(true);
+  });
+
+  it("does not warn unless deprecations are requested", () => {
+    const result = codes(`
+namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+    author_id: integer! @fk(> users.id)
+`);
+
+    expect(result).not.toContain("VALIDATE.DEPRECATED_INLINE_FK");
   });
 });
