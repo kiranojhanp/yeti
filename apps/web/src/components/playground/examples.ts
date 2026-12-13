@@ -23,7 +23,7 @@ namespace app:
   {
     id: "blog",
     name: "Blog",
-    blurb: "Relations, nested partials, enums, and a view",
+    blurb: "Refs, nested partials, enums, many-to-many, and a view",
     source: `namespace blog:
   /// Reusable audit columns.
   partial timestamps:
@@ -39,35 +39,27 @@ namespace app:
     email: varchar(255)! @unique @email
     name: varchar(80)! @length(2, 80)
     bio: text @note('Optional profile bio')
-    posts: posts[]
-    comments: comments[]
     ~timestamps
 
   entity posts @index(author_id, created_at, sort: desc):
     id: serial @pk
-    author_id: integer! @fk(> users.id, onDelete: cascade)
-    author: users
+    author_id: integer!
     title: varchar(200)! @length(4, 200)
     slug: varchar(120)! @unique @regex('^[a-z0-9-]+$')
     body: text
     status: post_status! @default('draft')
-    tags: tags[]
-    comments: comments[]
     ~publishable
 
   entity comments:
     id: serial @pk
-    post_id: integer! @fk(> posts.id, onDelete: cascade)
-    author_id: integer! @fk(> users.id, onDelete: cascade)
-    post: posts
-    author: users
+    post_id: integer!
+    author_id: integer!
     body: text! @length(1, 2000)
     created_at: timestamp! @default(now())
 
   entity tags:
     id: serial @pk
     name: varchar(64)! @unique @length(1, 64)
-    posts: posts[]
 
   view published_posts:
     sql('''
@@ -84,12 +76,17 @@ namespace app:
     in_review @map('review')
     published
     archived @note('Hidden from public views')
+
+  ref PostAuthor: posts.author_id > users.id [onDelete: cascade]
+  ref CommentPost: comments.post_id > posts.id [onDelete: cascade]
+  ref CommentAuthor: comments.author_id > users.id [onDelete: cascade]
+  ref PostTags: posts.id <> tags.id
 `,
   },
   {
     id: "shop",
     name: "Shop",
-    blurb: "Composite keys, composite FK, checks, and metadata",
+    blurb: "Composite keys and FKs, checks, and named refs",
     source: `namespace shop:
   type money = numeric(12, 2)
 
@@ -98,7 +95,7 @@ namespace app:
     name: varchar(80)!
 
   entity warehouses:
-    region_code: varchar(8)! @fk(> regions.code, onDelete: restrict)
+    region_code: varchar(8)!
     code: varchar(16)!
     name: varchar(80)!
     @primary_key(region_code, code, name: 'warehouses_pkey')
@@ -126,15 +123,12 @@ namespace app:
     status: order_status! @default('pending')
     total: money! @default(0) @gte(0)
     placed_at: timestamp! @default(now())
-    items: order_items[]
 
   entity order_items @primary_key(order_id, product_id, name: 'order_items_pkey'):
-    order_id: integer! @fk(> orders.id, onDelete: cascade)
-    product_id: integer! @fk(> products.id, onDelete: restrict)
+    order_id: integer!
+    product_id: integer!
     quantity: integer! @default(1) @gte(1)
     unit_price: money! @gt(0)
-    order: orders
-    product: products
 
   view order_totals:
     sql('''
@@ -145,21 +139,23 @@ namespace app:
     order_id: integer!
     total: numeric(12, 2)!
 
-  ref OrderCustomer: orders.customer_id > customers.id [onDelete: cascade, map: 'orders_customer_fk']
-
-  ref OrderWarehouse: orders.(warehouse_region, warehouse_code) > warehouses.(region_code, code) [onDelete: restrict, name: 'orders_warehouse_fk']
-
   enum order_status:
     pending
     paid
     shipped
     cancelled @note('Stock has been released')
+
+  ref WarehouseRegion: warehouses.region_code > regions.code [as: region, onDelete: restrict]
+  ref OrderCustomer: orders.customer_id > customers.id [onDelete: cascade, map: 'orders_customer_fk']
+  ref OrderWarehouse: orders.(warehouse_region, warehouse_code) > warehouses.(region_code, code) [onDelete: restrict, name: 'orders_warehouse_fk']
+  ref OrderItemOrder: order_items.order_id > orders.id [onDelete: cascade]
+  ref OrderItemProduct: order_items.product_id > products.id [onDelete: restrict]
 `,
   },
   {
     id: "saas",
     name: "SaaS",
-    blurb: "Self-relations, through joins, lifecycle metadata",
+    blurb: "Self-refs, through refs, lifecycle metadata",
     source: `namespace saas:
   partial audit:
     created_at: timestamp! @default(now())
@@ -175,36 +171,26 @@ namespace app:
     name: varchar(120)! @length(2, 120)
     plan: plan! @default('free')
     api_key: varchar(64)! @on_create(nanoid())
-    users: users[]
-    projects: projects[]
     ~soft_delete
 
   entity users @unique(organization_id, email, name: 'users_org_email_key'):
     id: serial @pk
-    organization_id: integer! @fk(> organizations.id, onDelete: cascade)
-    organization: organizations
+    organization_id: integer!
     email: varchar(255) @not_null @email
     display_name: varchar(120)! @map('name') @renamed_from('username') @length(2, 120) @trim
-    manager_id: integer? @fk(> users.id, onDelete: set_null)
-    manager: users @relation('UserManager', >, from: manager_id, references: id)
-    reports: users[] @relation('UserManager', <)
-    projects: projects[] @relation('ProjectMembers', <>, through: memberships)
+    manager_id: integer?
     ~soft_delete
 
   entity projects @index(organization_id, name):
     id: serial @pk
-    organization_id: integer! @fk(> organizations.id, onDelete: cascade)
-    organization: organizations
+    organization_id: integer!
     name: varchar(120)!
-    members: users[] @relation('ProjectMembers', <>, through: memberships)
     ~soft_delete
 
   entity memberships @primary_key(user_id, project_id):
-    user_id: integer! @fk(> users.id, onDelete: cascade)
-    project_id: integer! @fk(> projects.id, onDelete: cascade)
+    user_id: integer!
+    project_id: integer!
     role: member_role! @default('member')
-    user: users
-    project: projects
 
   enum plan:
     free
@@ -215,6 +201,13 @@ namespace app:
     owner
     admin
     member @map('MEMBER')
+
+  ref OrganizationUser: users.organization_id > organizations.id [onDelete: cascade]
+  ref UserManager: users.manager_id > users.id [onDelete: set_null, as: manager, inverse: reports]
+  ref OrganizationProject: projects.organization_id > organizations.id [onDelete: cascade]
+  ref MembershipUser: memberships.user_id > users.id [onDelete: cascade]
+  ref MembershipProject: memberships.project_id > projects.id [onDelete: cascade]
+  ref ProjectMembers: users.id <> projects.id [through: memberships]
 `,
   },
   {
@@ -235,13 +228,15 @@ namespace app:
   entity "audit log" @map('audit_log'):
     id: bigserial @pk
     "event type": varchar(40)! @map('event_type')
-    event_id: bigint! @fk(> raw.events.id, onDelete: cascade)
+    event_id: bigint!
     changed_at: timestamp! @default(now())
+
+  ref AuditEvent: "audit log".event_id > events.id [inverse: audit_records, onDelete: cascade]
 
 namespace reporting:
   entity event_stats @index(day, event_id, name: 'event_stats_day_event_idx') @check('total >= 0', name: 'event_stats_total_nonnegative'):
     id: bigserial @pk
-    event_id: bigint! @fk(> raw.events.id, onDelete: cascade)
+    event_id: bigint!
     day: date!
     total: bigint! @default(0) @renamed_from('event_count')
 
@@ -249,6 +244,8 @@ namespace reporting:
     id: bigint!
     name: varchar(80)!
     occurred_at: timestamp!
+
+  ref StatsEvent: event_stats.event_id > raw.events.id [onDelete: cascade]
 `,
   },
   {
