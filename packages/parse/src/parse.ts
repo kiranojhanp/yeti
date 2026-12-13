@@ -131,6 +131,18 @@ export const Slash = createToken({ name: "Slash", pattern: /\// }); // New Token
 export const Question = createToken({ name: "Question", pattern: /\?/ });
 export const Bang = createToken({ name: "Bang", pattern: /!/ });
 export const Tilde = createToken({ name: "Tilde", pattern: /~/ });
+export const LogicalManyToOne = createToken({
+  name: "LogicalManyToOne",
+  pattern: /~>/,
+});
+export const LogicalOneToMany = createToken({
+  name: "LogicalOneToMany",
+  pattern: /~</,
+});
+export const LogicalOneToOne = createToken({
+  name: "LogicalOneToOne",
+  pattern: /~-/,
+});
 export const Equals = createToken({ name: "Equals", pattern: /=/ });
 
 // Literals
@@ -201,6 +213,9 @@ export const allTokens = [
   Slash,
   Question,
   Bang,
+  LogicalManyToOne,
+  LogicalOneToMany,
+  LogicalOneToOne,
   Tilde,
   Equals,
   MultilineStringLiteral,
@@ -384,6 +399,9 @@ export class YetiCstParser extends CstParser {
       { ALT: () => this.CONSUME(ManyToManyOp) },
       { ALT: () => this.CONSUME(LessThan) },
       { ALT: () => this.CONSUME(GreaterThan) },
+      { ALT: () => this.CONSUME(LogicalManyToOne) },
+      { ALT: () => this.CONSUME(LogicalOneToMany) },
+      { ALT: () => this.CONSUME(LogicalOneToOne) },
       { ALT: () => this.CONSUME(Minus) },
     ]);
     this.SUBRULE2(this.parsedRefEndpoint);
@@ -399,22 +417,24 @@ export class YetiCstParser extends CstParser {
 
   public parsedRefEndpoint = this.RULE("parsedRefEndpoint", () => {
     this.CONSUME(Identifier); // table or namespace
-    this.CONSUME(Dot);
-    this.OR([
-      {
-        ALT: () => {
-          this.CONSUME2(Identifier); // column or table
-          this.OPTION(() => {
-            this.CONSUME2(Dot);
-            this.OR1([
-              { ALT: () => this.CONSUME3(Identifier) },
-              { ALT: () => this.SUBRULE(this.parsedTuple) },
-            ]);
-          });
+    this.OPTION(() => {
+      this.CONSUME(Dot);
+      this.OR([
+        {
+          ALT: () => {
+            this.CONSUME2(Identifier); // column or table
+            this.OPTION2(() => {
+              this.CONSUME2(Dot);
+              this.OR1([
+                { ALT: () => this.CONSUME3(Identifier) },
+                { ALT: () => this.SUBRULE(this.parsedTuple) },
+              ]);
+            });
+          },
         },
-      },
-      { ALT: () => this.SUBRULE2(this.parsedTuple) },
-    ]);
+        { ALT: () => this.SUBRULE2(this.parsedTuple) },
+      ]);
+    });
   });
 
   public parsedEnum = this.RULE("parsedEnum", () => {
@@ -916,7 +936,13 @@ class YetiAstVisitor extends BaseYetiVisitor {
         ? "<"
         : ctx.GreaterThan?.[0]
           ? ">"
-          : "-";
+          : ctx.LogicalManyToOne?.[0]
+            ? "~>"
+            : ctx.LogicalOneToMany?.[0]
+              ? "~<"
+              : ctx.LogicalOneToOne?.[0]
+                ? "~-"
+                : "-";
     const params =
       ctx.parsedParam?.map((node: CstNode) => this.visit(node)) || [];
     const paramKinds =
@@ -949,13 +975,19 @@ class YetiAstVisitor extends BaseYetiVisitor {
         : { table: identifiers[0]!, columns: tuple };
     }
 
-    return identifiers.length === 3
-      ? {
-          namespace: identifiers[0],
-          table: identifiers[1]!,
-          columns: [identifiers[2]!],
-        }
-      : { table: identifiers[0]!, columns: [identifiers[1]!] };
+    if (identifiers.length === 3) {
+      return {
+        namespace: identifiers[0],
+        table: identifiers[1]!,
+        columns: [identifiers[2]!],
+      };
+    }
+
+    if (identifiers.length === 2) {
+      return { table: identifiers[0]!, columns: [identifiers[1]!] };
+    }
+
+    return { table: identifiers[0]!, columns: [] };
   }
 
   parsedEnum(ctx: any): Enum {

@@ -322,6 +322,29 @@ namespace app:
     expect(formatSource(source).code).toBe(expected);
   });
 
+  it("formats logical refs", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+  entity posts:
+    id: serial @pk
+  ref posts.author~>users [inverse: posts]
+`;
+
+    const expected = `namespace app:
+
+  entity users:
+    id: serial @pk
+
+  entity posts:
+    id: serial @pk
+
+  ref posts.author ~> users [inverse: posts]
+`;
+
+    expect(formatSource(source).code).toBe(expected);
+  });
+
   it("preserves and formats views", () => {
     const source = `namespace app:
   view active_users:

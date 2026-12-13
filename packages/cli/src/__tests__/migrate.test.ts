@@ -206,7 +206,7 @@ describe("migrateSource", () => {
     expect(generateTypes(ast(result.code))).toContain("posts?: Posts[];");
   });
 
-  it("reports logical-only relations and leaves them alone", () => {
+  it("migrates a logical-only relation", () => {
     const source = `namespace app:
   entity users:
     id: serial @pk
@@ -217,10 +217,65 @@ describe("migrateSource", () => {
 
     const result = migrateSource(source);
 
-    expect(result.skipped).toContainEqual(
-      expect.objectContaining({ reason: "logical-only" })
+    expect(result.code).toContain("ref posts.author ~> users");
+    expect(result.code).not.toContain("author: users");
+    expect(result.skipped).toEqual([]);
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("migrates a logical back-relation", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[]
+  entity posts:
+    id: serial @pk
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain("ref users.posts ~< posts");
+    expect(result.code).not.toContain("posts: posts[]");
+    expect(result.code).not.toContain("@fk");
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("migrates a logical one-to-one pair", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    account: profiles
+  entity profiles:
+    id: serial @pk
+    user: users
+`;
+
+    const result = migrateSource(source);
+
+    expect(result.code).toContain(
+      "ref users.account ~- profiles [inverse: user]"
     );
-    expect(result.code).toContain("author: users");
+    expect(result.code).not.toContain("account: profiles");
+    expect(result.code).not.toContain("user: users");
+    expect(sql(result.code)).toBe(sql(source));
+  });
+
+  it("preserves logical property names and types", () => {
+    const source = `namespace app:
+  entity users:
+    id: serial @pk
+    posts: posts[]
+  entity posts:
+    id: serial @pk
+    author: users
+`;
+
+    const result = migrateSource(source);
+    const output = generateTypes(ast(result.code));
+
+    expect(result.code).toContain("ref posts.author ~> users [inverse: posts]");
+    expect(output).toContain("author?: Users;");
+    expect(output).toContain("posts?: Posts[];");
   });
 
   it("is idempotent", () => {

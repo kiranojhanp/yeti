@@ -288,9 +288,8 @@ describe("yeti migrate refs", () => {
       `namespace app:
   entity users:
     id: serial @pk
-  entity posts:
-    id: serial @pk
-    author: users
+    friends: users[]
+    friend_of: users[]
 `
     );
     const result = run(["migrate", "refs", file, "--json"]);
@@ -298,7 +297,7 @@ describe("yeti migrate refs", () => {
 
     expect(result.status).toBe(0);
     expect(payload.migrated).toBe(0);
-    expect(payload.skipped[0].reason).toBe("logical-only");
+    expect(payload.skipped[0].reason).toBe("unsupported-relation");
   });
 
   it("returns exit code 3 for parse errors", () => {

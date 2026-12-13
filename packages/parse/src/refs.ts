@@ -6,7 +6,14 @@ import {
   resolveRefEndpoint,
   type ResolvedRefEndpoint,
 } from "./ref-endpoints";
-import type { Entity, Field, Namespace, Ref, YetiError } from "./types";
+import type {
+  Entity,
+  Field,
+  Namespace,
+  Ref,
+  RefOperator,
+  YetiError,
+} from "./types";
 
 interface RefOptions {
   onDelete?: string;
@@ -14,6 +21,10 @@ interface RefOptions {
   map?: string;
   name?: string;
   through?: string;
+}
+
+export function isLogicalOperator(operator: RefOperator): boolean {
+  return operator === "~>" || operator === "~<" || operator === "~-";
 }
 
 /**
@@ -38,6 +49,8 @@ export function expandRefs(ast: Namespace[]): {
     const refNames = new Set<string>();
 
     for (const ref of namespace.refs ?? []) {
+      if (isLogicalOperator(ref.operator)) continue;
+
       if (ref.name) {
         const key = ref.name.toLowerCase();
         if (refNames.has(key)) {

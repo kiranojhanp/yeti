@@ -150,9 +150,11 @@ yeti migrate refs schema.yeti -o migrated.yeti
 The command is idempotent. It skips and warns about declarations it cannot move
 without guessing:
 
-- relation fields with no database foreign key
 - unsupported or conflicting `through:` shapes
 - malformed targets and property-name collisions
+
+Entity-typed relation fields with no database foreign key migrate to logical
+refs (`~>`, `~<`, or `~-`), which generate properties without a constraint.
 
 A ref is the relationship source, so migrating a bare `@fk` also adds the
 inferred TypeScript/Zod relationship properties (for example `author` and
