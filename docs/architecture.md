@@ -87,6 +87,10 @@ interface Namespace {
   name: string;
   entities: Entity[];
   enums: Enum[];
+  partials?: Partial[];
+  types?: TypeDeclaration[];
+  views?: View[];
+  refs?: Ref[];
   comments?: Comment[];
   loc?: Location;
 }
@@ -110,8 +114,9 @@ interface Field {
 ```
 
 Attributes carry a `paramKinds` array parallel to `params`. The kind (`string`,
-`number`, `boolean`, `null`, `identifier`, `reference`, `expression`,
-`keyValue`) lets generators keep `@default('42')` and `@default(42)` different.
+`number`, `boolean`, `null`, `identifier`, `reference`, `expression`, `tuple`,
+`operator`, `keyValue`) lets generators keep `@default('42')` and
+`@default(42)` different.
 
 Whitespace is skipped by the lexer. The structure comes from keywords and
 punctuation, not indentation. Comments are attached to AST nodes after parsing
@@ -132,21 +137,34 @@ The CLI treats any error-severity diagnostic as a finding and exits `3`.
 
 ```ts
 interface SQLDialect {
-  name: string;
-  typeMap: Map<string, string>;
-  quoteIdentifier(id: string): string;
-  serialType: string;
-  supportsArrays: boolean;
+  readonly name: string;
+  readonly typeMap: Map<string, string>;
+  readonly nativeTypeMap: Map<string, string>;
+  readonly quoteIdentifier: (id: string) => string;
+  readonly serialType: string;
+  readonly supportsArrays: boolean;
   generateConstraint(attr: Attribute, fieldType: string): string | null;
 }
 
 interface TemplateProvider {
-  schema(namespace: string): string;
-  enum(namespace: string, name: string, values: string): string;
-  table(namespace: string, name: string, columns: string): string;
-  index(namespace: string, tableName: string, columns: string[]): string;
-  uniqueIndex(namespace: string, tableName: string, fieldName: string): string;
-  foreignKey(params: FKParams): string;
+  schema: (namespace: string) => string;
+  enum: (namespace: string, name: string, values: string) => string;
+  compositeType?: (namespace: string, name: string, fields: string) => string;
+  view?: (namespace: string, name: string, sql: string) => string;
+  table: (namespace: string, name: string, columns: string) => string;
+  compositeForeignKey?: (params: CompositeFKParams) => string;
+  index(
+    namespace: string,
+    tableName: string,
+    columns: IndexColumn[],
+    options?: IndexOptions
+  ): string;
+  uniqueIndex: (
+    namespace: string,
+    tableName: string,
+    fieldName: string
+  ) => string;
+  foreignKey: (params: FKParams) => string;
 }
 ```
 
@@ -221,9 +239,11 @@ server through `vscode-languageclient`. `@yeti-org/monaco` exports plain Monarch
 tokens and language configuration; the playground registers them at runtime.
 
 `@yeti-org/diagram` is the framework-free ER diagram UI. It owns the scoped
-markup and styles, inline Phosphor icons, ELK layouts, host font/size inference,
-and the `mountDiagram` API. The VS Code extension feeds it schema data and
-persists positions; a web app can mount the same package in any container.
+markup and styles, inline Phosphor icons, the Schema Orbit layout engine
+(hierarchical, radial, and force-directed placement with orthogonal routing),
+host font/size inference, and the `mountDiagram` API. The VS Code extension
+feeds it schema data and persists positions; a web app can mount the same
+package in any container.
 
 ## Tests
 
@@ -240,7 +260,8 @@ Run the full suite from the repo root:
 
 ```bash
 bun run test
-bun run check-types
+bun run test:coverage   # CI gate: every included file at 100%
+bunx turbo run check-types
 bun run build
 bun run lint
 ```

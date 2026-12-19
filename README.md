@@ -149,7 +149,7 @@ yeti format schema.yeti --write
 | Mark it required                   | `email: varchar(255)!` or `@not_null`                     |
 | Set a default                      | `@default(now())`, `@default('member')`, `@default(true)` |
 | Make it a key                      | `@pk`, `@unique`, or `@index`                             |
-| Add a relation                     | `author_id: integer! @fk(> users.id, onDelete: cascade)`  |
+| Add a relation                     | `ref posts.author_id > users.id [onDelete: cascade]`      |
 | Use an enum                        | `role: role!` plus an `enum role:` block                  |
 | Add a composite key                | `entity post_tags @primary_key(post_id, tag_id):`         |
 | Add a composite unique constraint  | `@unique(country, number)`                                |
@@ -169,7 +169,7 @@ yeti format schema.yeti --write
 | Describe a relation edge           | `author: users` + `posts: posts[]`                        |
 | Add a composite foreign key        | `@fk((order_id, region), > orders.(id, region))`          |
 | Declare a relationship separately  | `ref OrderCustomer: orders.customer_id > customers.id`    |
-| Add a many-to-many relation        | `tags: tags[]` + `posts: posts[]`                         |
+| Add a many-to-many relation        | `ref posts.id <> tags.id`                                 |
 | Split the schema across files      | `use * from './base'`                                     |
 
 Indentation is for humans. Yeti is whitespace-insensitive; the formatter applies two-space indentation for you.
@@ -178,16 +178,17 @@ Read the full syntax reference in [Language](docs/language.md).
 
 ## CLI
 
-| Command                 | What it does                                              |
-| ----------------------- | --------------------------------------------------------- |
-| `yeti generate <file>`  | Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server |
-| `yeti validate <file>`  | Parse the schema and run semantic checks                  |
-| `yeti format <file>`    | Format a schema; `--write`, `--check`, or print to stdout |
-| `yeti parse <file>`     | Print the parsed AST as JSON                              |
-| `yeti types <file>`     | Generate TypeScript interfaces or Zod schemas             |
-| `yeti pull`             | Introspect an existing database into a `.yeti` schema     |
-| `yeti diff <old> <new>` | Generate SQL to move from one schema to another           |
-| `yeti lsp`              | Start the language server on stdio                        |
+| Command                    | What it does                                              |
+| -------------------------- | --------------------------------------------------------- |
+| `yeti generate <file>`     | Generate SQL for PostgreSQL, MySQL, SQLite, or SQL Server |
+| `yeti validate <file>`     | Parse the schema and run semantic checks                  |
+| `yeti format <file>`       | Format a schema; `--write`, `--check`, or print to stdout |
+| `yeti parse <file>`        | Print the parsed AST as JSON                              |
+| `yeti migrate refs <file>` | Rewrite legacy `@fk`/`@relation` syntax as top-level refs |
+| `yeti types <file>`        | Generate TypeScript interfaces or Zod schemas             |
+| `yeti pull`                | Introspect an existing database into a `.yeti` schema     |
+| `yeti diff <old> <new>`    | Generate SQL to move from one schema to another           |
+| `yeti lsp`                 | Start the language server on stdio                        |
 
 ```bash
 yeti generate schema.yeti --dialect sqlite -o schema.sql
@@ -264,7 +265,7 @@ Fields are nullable by default. `!`, `@not_null`, and primary-key membership mak
 
 ## Editor support
 
-- **VS Code extension.** Diagnostics, completion, hover, go-to-definition, rename, document symbols, and formatting. [Install from the Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti).
+- **VS Code extension.** Diagnostics, completion, hover, go-to-definition, rename, document symbols, formatting, and an ER diagram preview with SQL generation. [Install from the Marketplace](https://marketplace.visualstudio.com/items?itemName=kiranojhanp.yeti).
 - **Language server.** `yeti lsp` starts the server on stdio for any LSP client.
 - **Monaco.** `@yeti-org/monaco` exports Monarch tokens and language configuration for the [playground](https://kiranojhanp.github.io/yeti/playground/) or your own editor.
 

@@ -14,6 +14,7 @@ import type {
   SQLDialect,
   TemplateProvider,
   FKParams,
+  IndexColumn,
 } from "@yeti-org/generator";
 
 class MyDialect implements SQLDialect {
@@ -26,6 +27,7 @@ class MyDialect implements SQLDialect {
     ["text", "TEXT"],
     ["boolean", "BOOLEAN"],
   ]);
+  readonly nativeTypeMap = new Map<string, string>();
 
   quoteIdentifier(id: string): string {
     return `"${id.replace(/"/g, '""')}"`;
@@ -55,8 +57,8 @@ class MyTemplates implements TemplateProvider {
   table(namespace: string, name: string, columns: string) {
     return `CREATE TABLE ${namespace}.${name} (\n  ${columns}\n);`;
   }
-  index(namespace: string, table: string, columns: string[]) {
-    return `CREATE INDEX ON ${namespace}.${table} (${columns.join(", ")});`;
+  index(namespace: string, table: string, columns: IndexColumn[]) {
+    return `CREATE INDEX ON ${namespace}.${table} (${columns.map((column) => column.sql).join(", ")});`;
   }
   uniqueIndex(_namespace: string, table: string, field: string) {
     return `CREATE UNIQUE INDEX ON ${table} (${field});`;
@@ -93,6 +95,7 @@ enums, arrays, comments, and defaults.
 | Member               | Purpose                               |
 | -------------------- | ------------------------------------- |
 | `typeMap`            | Yeti type name to SQL type            |
+| `nativeTypeMap`      | `@db.*` native type name to SQL type  |
 | `serialType`         | SQL for a single `serial` primary key |
 | `supportsArrays`     | Whether `text[]` is valid             |
 | `quoteIdentifier`    | Dialect-specific identifier quoting   |
@@ -100,14 +103,17 @@ enums, arrays, comments, and defaults.
 
 ## What the templates handle
 
-| Method        | Output                                             |
-| ------------- | -------------------------------------------------- |
-| `schema`      | `CREATE SCHEMA` or an equivalent                   |
-| `enum`        | Native enum type, or an empty string               |
-| `table`       | `CREATE TABLE`                                     |
-| `index`       | `CREATE INDEX`                                     |
-| `uniqueIndex` | `CREATE UNIQUE INDEX`                              |
-| `foreignKey`  | `ALTER TABLE ... ADD CONSTRAINT` or an inline form |
+| Method                | Output                                                |
+| --------------------- | ----------------------------------------------------- |
+| `schema`              | `CREATE SCHEMA` or an equivalent                      |
+| `enum`                | Native enum type, or an empty string                  |
+| `compositeType`       | `CREATE TYPE ... AS (...)` (optional)                 |
+| `view`                | `CREATE VIEW` (optional)                              |
+| `table`               | `CREATE TABLE`                                        |
+| `index`               | `CREATE INDEX` over `IndexColumn[]`                   |
+| `uniqueIndex`         | `CREATE UNIQUE INDEX`                                 |
+| `foreignKey`          | `ALTER TABLE ... ADD CONSTRAINT` or an inline form    |
+| `compositeForeignKey` | Composite `ADD CONSTRAINT ... FOREIGN KEY` (optional) |
 
 ## Related packages
 

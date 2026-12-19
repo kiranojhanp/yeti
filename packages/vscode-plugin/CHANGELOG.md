@@ -6,7 +6,7 @@ All notable changes to the Yeti VS Code extension are documented here.
 
 - Replaced the ELK diagram layout with the Schema Orbit engine. The diagram now
   uses deterministic hierarchical, radial and force-directed placement,
-  collision separation, orthogonal routing with an A* fallback and shared-field
+  collision separation, orthogonal routing with an A\* fallback and shared-field
   port splitting, proper crossing and overlap metrics, crow’s-foot or numeric
   relationship symbols, a spacing control, a compare-layouts dialog, a
   relationship/column inspector, row tracing, and standalone SVG export.
@@ -16,7 +16,7 @@ All notable changes to the Yeti VS Code extension are documented here.
   available from the diagram footer and the `Yeti: Export Diagram as SVG`
   command.
 - Added a Yeti diagram preview in an editor tab beside the schema: entity and
-  view cards, FK and relation edges, automatic layout with ELK, pan/zoom/fit,
+  view cards, FK and relation edges, automatic layout, pan/zoom/fit,
   draggable nodes with saved positions, hover highlighting, and click-to-source.
 - Added search/filter (`/` to focus), collapsible cards, pinned selection with
   Escape/click-away clearing, double-click or `↗` to open a card, keyboard card
@@ -30,10 +30,9 @@ All notable changes to the Yeti VS Code extension are documented here.
 - Added `yeti.diagram.fontSize` and larger default table text. Set it to `0` to
   follow the editor font size, or to a pixel size for a fixed, larger diagram.
   Workspace settings override user settings.
-- Replaced dagre with ELK for every diagram layout. The **Layout** button in the
-  footer offers **Snowflake**, **Vertical**, **Horizontal**, and **Manual**, plus
-  **Re-arrange cards**. Manual keeps your dragged card positions. ELK layouts use
-  `elkjs` under EPL-2.0.
+- The **Layout** button in the footer offers **Snowflake**, **Vertical**,
+  **Horizontal**, **Force-directed**, and **Manual**, plus **Re-arrange cards**.
+  Manual keeps your dragged card positions.
 - Extracted the diagram into the reusable `@yeti-org/diagram` package. It uses
   Phosphor icons, infers the host font family and editor font size, and reuses
   DOM nodes and edge paths between renders for smoother updates.

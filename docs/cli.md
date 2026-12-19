@@ -43,12 +43,12 @@ The examples below use `yeti` for brevity. From a source checkout, use
 
 ## Exit codes
 
-| Code | Meaning                                                                                       |
-| ---: | --------------------------------------------------------------------------------------------- |
-|  `0` | Success                                                                                       |
-|  `1` | Internal error (read failure, plugin failure, generator failure)                              |
-|  `2` | Usage error (bad flag, missing required option)                                               |
-|  `3` | Schema findings (parse errors, validation errors, unformatted file, destructive diff refused) |
+| Code | Meaning                                                                                                                   |
+| ---: | ------------------------------------------------------------------------------------------------------------------------- |
+|  `0` | Success                                                                                                                   |
+|  `1` | Internal error (plugin failure, generator failure, pull/connection failure)                                               |
+|  `2` | Usage error (bad flag, missing required option; unreadable input file for `format` / `migrate refs`)                      |
+|  `3` | Schema findings (parse errors, validation errors, missing input/import files, unformatted file, destructive diff refused) |
 
 If you run `yeti` in CI, fail the job on any non-zero exit code.
 

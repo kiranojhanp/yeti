@@ -43,6 +43,7 @@ Run these before you open a pull request:
 
 ```bash
 bun run test          # Vitest across the workspace
+bun run test:coverage # Coverage gate CI enforces (100% for included files)
 bunx turbo run check-types
 bun run build
 bun run lint          # ESLint for the web app

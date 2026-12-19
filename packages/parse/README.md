@@ -53,7 +53,9 @@ interface YetiError {
 }
 ```
 
-The AST contains `Namespace`, `Entity`, `Field`, `Enum`, and `Attribute` nodes.
+The AST contains `Namespace`, `Entity`, `Field`, `Enum` (with `EnumMember`s),
+`Attribute`, `Partial`, `TypeDeclaration` (alias or composite), `View`, and
+`Ref` nodes, with top-level relationships resolved by `resolveRelationships`.
 Every node carries an optional source location. Attribute parameters carry a
 `paramKinds` array so consumers can tell `'42'` from `42` and `now()` from a
 string.

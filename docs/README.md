@@ -24,7 +24,7 @@ Pick the task you want to do. Each guide is self-contained. The root
 
 | Task                                                   | Guide                                                        |
 | ------------------------------------------------------ | ------------------------------------------------------------ |
-| Add a foreign key with `ON DELETE CASCADE`             | [Language: relationships](language.md#relationships)         |
+| Add a foreign key with `ON DELETE CASCADE`             | [Language: top-level refs](language.md#top-level-refs)       |
 | Add a composite primary key or unique constraint       | [Language: entity attributes](language.md#entity-attributes) |
 | Reuse audit fields across entities                     | [Language: partials](language.md#partials)                   |
 | Name a reusable field type or add a composite type     | [Language: type aliases](language.md#type-aliases)           |
@@ -61,7 +61,7 @@ Commands in these guides are written as `yeti ...`. From a source checkout, use
 
 - A schema file starts with `namespace app:`.
 - An entity is `entity users:` followed by fields.
-- A field is `name: type`, with optional `!`, `@pk`, `@unique`, `@index`, `@default(...)`, and `@fk(...)`.
+- A field is `name: type`, with optional `!`, `@pk`, `@unique`, `@index`, and `@default(...)`. Relationships are declared with a top-level `ref ...`; inline `@fk` is deprecated but still supported.
 - An enum is `enum role:` followed by values.
 - `yeti generate` turns the schema into SQL. `yeti validate` checks it. `yeti diff` writes migration SQL.
 - The packages are pre-1.0 and published as `@yeti-org/*` on npm.

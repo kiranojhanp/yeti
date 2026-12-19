@@ -38,8 +38,7 @@
     "yeti",
     "schema",
     "diagram",
-    "erd",
-    "elk"
+    "erd"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

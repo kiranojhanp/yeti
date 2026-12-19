@@ -73,12 +73,13 @@ namespace app:
 ```
 
 The formatter preserves full-line comments and inline comments on namespaces,
-entities, enums, enum values, fields, and import lines.
+entities, enums, enum values, fields, refs, and import lines.
 
 ### Doc comments
 
 A line starting with `///` is a doc comment for the next declaration. Doc
-comments are available on namespaces, entities, enums, enum members, and fields.
+comments are available on namespaces, entities, enums, enum members, fields,
+views, partials, type declarations, and refs.
 
 ```yeti
 /// Application users.
@@ -792,8 +793,8 @@ no backing foreign key.
 
 Run `yeti migrate refs <file>` to convert inline `@fk`, composite body `@fk`, and
 entity-typed relation fields in an existing schema. The command reports
-declarations it cannot migrate, such as `through:` relations and logical-only
-relations.
+declarations it cannot migrate without guessing, such as unsupported or
+conflicting `through:` shapes, malformed targets, and property-name collisions.
 
 ## Relation fields
 
@@ -824,8 +825,8 @@ That is all you need. Yeti infers:
 `@relation` is optional. Use it when you need metadata or disambiguation:
 
 > **Deprecated:** prefer a top-level `ref` with `as:`/`inverse:`. `@relation`
-> remains supported for compatibility, and `through:` still has no ref
-> equivalent.
+> remains supported for compatibility. A `through:` relation also has a ref
+> equivalent: `[through: post_tags]` on a `<>` ref.
 
 ```yeti
 author: users @relation('PostAuthor', >, from: author_id, references: id, map: 'posts_author_fk', onDelete: restrict)
@@ -930,8 +931,15 @@ entity post_tags:
   @primary_key(post_id, tag_id)
 ```
 
-`through:` has no top-level ref equivalent yet. Keep using `@relation` for an
-explicit join entity with extra columns.
+A top-level ref can name the same join entity instead:
+
+```yeti
+ref posts.id <> tags.id [through: post_tags]
+```
+
+The join entity must exist and define foreign keys to both sides; Yeti does not
+create a join table for a `through:` ref. `yeti migrate refs` converts supported
+`@relation(through: ...)` many-to-many relations to this form.
 
 Self relations use `source_id` and `target_id` columns. Implicit many-to-many
 needs a single-column primary key on both entities. Relation fields are still

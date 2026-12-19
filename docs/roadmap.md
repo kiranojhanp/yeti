@@ -122,7 +122,8 @@ created_at: timestamp @db.Timestamptz(3)
 ### 1.4 Doc comments and multiline notes (done)
 
 Status: `///` doc comments attach to namespaces, entities, enums, enum members,
-and fields. Triple-quoted strings work for multiline notes. Doc comments feed
+fields, views, partials, type declarations, and refs. Triple-quoted strings
+work for multiline notes. Doc comments feed
 LSP hover, TypeScript/Zod JSDoc, and SQL comments on PostgreSQL, MySQL, and SQL
 Server. Doc comments on entity attributes remain out of scope.
 
@@ -134,7 +135,7 @@ entity users:
 ```
 
 - Parser: support `///` doc comments on namespaces, entities, enums, enum
-  members, and fields. (done)
+  members, fields, views, partials, type declarations, and refs. (done)
 - AST: add `docComment` to declarations. Keep `#` comments as non-doc comments.
   (done)
 - Generators: doc comments become notes/comments where the dialect supports
@@ -378,8 +379,9 @@ other relation, and TypeScript/Zod expose relation fields.
 ### 3.5 Top-level refs (done)
 
 Status: `ref` declarations support short and block forms, optional names,
-`as`/`inverse` property overrides, `<`, `>`, `-`, `<>`, composite endpoints,
-namespace-qualified endpoints, and bracket settings. Refs expand into the same FK
+`as`/`inverse` property overrides, `<`, `>`, `-`, `<>`, logical `~>`/`~<`/`~-`,
+composite and namespace-qualified endpoints, bracket and multiline settings,
+grouped `refs:` blocks, and `through:` join entities. Refs expand into the same FK
 attributes and join entities as field-level declarations for SQL and diffing, and
 `resolveRelationships` now drives TypeScript/Zod properties. They are the
 recommended relationship syntax; inline `@fk`, `@relation`, and entity-typed

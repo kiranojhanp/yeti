@@ -19,7 +19,8 @@ compare what is actually deployed with what you think is deployed.
 
 `pull` connects to the database, reads its catalog, and builds the same AST that
 the parser produces. The schema is then rendered in the same canonical format as
-`yeti format`.
+`yeti format`. Foreign keys are emitted as top-level `ref` declarations
+(including composite refs), not as `@fk` attributes on fields.
 
 ```bash
 yeti pull --dialect <dialect> [options]
@@ -116,7 +117,7 @@ You can also pass an ADO-style connection string instead of a URL.
 
 | Database detail                              | Result                                                  |
 | -------------------------------------------- | ------------------------------------------------------- |
-| Tables, columns, keys, indexes, foreign keys | Recovered                                               |
+| Tables, columns, keys, indexes, foreign keys | Recovered; foreign keys as top-level `ref`s             |
 | Primary-key and foreign-key actions          | Recovered                                               |
 | Defaults                                     | Recovered when they match a known literal or expression |
 | PostgreSQL enums and arrays                  | Recovered                                               |

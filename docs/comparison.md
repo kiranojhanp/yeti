@@ -20,9 +20,9 @@ module composition, polymorphism, and application/documentation metadata. See
 | Capability                                                       |                 Yeti                  |                             Prisma 8 PSL                              |               DBML               |                   ZenStack                    |
 | ---------------------------------------------------------------- | :-----------------------------------: | :-------------------------------------------------------------------: | :------------------------------: | :-------------------------------------------: |
 | Back-relations / relation fields                                 |            Yes (inferred)             |                                  Yes                                  |               Yes                |                      Yes                      |
-| Implicit many-to-many                                            |         Yes (`@relation(<>)`)         |                      No (explicit junction only)                      |               Yes                |                      Yes                      |
-| Composite foreign keys                                           |              Yes (`@fk`)              |                                  Yes                                  |               Yes                |                      Yes                      |
-| Relation names / FK map                                          |           Yes (`@relation`)           |                                  Yes                                  |               Yes                |                      Yes                      |
+| Implicit many-to-many                                            |      Yes (`ref <>`, `@relation`)      |                      No (explicit junction only)                      |               Yes                |                      Yes                      |
+| Composite foreign keys                                           |          Yes (`ref`, `@fk`)           |                                  Yes                                  |               Yes                |                      Yes                      |
+| Relation names / FK map                                          |       Yes (`ref`, `@relation`)        |                                  Yes                                  |               Yes                |                      Yes                      |
 | Top-level ref declarations                                       |              Yes (`ref`)              |                                  No                                   |           Yes (`Ref`)            |                      No                       |
 | Reusable field bundles                                           |         Partial (fields only)         |                      Yes (`model`/`type` mixins)                      |    Yes (`TablePartial`, full)    |                 Yes (`with`)                  |
 | Type aliases / composite types                                   |             Yes (`type`)              |                   Yes (aliases; composites as JSON)                   |                No                |  Yes (aliases, primitive types, composites)   |
@@ -269,7 +269,8 @@ The remaining Yeti gaps split into:
 Yeti has `#` comments, `///` doc comments, `@note('...')`, and triple-quoted
 multiline notes. It still lacks:
 
-- Notes on indexes, refs, and table groups.
+- Notes on indexes and table groups. Refs have `///` doc comments, but no
+  `@note`.
 - Generic key/value metadata (`@meta`, DBML `Metadata` blocks, custom properties).
 - DBML `Project`, `TableGroup`, `TablePartial`, `Dep`, `Records`,
   `DiagramView`, colors, sticky notes, and table aliases.
@@ -323,7 +324,8 @@ reader. The audit corrected these points:
 - Prisma's storage control, RLS, roles, and policies are database DDL, so they
   are closer to Yeti's scope than application auth.
 - DBML's colors, table groups, diagram views, and project notes are diagram
-  features. Yeti is not a diagram tool today.
+  features. Yeti has a diagram preview and SVG export (VS Code preview and
+  `@yeti-org/diagram`), but it is not a standalone diagramming tool.
 - Yeti should still adopt the parts that improve the schema language itself:
   reusable/constrained types, full partial composition, module composition,
   foreign-key indexes, storage control, native type escapes, richer defaults,
