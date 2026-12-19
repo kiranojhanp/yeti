@@ -8,9 +8,11 @@ import { formatSource } from "@yeti-org/format";
 const { code, errors } = formatSource(source);
 ```
 
-The formatter preserves full-line comments, inline comments on namespaces,
-entities, enums, enum values, and fields, plus import lines. It canonicalizes
-indentation, spacing, type arguments, nullability markers, and attribute order.
+The formatter preserves full-line comments, doc comments, and inline comments
+on namespaces, entities, enums, enum values, fields, and refs, plus import
+lines. It canonicalizes indentation, spacing, type arguments, nullability
+markers, and attribute order, and preserves grouped `refs:` blocks and
+multiline ref settings in the form you wrote them.
 
 ---
 

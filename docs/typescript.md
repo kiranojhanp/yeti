@@ -79,7 +79,9 @@ export interface Posts {
 ```
 
 Interface names are PascalCase versions of the entity names. Column names stay
-as written in the schema.
+as written in the schema. This schema uses a bare `@fk` with no relation field
+or top-level `ref`, so no relationship properties are emitted; see
+[Relations](#relations).
 
 ## Type mapping
 

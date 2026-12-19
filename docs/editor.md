@@ -40,8 +40,8 @@ and supports pan, zoom, fit, reset, draggable nodes with saved positions, collap
 and search/filter, pinned relationship highlighting, and click-to-source. The
 diagram scales with your editor font size; a collapsible **Tools** row holds the
 dialect selector, **Generate SQL**, and the filter. The **Layout** button in the
-footer opens **Snowflake**, **Vertical**, **Horizontal**, and **Manual**
-options, plus **Re-arrange cards**. Manual keeps your dragged card positions and
+footer opens **Snowflake**, **Vertical**, **Horizontal**, **Force-directed**, and
+**Manual** options, plus **Re-arrange cards**. Manual keeps your dragged card positions and
 places new tables at the bottom. Click the color dot in a card header to choose a
 table color; choices are saved per schema. The preview refits when it is resized. Set
 `yeti.diagram.fontSize` to a pixel size for a fixed text size, or leave it at `0`

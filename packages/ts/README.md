@@ -21,7 +21,9 @@ Validation attributes such as `@email`, `@length`, and `@gte` become Zod
 validators. `///` doc comments and lifecycle attributes become JSDoc. Type
 aliases (`type email = varchar(255)`) become named types, composite types
 (`type address:`) become interfaces and Zod objects, and views become read-only
-types.
+types. Top-level refs (`ref posts.author_id > users.id`) and entity-typed
+relation fields become optional relationship properties in TypeScript; Zod
+includes them when you pass `{ relations: true }` to `generateZod`.
 
 ---
 

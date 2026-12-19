@@ -22,7 +22,22 @@ yeti pull --dialect mssql --url 'sqlserver://user:pass@localhost:1433/app?encryp
 
 # Print the parsed AST
 yeti parse schema.yeti
+
+# Format, and generate TypeScript types
+yeti format schema.yeti --check
+yeti types schema.yeti -o types.ts
+yeti types schema.yeti --zod -o schemas.ts
+
+# Generate migration SQL, and rewrite legacy relations as top-level refs
+yeti diff old.yeti new.yeti --transaction -o 002_change.sql
+yeti migrate refs schema.yeti --write
+
+# Schema diffing is PostgreSQL and SQLite only; introspection covers all four dialects.
+# Start the language server on stdio
+yeti lsp
 ```
+
+See the [CLI reference](../../docs/cli.md) for every command, option, exit code, and JSON output shape.
 
 Exit codes: `0` success, `1` internal error, `2` usage error, `3` schema
 findings (parse/validation errors).
