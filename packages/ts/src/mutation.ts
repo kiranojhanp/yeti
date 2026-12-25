@@ -36,12 +36,13 @@ export interface MutationMasks {
 
 export function mutationMasks(
   entity: Entity,
-  relationKeys: string[]
+  relationFields: string[],
+  relationKeys: string[] = relationFields
 ): MutationMasks {
   const insertOmit: string[] = [];
   const insertPartial: string[] = [];
   const updateOmit: string[] = [];
-  const relationSet = new Set(relationKeys);
+  const relationSet = new Set(relationFields);
 
   for (const field of entity.fields) {
     if (relationSet.has(field.name)) continue;

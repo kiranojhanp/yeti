@@ -1,5 +1,6 @@
 import type { Namespace } from "@yeti-org/parse";
 import { analyzeRelations, expandPartials } from "@yeti-org/parse";
+import { mutationMasks } from "./mutation";
 import { objectRefinements } from "./validation";
 import type { GenerateOptions } from "./types";
 import {
@@ -13,6 +14,11 @@ import {
   zodBaseType,
   zodFieldType,
 } from "./utils";
+
+function renderMask(keys: string[]): string {
+  return `{ ${keys.map((key) => `${propertyName(key)}: true`).join(", ")} }`;
+}
+
 export function generateZod(
   ast: Namespace[],
   options: GenerateOptions = {}
@@ -119,12 +125,19 @@ export function generateZod(
         lines.push(...renderJsDoc(note));
       }
 
-      lines.push(`export const ${name} = z.object({`);
+      const baseName = `${name}Base`;
+      lines.push(`const ${baseName} = z.object({`);
 
       const includeRelations = options.relations ?? false;
+      const relationFields: string[] = [];
+      const relationKeys: string[] = [];
 
       for (const field of entity.fields) {
-        if (relations.has(field)) continue;
+        if (relations.has(field)) {
+          relationFields.push(field.name);
+          if (includeRelations) relationKeys.push(field.name);
+          continue;
+        }
 
         const fieldNote =
           field.docComment ??
@@ -169,6 +182,7 @@ export function generateZod(
         for (const property of refProperties.get(
           `${namespace.name}\u0000${entity.name}`
         ) ?? []) {
+          relationKeys.push(property.name);
           const target =
             /* v8 ignore next -- ref properties only resolve to known targets @preserve */
             names.entities.get(
@@ -188,9 +202,11 @@ export function generateZod(
         }
       }
 
+      lines.push("});", "");
+
       const refinements = objectRefinements(entity);
       if (refinements.length > 0) {
-        lines.push("}).superRefine((data, ctx) => {");
+        lines.push(`export const ${name} = ${baseName}.superRefine((data, ctx) => {`);
         for (const refinement of refinements) {
           lines.push(`  if (!(${refinement.expression})) {`);
           lines.push(
@@ -200,8 +216,40 @@ export function generateZod(
         }
         lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
       } else {
-        lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
+        lines.push(`export const ${name} = ${baseName};`);
+        lines.push(`export type ${name} = z.infer<typeof ${name}>;`, "");
       }
+
+      const { insertOmit, insertPartial, updateOmit } = mutationMasks(
+        entity,
+        relationFields,
+        relationKeys
+      );
+
+      let insertSchema = baseName;
+      if (insertOmit.length > 0) {
+        insertSchema += `.omit(${renderMask(insertOmit)})`;
+      }
+      if (insertPartial.length > 0) {
+        insertSchema += `.partial(${renderMask(insertPartial)})`;
+      }
+      insertSchema += ".strict()";
+      lines.push(`export const ${name}InsertSchema = ${insertSchema};`);
+      lines.push(
+        `export type ${name}Insert = z.infer<typeof ${name}InsertSchema>;`,
+        ""
+      );
+
+      let updateSchema = baseName;
+      if (updateOmit.length > 0) {
+        updateSchema += `.omit(${renderMask(updateOmit)})`;
+      }
+      updateSchema += ".partial().strict()";
+      lines.push(`export const ${name}UpdateSchema = ${updateSchema};`);
+      lines.push(
+        `export type ${name}Update = z.infer<typeof ${name}UpdateSchema>;`,
+        ""
+      );
     }
   }
 

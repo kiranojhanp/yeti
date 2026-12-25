@@ -163,7 +163,7 @@ describe("yeti types", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('import { z } from "zod";');
-    expect(result.stdout).toContain("export const Users = z.object({");
+    expect(result.stdout).toContain("const UsersBase = z.object({");
   });
 
   it("writes generated types to a file", () => {

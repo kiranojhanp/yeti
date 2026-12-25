@@ -27,24 +27,48 @@ exports[`legacy output snapshots > keeps legacy Zod output stable 1`] = `
 
 import { z } from "zod";
 
-export const Users = z.object({
+const UsersBase = z.object({
   id: z.number().int(),
   posts: z.lazy(() => z.array(Posts)).optional(),
 });
+
+export const Users = UsersBase;
 export type Users = z.infer<typeof Users>;
 
-export const Posts = z.object({
+export const UsersInsertSchema = UsersBase.omit({ id: true, posts: true }).strict();
+export type UsersInsert = z.infer<typeof UsersInsertSchema>;
+
+export const UsersUpdateSchema = UsersBase.omit({ id: true, posts: true }).partial().strict();
+export type UsersUpdate = z.infer<typeof UsersUpdateSchema>;
+
+const PostsBase = z.object({
   id: z.number().int(),
   author_id: z.number().int(),
   author: z.lazy(() => Users).optional(),
   tags: z.lazy(() => z.array(Tags)).optional(),
 });
+
+export const Posts = PostsBase;
 export type Posts = z.infer<typeof Posts>;
 
-export const Tags = z.object({
+export const PostsInsertSchema = PostsBase.omit({ id: true, author: true, tags: true }).strict();
+export type PostsInsert = z.infer<typeof PostsInsertSchema>;
+
+export const PostsUpdateSchema = PostsBase.omit({ id: true, author: true, tags: true }).partial().strict();
+export type PostsUpdate = z.infer<typeof PostsUpdateSchema>;
+
+const TagsBase = z.object({
   id: z.number().int(),
   posts: z.lazy(() => z.array(Posts)).optional(),
 });
+
+export const Tags = TagsBase;
 export type Tags = z.infer<typeof Tags>;
+
+export const TagsInsertSchema = TagsBase.omit({ id: true, posts: true }).strict();
+export type TagsInsert = z.infer<typeof TagsInsertSchema>;
+
+export const TagsUpdateSchema = TagsBase.omit({ id: true, posts: true }).partial().strict();
+export type TagsUpdate = z.infer<typeof TagsUpdateSchema>;
 "
 `;
