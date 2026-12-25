@@ -16,6 +16,7 @@ share one source of truth between DDL and application code.
 - [Relations](#relations)
 - [Multiple namespaces](#multiple-namespaces)
 - [Zod schemas](#zod-schemas)
+- [Mutation schemas](#mutation-schemas)
 - [Doc comments](#doc-comments)
 - [Lifecycle metadata](#lifecycle-metadata)
 - [Validation](#validation)
@@ -325,6 +326,72 @@ Nullable fields become `.nullable()`. Arrays become `z.array(...)`. JSON and
 unknown types become `z.unknown()`. Binary fields become
 `z.instanceof(Uint8Array)`.
 
+## Mutation schemas
+
+Each entity also gets `XInsertSchema` and `XUpdateSchema` with inferred
+`XInsert` and `XUpdate` types. They are derived from a shared base object so
+field validators are defined once and reused by the row, insert, and update
+schemas.
+
+```yeti
+entity users:
+  id: serial @pk
+  email: varchar(255)!
+  nickname: text
+  role: role! @default('member')
+  created_at: timestamp! @default(now())
+  updated_at: timestamp! @updated_at
+```
+
+```ts
+const UsersBase = z.object({
+  id: z.number().int(),
+  email: z.string(),
+  nickname: z.string().nullable(),
+  role: Role,
+  created_at: z.string(),
+  /** Application-managed update timestamp. */
+  updated_at: z.string(),
+});
+
+export const Users = UsersBase;
+export type Users = z.infer<typeof Users>;
+
+export const UsersInsertSchema = UsersBase
+  .omit({ id: true, created_at: true, updated_at: true })
+  .partial({ nickname: true, role: true })
+  .strict();
+export type UsersInsert = z.infer<typeof UsersInsertSchema>;
+
+export const UsersUpdateSchema = UsersBase.omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+})
+  .partial()
+  .strict();
+export type UsersUpdate = z.infer<typeof UsersUpdateSchema>;
+```
+
+The rules:
+
+- Generated and lifecycle-managed fields are absent from both mutation
+  schemas: `serial`, `bigserial`, `smallserial`, `@default(autoincrement())`,
+  `@default(dbgenerated(...))`, `@default(now())`, `@default(uuid())`,
+  `@default(cuid())`, `@default(nanoid())`, `@default(ulid())`, `@updated_at`,
+  `@on_create(...)`, and `@on_update(...)`.
+- Primary keys are always absent from update. A primary key with no generated
+  default is still required on insert.
+- On insert, nullable fields are `.nullable().optional()` and fields with
+  literal defaults are optional so callers can override them.
+- On update, every remaining mutable field is optional and nullable fields
+  accept `null`.
+- Both mutation schemas are `.strict()`.
+- Relation properties are always absent from mutation schemas, even when
+  generated with `{ relations: true }`.
+- Cross-field checks apply to insert schemas. Update checks only run when every
+  field they reference is present.
+
 ## Doc comments
 
 `///` doc comments and `@note(...)` become JSDoc. Doc comments take precedence
@@ -370,8 +437,8 @@ export interface Users {
 }
 ```
 
-The same notes appear in Zod output. `yeti types` does not generate separate
-create/update input schemas yet.
+The same notes appear in Zod output. See
+[Mutation schemas](#mutation-schemas) for the generated insert/update schemas.
 
 ## Validation
 
