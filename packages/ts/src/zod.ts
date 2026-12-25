@@ -1,7 +1,11 @@
 import type { Namespace } from "@yeti-org/parse";
 import { analyzeRelations, expandPartials } from "@yeti-org/parse";
 import { mutationMasks } from "./mutation";
-import { objectRefinements } from "./validation";
+import {
+  dataProperty,
+  objectRefinements,
+  type ObjectRefinement,
+} from "./validation";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,
@@ -17,6 +21,39 @@ import {
 
 function renderMask(keys: string[]): string {
   return `{ ${keys.map((key) => `${propertyName(key)}: true`).join(", ")} }`;
+}
+
+function pushZodSchema(
+  lines: string[],
+  declaration: string,
+  expression: string,
+  typeLine: string,
+  refinements: ObjectRefinement[],
+  requireDefined: boolean
+): void {
+  if (refinements.length === 0) {
+    lines.push(`${declaration} = ${expression};`, typeLine, "");
+    return;
+  }
+
+  lines.push(`${declaration} = ${expression}.superRefine((data, ctx) => {`);
+  for (const refinement of refinements) {
+    const check = `!(${refinement.expression})`;
+    const condition = requireDefined
+      ? [
+          ...refinement.fields.map(
+            (field) => `${dataProperty(field)} !== undefined`
+          ),
+          check,
+        ].join(" && ")
+      : check;
+    lines.push(`  if (${condition}) {`);
+    lines.push(
+      `    ctx.addIssue({ code: z.ZodIssueCode.custom, message: ${JSON.stringify(refinement.message)}, path: [${JSON.stringify(refinement.path)}] });`
+    );
+    lines.push("  }");
+  }
+  lines.push("});", typeLine, "");
 }
 
 export function generateZod(
@@ -205,25 +242,33 @@ export function generateZod(
       lines.push("});", "");
 
       const refinements = objectRefinements(entity);
-      if (refinements.length > 0) {
-        lines.push(`export const ${name} = ${baseName}.superRefine((data, ctx) => {`);
-        for (const refinement of refinements) {
-          lines.push(`  if (!(${refinement.expression})) {`);
-          lines.push(
-            `    ctx.addIssue({ code: z.ZodIssueCode.custom, message: ${JSON.stringify(refinement.message)}, path: [${JSON.stringify(refinement.path)}] });`
-          );
-          lines.push("  }");
-        }
-        lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
-      } else {
-        lines.push(`export const ${name} = ${baseName};`);
-        lines.push(`export type ${name} = z.infer<typeof ${name}>;`, "");
-      }
+      pushZodSchema(
+        lines,
+        `export const ${name}`,
+        baseName,
+        `export type ${name} = z.infer<typeof ${name}>;`,
+        refinements,
+        false
+      );
 
       const { insertOmit, insertPartial, updateOmit } = mutationMasks(
         entity,
         relationFields,
         relationKeys
+      );
+
+      const insertIncluded = new Set<string>();
+      const updateIncluded = new Set<string>();
+      for (const field of entity.fields) {
+        if (relations.has(field)) continue;
+        if (!insertOmit.includes(field.name)) insertIncluded.add(field.name);
+        if (!updateOmit.includes(field.name)) updateIncluded.add(field.name);
+      }
+      const insertRefinements = refinements.filter((refinement) =>
+        refinement.fields.every((field) => insertIncluded.has(field))
+      );
+      const updateRefinements = refinements.filter((refinement) =>
+        refinement.fields.every((field) => updateIncluded.has(field))
       );
 
       let insertSchema = baseName;
@@ -234,10 +279,13 @@ export function generateZod(
         insertSchema += `.partial(${renderMask(insertPartial)})`;
       }
       insertSchema += ".strict()";
-      lines.push(`export const ${name}InsertSchema = ${insertSchema};`);
-      lines.push(
+      pushZodSchema(
+        lines,
+        `export const ${name}InsertSchema`,
+        insertSchema,
         `export type ${name}Insert = z.infer<typeof ${name}InsertSchema>;`,
-        ""
+        insertRefinements,
+        false
       );
 
       let updateSchema = baseName;
@@ -245,10 +293,13 @@ export function generateZod(
         updateSchema += `.omit(${renderMask(updateOmit)})`;
       }
       updateSchema += ".partial().strict()";
-      lines.push(`export const ${name}UpdateSchema = ${updateSchema};`);
-      lines.push(
+      pushZodSchema(
+        lines,
+        `export const ${name}UpdateSchema`,
+        updateSchema,
         `export type ${name}Update = z.infer<typeof ${name}UpdateSchema>;`,
-        ""
+        updateRefinements,
+        true
       );
     }
   }

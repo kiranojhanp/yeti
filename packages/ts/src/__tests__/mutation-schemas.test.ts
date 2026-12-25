@@ -132,4 +132,52 @@ describe("Zod mutation schemas", () => {
     );
     expect(schemaLine(output, "PostsInsertSchema")).not.toContain("author");
   });
+
+  it("applies cross-field refinements to insert and update schemas", () => {
+    const output = generateZod(
+      ast(`namespace app:
+  entity accounts:
+    id: serial @pk
+    password: text @equalsField('confirm')
+    confirm: text
+    role: text @requiredIf('status', 'active')
+    status: text
+`)
+    );
+
+    expect(
+      schemaLine(output, "AccountsInsertSchema")
+    ).toBe(
+      'export const AccountsInsertSchema = AccountsBase.omit({ id: true }).partial({ password: true, confirm: true, role: true, status: true }).strict().superRefine((data, ctx) => {'
+    );
+    expect(output).toContain("if (!(data.password === data.confirm)) {");
+    expect(output).toContain(
+      'if (!(!(data.status === "active") || data.role != null)) {'
+    );
+
+    expect(
+      schemaLine(output, "AccountsUpdateSchema")
+    ).toBe(
+      "export const AccountsUpdateSchema = AccountsBase.omit({ id: true }).partial().strict().superRefine((data, ctx) => {"
+    );
+    expect(output).toContain(
+      "if (data.password !== undefined && data.confirm !== undefined && !(data.password === data.confirm)) {"
+    );
+    expect(output).toContain(
+      'if (data.status !== undefined && data.role !== undefined && !(!(data.status === "active") || data.role != null)) {'
+    );
+  });
+
+  it("skips refinements that reference fields absent from derived schemas", () => {
+    const output = generateZod(
+      ast(`namespace app:
+  entity items:
+    id: serial @pk
+    code: text @equalsField('id')
+    alias: text
+`)
+    );
+
+    expect(output.match(/data\.code === data\.id/g)).toHaveLength(1);
+  });
 });

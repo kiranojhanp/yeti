@@ -220,6 +220,7 @@ function regexPattern(pattern: string): string {
 }
 
 export interface ObjectRefinement {
+  fields: string[];
   expression: string;
   message: string;
   path: string;
@@ -234,11 +235,12 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
       const target = attr.params[0];
       if (!target) continue;
 
-      const left = prop(field.name);
-      const right = prop(target);
+      const left = dataProperty(field.name);
+      const right = dataProperty(target);
 
       if (name === "equalsfield") {
         refinements.push({
+          fields: [field.name, target],
           expression: `${left} === ${right}`,
           message: attr.params[1] ?? `${field.name} must match ${target}`,
           path: field.name,
@@ -249,6 +251,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
         const jsOperator =
           operator === "=" ? "===" : operator === "<>" ? "!==" : operator;
         refinements.push({
+          fields: [field.name, target],
           expression: `${left} ${jsOperator} ${right}`,
           message:
             attr.params[2] ?? `${field.name} must be ${operator} ${target}`,
@@ -256,12 +259,14 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
         });
       } else if (name === "afterfield") {
         refinements.push({
+          fields: [field.name, target],
           expression: `${left} > ${right}`,
           message: attr.params[1] ?? `${field.name} must be after ${target}`,
           path: field.name,
         });
       } else if (name === "beforefield") {
         refinements.push({
+          fields: [field.name, target],
           expression: `${left} < ${right}`,
           message: attr.params[1] ?? `${field.name} must be before ${target}`,
           path: field.name,
@@ -269,6 +274,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
       } else if (name === "requiredif") {
         const value = literal(attr.params[1] ?? "", attr.paramKinds?.[1]);
         refinements.push({
+          fields: [target, field.name],
           expression: `!(${right} === ${value}) || ${left} != null`,
           message:
             attr.params[2] ??
@@ -276,15 +282,17 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           path: field.name,
         });
       } else if (name === "exactlyoneof") {
-        const fields = attr.params.map(prop);
+        const fields = attr.params.map(dataProperty);
         refinements.push({
+          fields: [...new Set(attr.params)],
           expression: `[${fields.join(", ")}].filter((value) => value != null).length === 1`,
           message: `Exactly one of ${attr.params.join(", ")} is required`,
           path: field.name,
         });
       } else if (name === "atleastoneof") {
-        const fields = attr.params.map(prop);
+        const fields = attr.params.map(dataProperty);
         refinements.push({
+          fields: [...new Set(attr.params)],
           expression: `[${fields.join(", ")}].some((value) => value != null)`,
           message: `At least one of ${attr.params.join(", ")} is required`,
           path: field.name,
@@ -296,7 +304,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
   return refinements;
 }
 
-function prop(name: string): string {
+export function dataProperty(name: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)
     ? `data.${name}`
     : `data[${JSON.stringify(name)}]`;
