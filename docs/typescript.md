@@ -389,8 +389,9 @@ The rules:
 - Both mutation schemas are `.strict()`.
 - Relation properties are always absent from mutation schemas, even when
   generated with `{ relations: true }`.
-- Cross-field checks apply to insert schemas. Update checks only run when every
-  field they reference is present.
+- Cross-field checks apply to insert schemas; ordering comparisons are skipped
+  when an optional operand is omitted. Update checks only run when every field
+  they reference is present.
 
 ## Doc comments
 

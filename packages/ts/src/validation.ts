@@ -224,6 +224,7 @@ export interface ObjectRefinement {
   expression: string;
   message: string;
   path: string;
+  guardMissing: boolean;
 }
 
 export function objectRefinements(entity: Entity): ObjectRefinement[] {
@@ -244,6 +245,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           expression: `${left} === ${right}`,
           message: attr.params[1] ?? `${field.name} must match ${target}`,
           path: field.name,
+          guardMissing: false,
         });
       } else if (name === "comparefield") {
         const operator = attr.params[1];
@@ -256,6 +258,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           message:
             attr.params[2] ?? `${field.name} must be ${operator} ${target}`,
           path: field.name,
+          guardMissing: true,
         });
       } else if (name === "afterfield") {
         refinements.push({
@@ -263,6 +266,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           expression: `${left} > ${right}`,
           message: attr.params[1] ?? `${field.name} must be after ${target}`,
           path: field.name,
+          guardMissing: true,
         });
       } else if (name === "beforefield") {
         refinements.push({
@@ -270,6 +274,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           expression: `${left} < ${right}`,
           message: attr.params[1] ?? `${field.name} must be before ${target}`,
           path: field.name,
+          guardMissing: true,
         });
       } else if (name === "requiredif") {
         const value = literal(attr.params[1] ?? "", attr.paramKinds?.[1]);
@@ -280,6 +285,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
             attr.params[2] ??
             `${field.name} is required when ${target} is ${attr.params[1]}`,
           path: field.name,
+          guardMissing: false,
         });
       } else if (name === "exactlyoneof") {
         const fields = attr.params.map(dataProperty);
@@ -288,6 +294,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           expression: `[${fields.join(", ")}].filter((value) => value != null).length === 1`,
           message: `Exactly one of ${attr.params.join(", ")} is required`,
           path: field.name,
+          guardMissing: false,
         });
       } else if (name === "atleastoneof") {
         const fields = attr.params.map(dataProperty);
@@ -296,6 +303,7 @@ export function objectRefinements(entity: Entity): ObjectRefinement[] {
           expression: `[${fields.join(", ")}].some((value) => value != null)`,
           message: `At least one of ${attr.params.join(", ")} is required`,
           path: field.name,
+          guardMissing: false,
         });
       }
     }

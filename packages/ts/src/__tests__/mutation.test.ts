@@ -153,6 +153,41 @@ describe("mutationMasks", () => {
     });
   });
 
+  it("keeps literal string defaults that resemble generated calls writable", () => {
+    const events = entity(
+      `namespace app:
+  entity events:
+    id: serial @pk
+    literal_now: text! @default('now()')
+    literal_uuid: text! @default('uuid()')
+    literal_cuid: text! @default('cuid()')
+`,
+      "events"
+    );
+
+    expect(mutationMasks(events, [])).toEqual({
+      insertOmit: ["id"],
+      insertPartial: ["literal_now", "literal_uuid", "literal_cuid"],
+      updateOmit: ["id"],
+    });
+  });
+
+  it("does not duplicate relation keys already omitted", () => {
+    const users = entity(
+      `namespace app:
+  entity users:
+    id: serial @pk
+`,
+      "users"
+    );
+
+    expect(mutationMasks(users, [], ["id", "id"])).toEqual({
+      insertOmit: ["id"],
+      insertPartial: [],
+      updateOmit: ["id"],
+    });
+  });
+
   it("classifies fields expanded from partials", () => {
     const users = entity(
       `namespace app:

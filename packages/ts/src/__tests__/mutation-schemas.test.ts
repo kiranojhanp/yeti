@@ -189,6 +189,29 @@ describe("Zod mutation schemas", () => {
     );
   });
 
+  it("guards comparison refinements when optional operands are omitted on insert", () => {
+    const output = generateZod(
+      ast(`namespace app:
+  entity windows:
+    id: serial @pk
+    min: integer! @default(0) @compareField('max', '<=')
+    max: integer! @default(10)
+    starts_at: timestamp @afterField('ends_at')
+    ends_at: timestamp
+`)
+    );
+    const insertStart = output.indexOf("export const WindowsInsertSchema =");
+    const insertEnd = output.indexOf("export type WindowsInsert =");
+    const insertSection = output.slice(insertStart, insertEnd);
+
+    expect(insertSection).toContain(
+      "if (data.min !== undefined && data.max !== undefined && !(data.min <= data.max)) {"
+    );
+    expect(insertSection).toContain(
+      "if (data.starts_at !== undefined && data.ends_at !== undefined && !(data.starts_at > data.ends_at)) {"
+    );
+  });
+
   it("skips refinements that reference fields absent from derived schemas", () => {
     const output = generateZod(
       ast(`namespace app:
@@ -300,6 +323,31 @@ describe("generated mutation schemas at runtime", () => {
         confirm: "a",
       }).success
     ).toBe(true);
+  });
+
+  it("accepts omitted optional comparison operands on insert", async () => {
+    const generated = await loadGenerated(`namespace app:
+  entity windows:
+    id: serial @pk
+    min: integer! @default(0) @compareField('max', '<=')
+    max: integer! @default(10)
+    starts_at: timestamp @afterField('ends_at')
+    ends_at: timestamp
+`);
+
+    expect(generated.WindowsInsertSchema.parse({})).toEqual({});
+    expect(
+      generated.WindowsInsertSchema.parse({ min: 1, max: 3 })
+    ).toEqual({ min: 1, max: 3 });
+    expect(
+      generated.WindowsInsertSchema.safeParse({ min: 5, max: 3 }).success
+    ).toBe(false);
+    expect(
+      generated.WindowsInsertSchema.safeParse({
+        starts_at: "2026-01-01",
+        ends_at: "2026-01-02",
+      }).success
+    ).toBe(false);
   });
 
   it("supports quoted field names in generated code", async () => {

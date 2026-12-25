@@ -23,13 +23,15 @@ function renderMask(keys: string[]): string {
   return `{ ${keys.map((key) => `${propertyName(key)}: true`).join(", ")} }`;
 }
 
+type RefinementGuard = "none" | "comparisons" | "all";
+
 function pushZodSchema(
   lines: string[],
   declaration: string,
   expression: string,
   typeLine: string,
   refinements: ObjectRefinement[],
-  requireDefined: boolean
+  guard: RefinementGuard
 ): void {
   if (refinements.length === 0) {
     lines.push(`${declaration} = ${expression};`, typeLine, "");
@@ -39,7 +41,9 @@ function pushZodSchema(
   lines.push(`${declaration} = ${expression}.superRefine((data, ctx) => {`);
   for (const refinement of refinements) {
     const check = `!(${refinement.expression})`;
-    const condition = requireDefined
+    const needsGuard =
+      guard === "all" || (guard === "comparisons" && refinement.guardMissing);
+    const condition = needsGuard
       ? [
           ...refinement.fields.map(
             (field) => `${dataProperty(field)} !== undefined`
@@ -248,7 +252,7 @@ export function generateZod(
         baseName,
         `export type ${name} = z.infer<typeof ${name}>;`,
         refinements,
-        false
+        "none"
       );
 
       const { insertOmit, insertPartial, updateOmit } = mutationMasks(
@@ -285,7 +289,7 @@ export function generateZod(
         insertSchema,
         `export type ${name}Insert = z.infer<typeof ${name}InsertSchema>;`,
         insertRefinements,
-        false
+        "comparisons"
       );
 
       let updateSchema = baseName;
@@ -299,7 +303,7 @@ export function generateZod(
         updateSchema,
         `export type ${name}Update = z.infer<typeof ${name}UpdateSchema>;`,
         updateRefinements,
-        true
+        "all"
       );
     }
   }

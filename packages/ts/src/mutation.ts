@@ -21,9 +21,11 @@ function isGeneratedField(field: Field): boolean {
     return true;
   }
 
-  const defaultValue = field.attributes
-    .find((attr) => attr.name.toLowerCase() === "default")
-    ?.params?.[0]?.trim();
+  const defaultAttr = field.attributes.find(
+    (attr) => attr.name.toLowerCase() === "default"
+  );
+  if (defaultAttr?.paramKinds?.[0] === "string") return false;
+  const defaultValue = defaultAttr?.params[0]?.trim();
 
   return defaultValue !== undefined && GENERATED_DEFAULT.test(defaultValue);
 }
