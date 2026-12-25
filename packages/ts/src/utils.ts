@@ -92,14 +92,18 @@ export function hasAttr(field: Field, name: string): boolean {
   return field.attributes.some((attr) => attr.name.toLowerCase() === name);
 }
 
-export function isNotNull(entity: Entity, field: Field): boolean {
-  if (field.nullability === "not_null") return true;
+export function isPrimaryKey(entity: Entity, field: Field): boolean {
   if (hasAttr(field, "pk")) return true;
 
   const composite = entity.attributes?.find(
     (attr) => attr.name.toLowerCase() === "primary_key"
   );
   return Boolean(composite?.params.includes(field.name));
+}
+
+export function isNotNull(entity: Entity, field: Field): boolean {
+  if (field.nullability === "not_null") return true;
+  return isPrimaryKey(entity, field);
 }
 
 export function propertyName(name: string): string {
