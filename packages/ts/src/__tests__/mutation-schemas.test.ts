@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { YetiParser } from "@yeti-org/parse";
 import { generateZod } from "../index";
+
+async function loadGenerated(source: string) {
+  const packageDir = fileURLToPath(new URL("../../", import.meta.url));
+  const file = join(
+    packageDir,
+    `.generated-mutation-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.mjs`
+  );
+  const js = generateZod(ast(source))
+    .split("\n")
+    .filter((line) => !line.startsWith("export type "))
+    .join("\n");
+  writeFileSync(file, js);
+  try {
+    return await import(pathToFileURL(file).href);
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
 
 function ast(source: string) {
   const { ast: result, errors } = new YetiParser(source).parse();
@@ -179,5 +200,126 @@ describe("Zod mutation schemas", () => {
     );
 
     expect(output.match(/data\.code === data\.id/g)).toHaveLength(1);
+  });
+});
+
+describe("generated mutation schemas at runtime", () => {
+  it("parses inserts and updates with the expected defaults and omissions", async () => {
+    const generated = await loadGenerated(todosSchema);
+
+    expect(
+      generated.TodosInsertSchema.parse({ owner_id: "u", title: "t" })
+    ).toEqual({ owner_id: "u", title: "t" });
+    expect(
+      generated.TodosInsertSchema.parse({
+        owner_id: "u",
+        title: "t",
+        status: "done",
+        position: 2,
+      })
+    ).toEqual({
+      owner_id: "u",
+      title: "t",
+      status: "done",
+      position: 2,
+    });
+    expect(() =>
+      generated.TodosInsertSchema.parse({ title: "t" })
+    ).toThrow();
+    expect(() =>
+      generated.TodosInsertSchema.parse({ owner_id: "u" })
+    ).toThrow();
+    expect(() =>
+      generated.TodosInsertSchema.parse({
+        owner_id: "u",
+        title: "t",
+        id: "x",
+      })
+    ).toThrow();
+    expect(() =>
+      generated.TodosInsertSchema.parse({
+        owner_id: "u",
+        title: "t",
+        extra: true,
+      })
+    ).toThrow();
+
+    expect(generated.TodosUpdateSchema.parse({ title: "t2" })).toEqual({
+      title: "t2",
+    });
+    expect(generated.TodosUpdateSchema.parse({ status: "done" })).toEqual({
+      status: "done",
+    });
+    expect(generated.TodosUpdateSchema.parse({ note: null })).toEqual({
+      note: null,
+    });
+    expect(() => generated.TodosUpdateSchema.parse({ id: "x" })).toThrow();
+    expect(() =>
+      generated.TodosUpdateSchema.parse({ extra: true })
+    ).toThrow();
+  });
+
+  it("enforces cross-field refinements on insert and guards them on update", async () => {
+    const generated = await loadGenerated(`namespace app:
+  entity accounts:
+    id: serial @pk
+    password: text @equalsField('confirm')
+    confirm: text
+    role: text @requiredIf('status', 'active')
+    status: text
+`);
+
+    expect(
+      generated.AccountsInsertSchema.safeParse({
+        password: "a",
+        confirm: "a",
+      }).success
+    ).toBe(true);
+    expect(
+      generated.AccountsInsertSchema.safeParse({ password: "a" }).success
+    ).toBe(false);
+    expect(
+      generated.AccountsInsertSchema.safeParse({
+        password: "a",
+        confirm: "b",
+      }).success
+    ).toBe(false);
+
+    expect(
+      generated.AccountsUpdateSchema.safeParse({ password: "a" }).success
+    ).toBe(true);
+    expect(
+      generated.AccountsUpdateSchema.safeParse({
+        password: "a",
+        confirm: "b",
+      }).success
+    ).toBe(false);
+    expect(
+      generated.AccountsUpdateSchema.safeParse({
+        password: "a",
+        confirm: "a",
+      }).success
+    ).toBe(true);
+  });
+
+  it("supports quoted field names in generated code", async () => {
+    const generated = await loadGenerated(`namespace app:
+  entity "user data":
+    "user id": uuid @pk
+    "user name": text
+`);
+
+    expect(
+      generated.UserDataInsertSchema.parse({
+        "user id": "id-1",
+        "user name": "Ada",
+      })
+    ).toEqual({ "user id": "id-1", "user name": "Ada" });
+    expect(
+      generated.UserDataUpdateSchema.parse({ "user name": "Grace" })
+    ).toEqual({ "user name": "Grace" });
+    expect(() =>
+      generated.UserDataUpdateSchema.parse({ "user id": "x" })
+    ).toThrow();
   });
 });
