@@ -216,7 +216,7 @@ describe("playground compiler", () => {
     expect(result.types).toContain("author?: Users;");
     expect(result.types).toContain("Free-form biography.");
     expect(result.types).toContain("created_at: string;");
-    expect(result.zod).toContain("export const Users = z.object(");
+    expect(result.zod).toContain("const UsersBase = z.object(");
     expect(result.zod).toContain(".email()");
     expect(result.zod).toContain(".min(2).max(80)");
     expect(result.zod).toContain("z.enum(");
@@ -368,6 +368,6 @@ describe("playground compiler", () => {
     expect(result.sql).toBe("");
     // A dialect-specific SQL failure must not blank the other outputs.
     expect(result.types).toContain("export interface T");
-    expect(result.zod).toContain("export const T = z.object(");
+    expect(result.zod).toContain("const TBase = z.object(");
   });
 });
