@@ -1,6 +1,11 @@
 import type { Namespace } from "@yeti-org/parse";
 import { analyzeRelations, expandPartials } from "@yeti-org/parse";
-import { objectRefinements } from "./validation";
+import { mutationMasks } from "./mutation";
+import {
+  dataProperty,
+  objectRefinements,
+  type ObjectRefinement,
+} from "./validation";
 import type { GenerateOptions } from "./types";
 import {
   attrParam,
@@ -13,6 +18,48 @@ import {
   zodBaseType,
   zodFieldType,
 } from "./utils";
+
+function renderMask(keys: string[]): string {
+  return `{ ${keys.map((key) => `${propertyName(key)}: true`).join(", ")} }`;
+}
+
+type RefinementGuard = "none" | "comparisons" | "all";
+
+function pushZodSchema(
+  lines: string[],
+  declaration: string,
+  expression: string,
+  typeLine: string,
+  refinements: ObjectRefinement[],
+  guard: RefinementGuard
+): void {
+  if (refinements.length === 0) {
+    lines.push(`${declaration} = ${expression};`, typeLine, "");
+    return;
+  }
+
+  lines.push(`${declaration} = ${expression}.superRefine((data, ctx) => {`);
+  for (const refinement of refinements) {
+    const check = `!(${refinement.expression})`;
+    const needsGuard =
+      guard === "all" || (guard === "comparisons" && refinement.guardMissing);
+    const condition = needsGuard
+      ? [
+          ...refinement.fields.map(
+            (field) => `${dataProperty(field)} !== undefined`
+          ),
+          check,
+        ].join(" && ")
+      : check;
+    lines.push(`  if (${condition}) {`);
+    lines.push(
+      `    ctx.addIssue({ code: z.ZodIssueCode.custom, message: ${JSON.stringify(refinement.message)}, path: [${JSON.stringify(refinement.path)}] });`
+    );
+    lines.push("  }");
+  }
+  lines.push("});", typeLine, "");
+}
+
 export function generateZod(
   ast: Namespace[],
   options: GenerateOptions = {}
@@ -119,12 +166,19 @@ export function generateZod(
         lines.push(...renderJsDoc(note));
       }
 
-      lines.push(`export const ${name} = z.object({`);
+      const baseName = `${name}Base`;
+      lines.push(`const ${baseName} = z.object({`);
 
       const includeRelations = options.relations ?? false;
+      const relationFields: string[] = [];
+      const relationKeys: string[] = [];
 
       for (const field of entity.fields) {
-        if (relations.has(field)) continue;
+        if (relations.has(field)) {
+          relationFields.push(field.name);
+          if (includeRelations) relationKeys.push(field.name);
+          continue;
+        }
 
         const fieldNote =
           field.docComment ??
@@ -169,6 +223,7 @@ export function generateZod(
         for (const property of refProperties.get(
           `${namespace.name}\u0000${entity.name}`
         ) ?? []) {
+          relationKeys.push(property.name);
           const target =
             /* v8 ignore next -- ref properties only resolve to known targets @preserve */
             names.entities.get(
@@ -188,20 +243,68 @@ export function generateZod(
         }
       }
 
+      lines.push("});", "");
+
       const refinements = objectRefinements(entity);
-      if (refinements.length > 0) {
-        lines.push("}).superRefine((data, ctx) => {");
-        for (const refinement of refinements) {
-          lines.push(`  if (!(${refinement.expression})) {`);
-          lines.push(
-            `    ctx.addIssue({ code: z.ZodIssueCode.custom, message: ${JSON.stringify(refinement.message)}, path: [${JSON.stringify(refinement.path)}] });`
-          );
-          lines.push("  }");
-        }
-        lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
-      } else {
-        lines.push("});", `export type ${name} = z.infer<typeof ${name}>;`, "");
+      pushZodSchema(
+        lines,
+        `export const ${name}`,
+        baseName,
+        `export type ${name} = z.infer<typeof ${name}>;`,
+        refinements,
+        "none"
+      );
+
+      const { insertOmit, insertPartial, updateOmit } = mutationMasks(
+        entity,
+        relationFields,
+        relationKeys
+      );
+
+      const insertIncluded = new Set<string>();
+      const updateIncluded = new Set<string>();
+      for (const field of entity.fields) {
+        if (relations.has(field)) continue;
+        if (!insertOmit.includes(field.name)) insertIncluded.add(field.name);
+        if (!updateOmit.includes(field.name)) updateIncluded.add(field.name);
       }
+      const insertRefinements = refinements.filter((refinement) =>
+        refinement.fields.every((field) => insertIncluded.has(field))
+      );
+      const updateRefinements = refinements.filter((refinement) =>
+        refinement.fields.every((field) => updateIncluded.has(field))
+      );
+
+      let insertSchema = baseName;
+      if (insertOmit.length > 0) {
+        insertSchema += `.omit(${renderMask(insertOmit)})`;
+      }
+      if (insertPartial.length > 0) {
+        insertSchema += `.partial(${renderMask(insertPartial)})`;
+      }
+      insertSchema += ".strict()";
+      pushZodSchema(
+        lines,
+        `export const ${name}InsertSchema`,
+        insertSchema,
+        `export type ${name}Insert = z.infer<typeof ${name}InsertSchema>;`,
+        insertRefinements,
+        "comparisons"
+      );
+
+      let updateSchema = baseName;
+      if (updateOmit.length > 0) {
+        updateSchema += `.omit(${renderMask(updateOmit)})`;
+      }
+      updateSchema += ".partial().strict()";
+      pushZodSchema(
+        lines,
+        `export const ${name}UpdateSchema`,
+        updateSchema,
+        `export type ${name}Update = z.infer<typeof ${name}UpdateSchema>;`,
+        updateRefinements,
+        "all"
+      );
     }
   }
 

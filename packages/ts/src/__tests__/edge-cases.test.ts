@@ -182,9 +182,9 @@ namespace other:
   it("uses the same names in Zod", () => {
     const output = generateZod(ast(schema));
 
-    expect(output).toContain("export const _1stUserData = z.object({");
+    expect(output).toContain("const _1stUserDataBase = z.object({");
     expect(output).toContain('"user name": z.string().nullable(),');
-    expect(output).toContain("export const _1stAnonymous = z.object({");
+    expect(output).toContain("const _1stAnonymousBase = z.object({");
   });
 });
 
@@ -380,7 +380,7 @@ describe("ASTs that omit optional collections", () => {
   it("generates Zod without types or views", () => {
     const output = generateZod(minimal);
 
-    expect(output).toContain("export const T = z.object({");
+    expect(output).toContain("const TBase = z.object({");
     expect(output).toContain("id: z.number().int(),");
   });
 });

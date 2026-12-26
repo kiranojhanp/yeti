@@ -96,7 +96,8 @@ describe("Zod generation", () => {
     expect(output).toContain(
       'export const Status = z.enum(["active", "inactive"]);'
     );
-    expect(output).toContain("export const Users = z.object({");
+    expect(output).toContain("const UsersBase = z.object({");
+    expect(output).toContain("export const Users = UsersBase;");
     expect(output).toContain("id: z.number().int(),");
     expect(output).toContain("username: z.string().nullable(),");
     expect(output).toContain("email: z.string(),");
@@ -459,7 +460,9 @@ namespace app:
   it("generates cross-field refinements", () => {
     const output = generateZod(ast(schema));
 
-    expect(output).toContain("}).superRefine((data, ctx) => {");
+    expect(output).toContain(
+      "export const Users = UsersBase.superRefine((data, ctx) => {"
+    );
     expect(output).toContain("if (!(data.password === data.confirm))");
     expect(output).toContain("if (!(data.eq_value === data.count))");
     expect(output).toContain("if (!(data.neq_value !== data.count))");

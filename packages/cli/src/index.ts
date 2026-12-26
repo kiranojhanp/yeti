@@ -1,5 +1,6 @@
 import { Command } from "commander";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { PullOptions } from "./commands/pull";
 
 function collect(value: string, previous: string[] = []): string[] {
@@ -202,7 +203,10 @@ program
   return program;
 }
 
-const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : undefined;
-if (entry === import.meta.url) {
+const entry = process.argv[1];
+if (
+  entry &&
+  realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+) {
   await createProgram().parseAsync();
 }
