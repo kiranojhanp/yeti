@@ -1,6 +1,6 @@
 {
   "name": "@yeti-org/introspect",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Introspect PostgreSQL, SQLite, MySQL, and SQL Server databases into Yeti schemas.",
   "license": "MIT",
   "type": "module",

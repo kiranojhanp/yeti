@@ -1,6 +1,6 @@
 {
   "name": "@yeti-org/monaco",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Monaco language definition for Yeti schemas.",
   "license": "MIT",
   "type": "module",
