@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -176,6 +176,27 @@ describe("createProgram", () => {
       fileURLToPath(new URL("../index.ts", import.meta.url)),
       "--version",
     ];
+
+    vi.resetModules();
+    try {
+      await import("../index");
+      expect(stdout.join("")).toContain("0.0.6");
+    } finally {
+      process.argv = originalArgv;
+      process.exit = originalExit;
+      exitSpy.mockRestore();
+    }
+  });
+
+  it("runs when invoked through a symlinked bin", async () => {
+    const originalArgv = process.argv;
+    const originalExit = process.exit;
+    const exitSpy = vi
+      .spyOn(process, "exit")
+      .mockImplementation((() => undefined) as never);
+    const link = join(tempDir(), "yeti");
+    symlinkSync(fileURLToPath(new URL("../index.ts", import.meta.url)), link);
+    process.argv = [process.execPath, link, "--version"];
 
     vi.resetModules();
     try {
